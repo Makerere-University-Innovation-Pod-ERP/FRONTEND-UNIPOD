@@ -15,6 +15,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 
 const DOCUMENT_STATUS_OPTIONS = ['SUBMITTED', 'VERIFIED', 'ONE_FILE', 'NOT_REQUIRED'];
 
+// The four fact-finding check questions (use-case spec, screen F2). The
+// backend has no checklist of its own to persist these against — ticking
+// them is a frontend-only aid, and anything left unticked folds into the
+// note sent with whichever action the officer takes.
+const CHECK_QUESTIONS = [
+  { id: 'title', label: 'Is the title clear?' },
+  { id: 'purpose', label: 'Is the purpose clear?' },
+  { id: 'evidence', label: 'Is there enough evidence?' },
+  { id: 'relevant', label: 'Is it relevant to the Hub?' },
+];
+
 export function FactFindingWorkspace({ token, onUnauthorized }) {
   const { data: queue, isLoading: queueLoading, error: queueError } = useFactFindingQueue(token);
   const [selectedId, setSelectedId] = useState('');
@@ -68,6 +79,7 @@ function AssessmentPanel({ token, id, onUnauthorized }) {
   const completeFactFinding = useCompleteFactFinding(token, id);
   const requestImprovement = useRequestImprovement(token, id);
   const [note, setNote] = useState('');
+  const [checklist, setChecklist] = useState(() => CHECK_QUESTIONS.map((question) => ({ ...question, checked: false })));
   const [documentBusyId, setDocumentBusyId] = useState('');
   const [documentError, setDocumentError] = useState('');
 
@@ -75,11 +87,32 @@ function AssessmentPanel({ token, id, onUnauthorized }) {
     if (error instanceof ApiError && error.status === 401) onUnauthorized();
   }, [error, onUnauthorized]);
 
+  // Reset the checklist and note for each newly selected case.
+  useEffect(() => {
+    setChecklist(CHECK_QUESTIONS.map((question) => ({ ...question, checked: false })));
+    setNote('');
+  }, [id]);
+
   if (isLoading) return <section className="live-panel"><LoadingSkeleton label="Loading case…" variant="detail" /></section>;
   if (!caseFile) return <section className="live-panel"><p className="live-empty">Select a case to begin.</p></section>;
 
   const { submission, documents, capabilities } = caseFile;
   const busy = completeFactFinding.isPending || requestImprovement.isPending;
+  const uncheckedQuestions = checklist.filter((question) => !question.checked);
+  // "Needs more information requires at least one missing item or note" (F2).
+  const canRequestImprovement = uncheckedQuestions.length > 0 || note.trim().length > 0;
+
+  function composedNote() {
+    if (note.trim()) return note.trim();
+    if (uncheckedQuestions.length) return `Needs attention: ${uncheckedQuestions.map((question) => question.label).join('; ')}`;
+    return undefined;
+  }
+
+  function toggleCheck(questionId) {
+    setChecklist((current) => current.map((question) => (
+      question.id === questionId ? { ...question, checked: !question.checked } : question
+    )));
+  }
 
   async function updateDocumentStatus(documentId, status) {
     setDocumentBusyId(documentId);
@@ -129,10 +162,21 @@ function AssessmentPanel({ token, id, onUnauthorized }) {
           </ul>
         ) : <p className="live-empty">No documents have been added to this case.</p>}
       </div>
+      <div className="requirement-block" style={{ marginTop: 16 }}>
+        <h3 style={{ margin: '0 0 10px', fontSize: 11, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.08em' }}>Completeness check</h3>
+        <div className="checklist">
+          {checklist.map((question) => (
+            <label className="checklist-item" key={question.id}>
+              <input type="checkbox" checked={question.checked} onChange={() => toggleCheck(question.id)} />
+              <span className="checklist-item-body"><b>{question.label}</b></span>
+            </label>
+          ))}
+        </div>
+      </div>
       <div className="next-action-card" style={{ marginTop: 16 }}>
         <p className="form-section-title" style={{ margin: 0 }}>Next action</p>
-        <label className="form-field" style={{ margin: '8px 0 0' }}>Note
-          <textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Optional note for the stage history" />
+        <label className="form-field" style={{ margin: '8px 0 0' }}>Note anything missing <span className="field-note">Optional — filled in from the checklist above if left blank</span>
+          <textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Describe what's missing or unclear" />
         </label>
         {(completeFactFinding.isError || requestImprovement.isError) && (
           <div className="api-error api-error-banner" role="alert"><CircleAlert size={17} />Could not record this action.</div>
@@ -142,8 +186,9 @@ function AssessmentPanel({ token, id, onUnauthorized }) {
           <button
             className="btn btn-outline"
             type="button"
-            disabled={busy}
-            onClick={() => void requestImprovement.mutateAsync({ note: note.trim() || undefined, version: submission.version })}
+            disabled={busy || !canRequestImprovement}
+            title={canRequestImprovement ? undefined : 'Tick what needs attention, or add a note, before requesting improvement.'}
+            onClick={() => void requestImprovement.mutateAsync({ note: composedNote(), version: submission.version })}
           >
             {requestImprovement.isPending ? <LoaderCircle size={15} className="spin" /> : <Undo2 size={15} />}
             Request improvement
