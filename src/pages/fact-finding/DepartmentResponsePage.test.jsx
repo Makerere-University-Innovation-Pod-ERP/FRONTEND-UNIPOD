@@ -18,25 +18,40 @@ function renderPage(id) {
 describe('DepartmentResponsePage', () => {
   const forwardedCases = submissions.filter((item) => item.stage === 'FORWARDED');
 
-  it('blocks decline/send-back without a reason, then succeeds once one is entered', async () => {
+  it('blocks decline without a reason, then succeeds once one is entered', async () => {
     const user = userEvent.setup();
     const [forwarded] = forwardedCases;
     renderPage(forwarded.id);
 
     await screen.findByRole('heading', { name: forwarded.title });
-    await user.click(screen.getByRole('button', { name: /decline \/ send back/i }));
+    await user.click(screen.getByRole('button', { name: /^decline$/i }));
     expect(await screen.findByText(/reason is required/i)).toBeInTheDocument();
     expect(screen.queryByText(/response sent/i)).not.toBeInTheDocument();
 
     await user.type(screen.getByRole('textbox'), 'Needs sign-off from the department head first.');
-    await user.click(screen.getByRole('button', { name: /decline \/ send back/i }));
+    await user.click(screen.getByRole('button', { name: /^decline$/i }));
+
+    expect(await screen.findByText(/response sent/i)).toBeInTheDocument();
+  });
+
+  it('blocks send back without a reason, then succeeds once one is entered', async () => {
+    const user = userEvent.setup();
+    const forwarded = forwardedCases[1];
+    renderPage(forwarded.id);
+
+    await screen.findByRole('heading', { name: forwarded.title });
+    await user.click(screen.getByRole('button', { name: /^send back$/i }));
+    expect(await screen.findByText(/reason is required/i)).toBeInTheDocument();
+
+    await user.type(screen.getByRole('textbox'), 'Needs a different department.');
+    await user.click(screen.getByRole('button', { name: /^send back$/i }));
 
     expect(await screen.findByText(/response sent/i)).toBeInTheDocument();
   });
 
   it('accepts a forwarded case without requiring a reason', async () => {
     const user = userEvent.setup();
-    const forwarded = forwardedCases[1];
+    const forwarded = forwardedCases[2];
     renderPage(forwarded.id);
 
     await screen.findByRole('heading', { name: forwarded.title });
