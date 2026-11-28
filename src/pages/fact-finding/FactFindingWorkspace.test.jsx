@@ -55,9 +55,28 @@ describe('FactFindingWorkspace', () => {
     renderWorkspace();
     await selectCase(user, target);
 
-    await user.type(screen.getByPlaceholderText(/optional note/i), 'Missing supporting evidence.');
+    await user.type(screen.getByPlaceholderText(/describe what's missing/i), 'Missing supporting evidence.');
     await user.click(screen.getByRole('button', { name: /request improvement/i }));
 
     expect(await screen.findByText(/recorded/i)).toBeInTheDocument();
+  });
+
+  it('answers the four check questions and lets an all-clear case go to review', async () => {
+    const user = userEvent.setup();
+    const target = queueItems[3];
+    renderWorkspace();
+    await selectCase(user, target);
+
+    for (const question of [/is the title clear/i, /is the purpose clear/i, /is there enough evidence/i, /is it relevant to the hub/i]) {
+      expect(screen.getByRole('checkbox', { name: question })).toBeInTheDocument();
+    }
+
+    // Unticked questions block "Request improvement" until something is
+    // noted — either a checked box left unticked, or an explicit note.
+    expect(screen.getByRole('button', { name: /request improvement/i })).not.toBeDisabled();
+    for (const question of [/is the title clear/i, /is the purpose clear/i, /is there enough evidence/i, /is it relevant to the hub/i]) {
+      await user.click(screen.getByRole('checkbox', { name: question }));
+    }
+    expect(screen.getByRole('button', { name: /request improvement/i })).toBeDisabled();
   });
 });

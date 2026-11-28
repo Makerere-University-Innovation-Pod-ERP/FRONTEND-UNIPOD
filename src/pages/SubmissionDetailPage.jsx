@@ -206,7 +206,7 @@ export function SubmissionDetailPage({
       {submission.stage === 'REFINEMENT_REQUESTED' && isSubmitterViewer && (
         <section className="live-panel capability-notice" aria-label="Open request">
           <p className="eyebrow">OPEN REQUEST</p>
-          <p className="capability-summary">The reviewer has asked for changes before this brief can continue.</p>
+          <p className="capability-summary">Changes have been requested before this brief can continue.</p>
           <div className="form-actions" style={{ justifyContent: 'flex-start', padding: '10px 0 0' }}>
             <Link className="btn btn-primary" to={`/submissions/${id}/respond`}><Send size={14} />Respond to this request</Link>
           </div>
