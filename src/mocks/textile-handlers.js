@@ -68,6 +68,9 @@ function orderFieldsError(order, submitting) {
   return null;
 }
 
+/** Uploaded reference photos by order id (the sample orders have none). */
+const orderPhotos = new Map();
+
 let orderSequence = 18;
 let movementSequence = 12;
 let reportSequence = 1;
@@ -80,6 +83,12 @@ export const textileHandlers = [
   http.get(`${base}/orders/:id`, ({ params }) => {
     const order = findOrder(params.id);
     return order ? HttpResponse.json(order) : problem(404, 'Order not found.');
+  }),
+
+  http.get(`${base}/orders/:id/photo`, ({ params }) => {
+    const photo = orderPhotos.get(params.id);
+    if (!photo) return problem(404, 'This order has no photo.');
+    return new HttpResponse(photo, { headers: { 'Content-Type': photo.type } });
   }),
 
   http.post(`${base}/orders`, async ({ request }) => {
@@ -113,6 +122,7 @@ export const textileHandlers = [
       history: [{ status, by, at, note: json.submit ? 'Order sent to Textile' : 'Draft saved' }],
     };
     orders.unshift(order);
+    if (photo) orderPhotos.set(order.id, photo);
     return HttpResponse.json(order, { status: 201 });
   }),
 
@@ -141,6 +151,7 @@ export const textileHandlers = [
       rulesAccepted: Boolean(json.rulesAccepted),
       ...(photo ? { photo: { name: photo.name, url: null } } : {}),
     });
+    if (photo) orderPhotos.set(order.id, photo);
     if (json.submit) {
       order.code = order.id;
       touch(order, ORDER_STATUS.NEW, actor(request), 'Order sent to Textile');

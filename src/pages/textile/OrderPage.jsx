@@ -167,7 +167,7 @@ function OrderSummary({ order, token }) {
         <div><dt>Quantity</dt><dd>{order.quantity}</dd></div>
         <div><dt>Size / design</dt><dd>{order.sizeDesign}</dd></div>
         <div><dt>Date needed</dt><dd>{formatDate(order.dateNeeded)}</dd></div>
-        <div><dt>Reference photo</dt><dd><PhotoView photo={order.photo} token={token} /></dd></div>
+        <div><dt>Reference photo</dt><dd><PhotoView order={order} token={token} /></dd></div>
       </dl>
     </section>
   );

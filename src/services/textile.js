@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { request } from './api-client';
+import { request, requestFile } from './api-client';
 
 /**
  * Proposed Textile Operations API (/textile/*). These endpoints are not
@@ -181,6 +181,8 @@ function multipart(jsonPartName, json, file) {
 export const textileApi = {
   orders: async (token, signal) => orderListSchema.parse(await request('/textile/orders', { token, signal })).items,
   order: async (token, id, signal) => orderSchema.parse(await request(`/textile/orders/${path(id)}`, { token, signal })),
+  /** The order's private reference photo. Always this fixed path, so the token only ever goes to our own API. */
+  orderPhoto: (token, id, signal) => requestFile(`/textile/orders/${path(id)}/photo`, token, signal),
   createOrder: async (token, { order, photo }) =>
     orderSchema.parse(await request('/textile/orders', { token, body: multipart('order', order, photo) })),
   updateDraft: async (token, id, { order, photo }) =>

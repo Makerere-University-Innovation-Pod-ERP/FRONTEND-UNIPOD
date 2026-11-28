@@ -12,17 +12,6 @@ import {
 import { ErrorBanner, Loading, OrderStatus, PageHeading, PaymentStatus, PhotoView } from './shared';
 import { DemoPaymentButton } from './DemoPaymentButton';
 import { useUnauthorizedRedirect } from './helpers';
-import { API_BASE_URL } from '@/services/api-client';
-
-function isApiOriginPhoto(url) {
-  if (!url || url.startsWith('//')) return false;
-  try {
-    const apiOrigin = new URL(API_BASE_URL, window.location.href).origin;
-    return new URL(url, `${API_BASE_URL}/`).origin === apiOrigin;
-  } catch {
-    return false;
-  }
-}
 
 export function OrderReviewPage({ token, onUnauthorized }) {
   const orders = useTextileOrders(token);
@@ -179,9 +168,6 @@ function ReviewForm({ token, order, stockItems, priceList, onUnauthorized }) {
 
   const busy = sendQuote.isPending || requestDetails.isPending || sendBack.isPending || schedule.isPending;
   const actionError = sendQuote.error || requestDetails.error || sendBack.error || schedule.error;
-  const photo = order.photo
-    ? isApiOriginPhoto(order.photo.url) ? order.photo : { ...order.photo, url: null }
-    : null;
   const ignore = () => {};
 
   return (
@@ -198,7 +184,7 @@ function ReviewForm({ token, order, stockItems, priceList, onUnauthorized }) {
           <div><dt>Quantity</dt><dd>{order.quantity}</dd></div>
           <div><dt>Size / design</dt><dd>{order.sizeDesign}</dd></div>
           <div><dt>Date needed</dt><dd>{formatDate(order.dateNeeded)}</dd></div>
-          <div><dt>Reference photo</dt><dd><PhotoView photo={photo} token={token} /></dd></div>
+          <div><dt>Reference photo</dt><dd><PhotoView order={order} token={token} /></dd></div>
         </dl>
         {order.status === 'AWAITING_DETAILS' && (
           <p className="tx-inline-note">Waiting for the customer: {order.history.at(-1)?.note}</p>

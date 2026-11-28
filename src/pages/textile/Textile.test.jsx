@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -36,32 +36,29 @@ function renderPage(Page, { path = '/', route = '/' } = {}) {
 }
 
 describe('Reference photos', () => {
-  it('loads protected photos with the current bearer token', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      blob: async () => new Blob(['photo'], { type: 'image/png' }),
-    });
-    const urlApi = {
-      createObjectURL: vi.fn(() => 'blob:reference-photo'),
-      revokeObjectURL: vi.fn(),
-    };
-    vi.stubGlobal('fetch', fetchMock);
-    vi.stubGlobal('URL', urlApi);
-    const { unmount } = render(
-      <PhotoView photo={{ name: 'reference.png', url: '/textile/orders/order-id/photo' }} token="session-token" />,
-    );
+  afterEach(() => vi.restoreAllMocks());
 
-    try {
-      expect(await screen.findByRole('img', { name: 'reference.png' })).toHaveAttribute('src', 'blob:reference-photo');
-      expect(fetchMock).toHaveBeenCalledWith(
-        expect.stringMatching(/\/textile\/orders\/order-id\/photo$/),
-        expect.objectContaining({ headers: { Authorization: 'Bearer session-token' }, credentials: 'omit' }),
-      );
-    } finally {
-      unmount();
-      vi.unstubAllGlobals();
-    }
-    expect(urlApi.revokeObjectURL).toHaveBeenCalledWith('blob:reference-photo');
+  const photoOrder = { id: 'order-id', photo: { name: 'reference.png', url: 'https://elsewhere.example/steal' } };
+
+  it('downloads the photo from the order endpoint, never from the url in the response', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(new Blob(['photo'], { type: 'image/png' }), { headers: { 'Content-Type': 'image/png' } }));
+    URL.createObjectURL = vi.fn(() => 'blob:reference-photo');
+    URL.revokeObjectURL = vi.fn();
+    const { unmount } = render(<PhotoView order={photoOrder} token="session-token" />);
+    expect(await screen.findByRole('img', { name: 'reference.png' })).toHaveAttribute('src', 'blob:reference-photo');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url).toBe(`${API_BASE_URL}/textile/orders/order-id/photo`);
+    expect(new Headers(options.headers).get('Authorization')).toBe('Bearer session-token');
+    unmount();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:reference-photo');
+  });
+
+  it('does not show a file that is not an image', async () => {
+    vi.spyOn(textileApi, 'orderPhoto').mockResolvedValue(new Blob(['<script>'], { type: 'text/html' }));
+    render(<PhotoView order={photoOrder} token="session-token" />);
+    expect(await screen.findByText('reference.png (photo unavailable)')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 });
 
