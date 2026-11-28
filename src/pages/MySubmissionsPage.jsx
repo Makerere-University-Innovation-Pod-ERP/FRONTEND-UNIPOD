@@ -5,6 +5,7 @@ import {
   FileText,
   Inbox,
   LockKeyhole,
+  Plus,
   Search,
   X,
 } from 'lucide-react';
@@ -112,6 +113,9 @@ export function MySubmissionsPage({
             )}
           </div>
           <p>Track cases linked to your account. Your case records are read-only.</p>
+        </div>
+        <div className="heading-actions">
+          <Link className="btn btn-primary" to="/submissions/new"><Plus size={16} />Submit a brief</Link>
         </div>
       </div>
       {error && <div className="api-error api-error-banner" role="alert"><CircleAlert size={17} />{error}</div>}
