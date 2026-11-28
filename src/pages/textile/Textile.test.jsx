@@ -359,3 +359,38 @@ describe('Collection slip', () => {
     expect(screen.queryByRole('button', { name: /print collection slip/i })).not.toBeInTheDocument();
   });
 });
+
+describe('Returned and details-requested orders', () => {
+  const fields = { customerName: 'Returned Customer', customerType: 'Public', whatIsWanted: 'Returned banners', quantity: '2', sizeDesign: '2 m', rulesAccepted: true, submit: true };
+
+  it.each([
+    ['a returned order', (id) => textileApi.sendBack(token, id, 'Measurements missing')],
+    ['an order waiting for details', (id) => textileApi.requestDetails(token, id, 'Measurements missing')],
+  ])('updates %s and sends it again', async (_, hold) => {
+    localStorage.removeItem('unipod.rules.v1');
+    const created = await textileApi.createOrder(token, { order: fields, photo: null });
+    await hold(created.id);
+    const user = userEvent.setup();
+    renderPage(NewOrderPage, { path: '/textile/orders/new', route: `/textile/orders/new?draft=${created.id}` });
+    expect(await screen.findByText(/Measurements missing/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /save as draft/i })).not.toBeInTheDocument();
+    const size = screen.getByRole('textbox', { name: /size/i });
+    await user.clear(size);
+    await user.type(size, '3 m');
+    await user.click(await screen.findByRole('button', { name: 'Send again' }));
+    expect(await screen.findByText('Navigated away')).toBeInTheDocument();
+    expect(await textileApi.order(token, created.id)).toMatchObject({ status: 'NEW', sizeDesign: '3 m' });
+  });
+
+  it('lists sent-back orders beside the review queue', async () => {
+    const created = await textileApi.createOrder(token, { order: { ...fields, whatIsWanted: 'Sent back flags' }, photo: null });
+    await textileApi.sendBack(token, created.id, 'Wrong size');
+    renderPage(OrderReviewPage, { path: '/textile/review', route: '/textile/review' });
+    expect(await screen.findByRole('link', { name: /Sent back flags/ })).toHaveAttribute('href', `/textile/orders/new?draft=${created.id}`);
+  });
+
+  it('refuses to edit an order already in the workflow', async () => {
+    const created = await textileApi.createOrder(token, { order: fields, photo: null });
+    await expect(textileApi.updateDraft(token, created.id, { order: fields, photo: null })).rejects.toMatchObject({ status: 409 });
+  });
+});

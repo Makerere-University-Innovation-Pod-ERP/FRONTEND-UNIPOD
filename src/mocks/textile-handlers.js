@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { API_BASE_URL } from '@/services/api-client';
 import {
-  ORDER_STATUS, assessMaterials, evaluateMovement, findBookingClashes, isChecklistComplete,
+  EDITABLE_STATUSES, ORDER_STATUS, assessMaterials, evaluateMovement, findBookingClashes, isChecklistComplete,
   MACHINE_STATE, MOVEMENT_TYPES, ORDER_STATUS_LABELS, transitionError,
 } from '@/lib/textile';
 import {
@@ -137,7 +137,7 @@ export const textileHandlers = [
   http.put(`${base}/orders/:id`, async ({ params, request }) => {
     const order = findOrder(params.id);
     if (!order) return problem(404, 'Order not found.');
-    if (order.status !== ORDER_STATUS.DRAFT) return problem(409, 'Only a draft order can be edited.');
+    if (!EDITABLE_STATUSES.includes(order.status)) return problem(409, 'Only a draft, returned or details-requested order can be edited.');
     const { json, photo } = await readMultipart(request, 'order');
     const error = photoError(photo) ?? orderFieldsError(json, json.submit);
     if (error) return problem(400, error);
@@ -153,8 +153,9 @@ export const textileHandlers = [
     });
     if (photo) orderPhotos.set(order.id, photo);
     if (json.submit) {
+      const resent = order.status !== ORDER_STATUS.DRAFT;
       order.code = order.id;
-      touch(order, ORDER_STATUS.NEW, actor(request), 'Order sent to Textile');
+      touch(order, ORDER_STATUS.NEW, actor(request), resent ? 'Order updated and sent again' : 'Order sent to Textile');
     } else {
       order.updatedAt = now();
     }

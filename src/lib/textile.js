@@ -64,6 +64,9 @@ export const BOARD_COLUMNS = [
 /** Orders the domain owner still has to review, quote or chase before scheduling. */
 export const REVIEW_STATUSES = ['NEW', 'AWAITING_DETAILS', 'QUOTED'];
 
+/** Orders whose details can still be changed (and sent again) on the order form. */
+export const EDITABLE_STATUSES = ['DRAFT', 'RETURNED', 'AWAITING_DETAILS'];
+
 export const CUSTOMER_TYPES = ['Public', 'Student', 'Staff', 'Company', 'Internal'];
 
 /** Handling and collection rules the customer accepts on every Textile order. */

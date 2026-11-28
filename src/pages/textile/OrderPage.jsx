@@ -79,6 +79,9 @@ function OrderView({ token, order, machines, onUnauthorized }) {
       {order.status === 'DRAFT' && (
         <p className="tx-inline-note">This order is a draft. <Link to={`/textile/orders/new?draft=${encodeURIComponent(order.id)}`}>Continue editing</Link></p>
       )}
+      {order.status === 'RETURNED' && (
+        <p className="tx-inline-note">This order was sent back. <Link to={`/textile/orders/new?draft=${encodeURIComponent(order.id)}`}>Update and send again</Link></p>
+      )}
       <ErrorBanner error={transition.error} fallback="The order could not be moved." />
 
       <div className="detail-grid">
