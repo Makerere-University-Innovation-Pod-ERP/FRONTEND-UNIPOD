@@ -2,10 +2,10 @@ import { z } from 'zod';
 import { request, requestFile } from './api-client';
 
 /**
- * Proposed Textile Operations API (/textile/*). These endpoints are not
- * deployed; the UI and contract are for the explicit MSW mock environment.
- * Payment is owned by shared Finance screens; the mock only reads payment
- * state and enforces the scheduling and stock constraints.
+ * Textile Operations API (/textile/*). The paths match the backend team's
+ * endpoint list; the field shapes below are still our proposed contract and
+ * have not been checked against real responses. Payment is owned by the shared
+ * Finance screens.
  */
 
 const orderStatus = z.enum(['DRAFT', 'NEW', 'AWAITING_DETAILS', 'RETURNED', 'QUOTED', 'SCHEDULED', 'BEING_MADE', 'READY', 'COLLECTED']);

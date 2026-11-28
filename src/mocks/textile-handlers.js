@@ -215,6 +215,20 @@ export const textileHandlers = [
     const { toStatus } = await request.json();
     const error = transitionError(order, toStatus);
     if (error) return problem(409, error);
+    if (toStatus === ORDER_STATUS.BEING_MADE) {
+      // Starting production uses up the estimated materials, all or nothing.
+      const materials = order.estimate?.materials ?? [];
+      const shortfall = assessMaterials(materials, stockItems).find((line) => !line.sufficient);
+      if (shortfall) return problem(409, `Not enough ${shortfall.item?.name ?? 'stock'} to start making this order.`);
+      for (const line of materials) {
+        const item = stockItems.find((candidate) => candidate.id === line.itemId);
+        item.quantity = evaluateMovement(item, { type: MOVEMENT_TYPES.USED_ON_ORDER, quantity: line.quantity, orderId: order.id }).balance;
+        stockMovements.unshift({
+          id: `mv-${movementSequence++}`, itemId: item.id, itemName: item.name, type: MOVEMENT_TYPES.USED_ON_ORDER, quantity: line.quantity,
+          balanceAfter: item.quantity, orderId: order.id, orderCode: order.code, note: '', by: actor(request), at: now(),
+        });
+      }
+    }
     touch(order, toStatus, actor(request), toStatus === ORDER_STATUS.SCHEDULED ? `Payment ${order.payment.reference ?? ''} confirmed`.trim() : null);
     return HttpResponse.json(order);
   }),

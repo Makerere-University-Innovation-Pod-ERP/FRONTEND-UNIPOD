@@ -394,3 +394,18 @@ describe('Returned and details-requested orders', () => {
     await expect(textileApi.updateDraft(token, created.id, { order: fields, photo: null })).rejects.toMatchObject({ status: 409 });
   });
 });
+
+describe('Starting production', () => {
+  it('deducts the estimated materials once and only offers extra stock', async () => {
+    const scheduled = (await textileApi.orders(token)).find((order) => order.status === 'SCHEDULED' && order.estimate?.materials.length);
+    const [line] = scheduled.estimate.materials;
+    const quantity = async () => (await textileApi.stock(token)).items.find((item) => item.id === line.itemId).quantity;
+    const before = await quantity();
+    const user = userEvent.setup();
+    renderPage(OrderPage, { path: '/textile/orders/:id', route: `/textile/orders/${scheduled.id}` });
+    expect(await screen.findByRole('link', { name: 'Record extra stock used' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /start making/i }));
+    expect(await screen.findByText(/were deducted from stock/)).toBeInTheDocument();
+    expect(await quantity()).toBe(before - line.quantity);
+  });
+});
