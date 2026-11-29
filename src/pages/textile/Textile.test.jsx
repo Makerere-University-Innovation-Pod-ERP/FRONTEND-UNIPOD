@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -36,32 +36,29 @@ function renderPage(Page, { path = '/', route = '/' } = {}) {
 }
 
 describe('Reference photos', () => {
-  it('loads protected photos with the current bearer token', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      blob: async () => new Blob(['photo'], { type: 'image/png' }),
-    });
-    const urlApi = {
-      createObjectURL: vi.fn(() => 'blob:reference-photo'),
-      revokeObjectURL: vi.fn(),
-    };
-    vi.stubGlobal('fetch', fetchMock);
-    vi.stubGlobal('URL', urlApi);
-    const { unmount } = render(
-      <PhotoView photo={{ name: 'reference.png', url: '/textile/orders/order-id/photo' }} token="session-token" />,
-    );
+  afterEach(() => vi.restoreAllMocks());
 
-    try {
-      expect(await screen.findByRole('img', { name: 'reference.png' })).toHaveAttribute('src', 'blob:reference-photo');
-      expect(fetchMock).toHaveBeenCalledWith(
-        expect.stringMatching(/\/textile\/orders\/order-id\/photo$/),
-        expect.objectContaining({ headers: { Authorization: 'Bearer session-token' }, credentials: 'omit' }),
-      );
-    } finally {
-      unmount();
-      vi.unstubAllGlobals();
-    }
-    expect(urlApi.revokeObjectURL).toHaveBeenCalledWith('blob:reference-photo');
+  const photoOrder = { id: 'order-id', photo: { name: 'reference.png', url: 'https://elsewhere.example/steal' } };
+
+  it('downloads the photo from the order endpoint, never from the url in the response', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(new Blob(['photo'], { type: 'image/png' }), { headers: { 'Content-Type': 'image/png' } }));
+    URL.createObjectURL = vi.fn(() => 'blob:reference-photo');
+    URL.revokeObjectURL = vi.fn();
+    const { unmount } = render(<PhotoView order={photoOrder} token="session-token" />);
+    expect(await screen.findByRole('img', { name: 'reference.png' })).toHaveAttribute('src', 'blob:reference-photo');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url).toBe(`${API_BASE_URL}/textile/orders/order-id/photo`);
+    expect(new Headers(options.headers).get('Authorization')).toBe('Bearer session-token');
+    unmount();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:reference-photo');
+  });
+
+  it('does not show a file that is not an image', async () => {
+    vi.spyOn(textileApi, 'orderPhoto').mockResolvedValue(new Blob(['<script>'], { type: 'text/html' }));
+    render(<PhotoView order={photoOrder} token="session-token" />);
+    expect(await screen.findByText('reference.png (photo unavailable)')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 });
 
@@ -360,5 +357,55 @@ describe('Collection slip', () => {
     renderPage(OrderPage, { path: '/textile/orders/:id', route: '/textile/orders/TXO-2026-014' });
     expect(await screen.findByRole('heading', { name: /branded tote bags/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /print collection slip/i })).not.toBeInTheDocument();
+  });
+});
+
+describe('Returned and details-requested orders', () => {
+  const fields = { customerName: 'Returned Customer', customerType: 'Public', whatIsWanted: 'Returned banners', quantity: '2', sizeDesign: '2 m', rulesAccepted: true, submit: true };
+
+  it.each([
+    ['a returned order', (id) => textileApi.sendBack(token, id, 'Measurements missing')],
+    ['an order waiting for details', (id) => textileApi.requestDetails(token, id, 'Measurements missing')],
+  ])('updates %s and sends it again', async (_, hold) => {
+    localStorage.removeItem('unipod.rules.v1');
+    const created = await textileApi.createOrder(token, { order: fields, photo: null });
+    await hold(created.id);
+    const user = userEvent.setup();
+    renderPage(NewOrderPage, { path: '/textile/orders/new', route: `/textile/orders/new?draft=${created.id}` });
+    expect(await screen.findByText(/Measurements missing/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /save as draft/i })).not.toBeInTheDocument();
+    const size = screen.getByRole('textbox', { name: /size/i });
+    await user.clear(size);
+    await user.type(size, '3 m');
+    await user.click(await screen.findByRole('button', { name: 'Send again' }));
+    expect(await screen.findByText('Navigated away')).toBeInTheDocument();
+    expect(await textileApi.order(token, created.id)).toMatchObject({ status: 'NEW', sizeDesign: '3 m' });
+  });
+
+  it('lists sent-back orders beside the review queue', async () => {
+    const created = await textileApi.createOrder(token, { order: { ...fields, whatIsWanted: 'Sent back flags' }, photo: null });
+    await textileApi.sendBack(token, created.id, 'Wrong size');
+    renderPage(OrderReviewPage, { path: '/textile/review', route: '/textile/review' });
+    expect(await screen.findByRole('link', { name: /Sent back flags/ })).toHaveAttribute('href', `/textile/orders/new?draft=${created.id}`);
+  });
+
+  it('refuses to edit an order already in the workflow', async () => {
+    const created = await textileApi.createOrder(token, { order: fields, photo: null });
+    await expect(textileApi.updateDraft(token, created.id, { order: fields, photo: null })).rejects.toMatchObject({ status: 409 });
+  });
+});
+
+describe('Starting production', () => {
+  it('deducts the estimated materials once and only offers extra stock', async () => {
+    const scheduled = (await textileApi.orders(token)).find((order) => order.status === 'SCHEDULED' && order.estimate?.materials.length);
+    const [line] = scheduled.estimate.materials;
+    const quantity = async () => (await textileApi.stock(token)).items.find((item) => item.id === line.itemId).quantity;
+    const before = await quantity();
+    const user = userEvent.setup();
+    renderPage(OrderPage, { path: '/textile/orders/:id', route: `/textile/orders/${scheduled.id}` });
+    expect(await screen.findByRole('link', { name: 'Record extra stock used' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /start making/i }));
+    expect(await screen.findByText(/were deducted from stock/)).toBeInTheDocument();
+    expect(await quantity()).toBe(before - line.quantity);
   });
 });

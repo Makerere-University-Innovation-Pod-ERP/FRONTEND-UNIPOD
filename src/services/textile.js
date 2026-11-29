@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { request } from './api-client';
+import { request, requestFile } from './api-client';
 
 /**
- * Proposed Textile Operations API (/textile/*). These endpoints are not
- * deployed; the UI and contract are for the explicit MSW mock environment.
- * Payment is owned by shared Finance screens; the mock only reads payment
- * state and enforces the scheduling and stock constraints.
+ * Textile Operations API (/textile/*). The paths match the backend team's
+ * endpoint list; the field shapes below are still our proposed contract and
+ * have not been checked against real responses. Payment is owned by the shared
+ * Finance screens.
  */
 
 const orderStatus = z.enum(['DRAFT', 'NEW', 'AWAITING_DETAILS', 'RETURNED', 'QUOTED', 'SCHEDULED', 'BEING_MADE', 'READY', 'COLLECTED']);
@@ -178,16 +178,22 @@ function multipart(jsonPartName, json, file) {
   return body;
 }
 
+/** The backend has no DELETE for orders yet, so drafts can only be discarded against the mock API. */
+export const CAN_DISCARD_DRAFTS =
+  import.meta.env.VITE_ENABLE_MOCKS === 'true' || ['test', 'textile'].includes(import.meta.env.MODE);
+
 export const textileApi = {
   orders: async (token, signal) => orderListSchema.parse(await request('/textile/orders', { token, signal })).items,
   order: async (token, id, signal) => orderSchema.parse(await request(`/textile/orders/${path(id)}`, { token, signal })),
+  /** The order's private reference photo. Always this fixed path, so the token only ever goes to our own API. */
+  orderPhoto: (token, id, signal) => requestFile(`/textile/orders/${path(id)}/photo`, token, signal),
   createOrder: async (token, { order, photo }) =>
     orderSchema.parse(await request('/textile/orders', { token, body: multipart('order', order, photo) })),
   updateDraft: async (token, id, { order, photo }) =>
     orderSchema.parse(await request(`/textile/orders/${path(id)}`, { token, method: 'PUT', body: multipart('order', order, photo) })),
-  /** Mock-only draft discard. The DELETE endpoint is not deployed. */
+  /** Mock-only draft discard. The backend has no DELETE endpoint for orders. */
   discardDraft: async (token, id) => {
-    if (import.meta.env.MODE !== 'test' && import.meta.env.VITE_ENABLE_MOCKS !== 'true') {
+    if (!CAN_DISCARD_DRAFTS) {
       throw new Error('Draft discard is available only in the Textile mock; its API endpoint is not deployed.');
     }
     await request(`/textile/orders/${path(id)}`, { token, method: 'DELETE' });

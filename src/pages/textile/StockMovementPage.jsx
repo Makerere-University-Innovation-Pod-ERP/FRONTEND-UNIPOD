@@ -82,6 +82,7 @@ export function StockMovementPage({ token, onUnauthorized }) {
                 placeholder={type === MOVEMENT_TYPES.CORRECTION ? 'e.g. -2 or 5' : 'e.g. 30'}
               />
               {type === MOVEMENT_TYPES.CORRECTION && <span className="field-note">Use a negative number to reduce stock.</span>}
+              {type === MOVEMENT_TYPES.USED_ON_ORDER && <span className="field-note">Estimated materials are deducted automatically when making starts. Only record extra stock here.</span>}
             </label>
             {type === MOVEMENT_TYPES.USED_ON_ORDER && (
               <label className="form-field">Order*

@@ -79,6 +79,9 @@ function OrderView({ token, order, machines, onUnauthorized }) {
       {order.status === 'DRAFT' && (
         <p className="tx-inline-note">This order is a draft. <Link to={`/textile/orders/new?draft=${encodeURIComponent(order.id)}`}>Continue editing</Link></p>
       )}
+      {order.status === 'RETURNED' && (
+        <p className="tx-inline-note">This order was sent back. <Link to={`/textile/orders/new?draft=${encodeURIComponent(order.id)}`}>Update and send again</Link></p>
+      )}
       <ErrorBanner error={transition.error} fallback="The order could not be moved." />
 
       <div className="detail-grid">
@@ -167,7 +170,7 @@ function OrderSummary({ order, token }) {
         <div><dt>Quantity</dt><dd>{order.quantity}</dd></div>
         <div><dt>Size / design</dt><dd>{order.sizeDesign}</dd></div>
         <div><dt>Date needed</dt><dd>{formatDate(order.dateNeeded)}</dd></div>
-        <div><dt>Reference photo</dt><dd><PhotoView photo={order.photo} token={token} /></dd></div>
+        <div><dt>Reference photo</dt><dd><PhotoView order={order} token={token} /></dd></div>
       </dl>
     </section>
   );
@@ -185,8 +188,14 @@ function ProductionPanel({ token, order, machines, onUnauthorized }) {
     <section className="live-panel">
       <div className="live-panel-heading">
         <h2 className="tx-panel-title">Materials, machine & staff used</h2>
-        {!locked && <Link to={`/textile/stock/movements?type=USED_ON_ORDER&order=${encodeURIComponent(order.id)}`}><Boxes size={13} />Record stock used</Link>}
+        {!locked && <Link to={`/textile/stock/movements?type=USED_ON_ORDER&order=${encodeURIComponent(order.id)}`}><Boxes size={13} />Record extra stock used</Link>}
       </div>
+      {!locked && (
+        <p className="tx-inline-note">
+          {order.status === 'SCHEDULED' ? 'The estimated materials are deducted from stock when making starts.' : 'The estimated materials were deducted from stock when making started.'}
+          {' '}Only record stock used beyond the estimate.
+        </p>
+      )}
       <form onSubmit={(event) => { event.preventDefault(); save.mutateAsync({ ...values, machineId: values.machineId || null }).catch(ignore); }}>
         <div className="form-grid">
           <label className="form-field">Material used

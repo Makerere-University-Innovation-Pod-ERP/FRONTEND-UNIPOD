@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CircleAlert, ImageUp, X } from 'lucide-react';
-import { API_BASE_URL, ApiError } from '@/services/api-client';
+import { ApiError } from '@/services/api-client';
+import { textileApi } from '@/services/textile';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
 import { errorMessage, PHOTO_ACCEPT, validatePhoto } from './helpers';
 import { MACHINE_STATE_LABELS, ORDER_STATUS_LABELS, PAYMENT_STATUS_LABELS } from '@/lib/textile';
@@ -47,46 +48,41 @@ export function MachineState({ state }) {
   return <StatusDot tone={MACHINE_TONE[state] ?? 'neutral'}>{MACHINE_STATE_LABELS[state] ?? state}</StatusDot>;
 }
 
-/** A stored photo: the image when the server gives a URL, otherwise just its file name. */
-export function PhotoView({ photo, token }) {
+const PHOTO_TYPES = ['image/jpeg', 'image/png'];
+
+/** An order's reference photo, downloaded through the authenticated API client. */
+export function PhotoView({ order, token }) {
+  const { id: orderId, photo } = order;
+  const photoKey = photo ? `${photo.name}|${photo.url ?? ''}` : null;
   const [imageUrl, setImageUrl] = useState(null);
   const [unavailable, setUnavailable] = useState(false);
 
   useEffect(() => {
-    if (!photo?.url || !token) {
-      setImageUrl(null);
-      setUnavailable(Boolean(photo?.url));
-      return undefined;
-    }
-
-    let active = true;
-    let objectUrl;
     setImageUrl(null);
     setUnavailable(false);
-    const url = /^https?:\/\//i.test(photo.url) ? photo.url : `${API_BASE_URL}${photo.url}`;
+    if (!photoKey || !token) return undefined;
 
-    fetch(url, { headers: { Authorization: `Bearer ${token}` }, credentials: 'omit' })
-      .then((response) => {
-        if (!response.ok) throw new Error(`Photo request failed (${response.status}).`);
-        return response.blob();
-      })
+    const controller = new AbortController();
+    let objectUrl;
+    textileApi.orderPhoto(token, orderId, controller.signal)
       .then((blob) => {
-        if (!active) return;
+        if (controller.signal.aborted) return;
+        // Opening a blob runs it in our origin, so never open anything but an image.
+        if (!PHOTO_TYPES.includes(blob.type)) throw new Error('The file is not a JPG or PNG image.');
         objectUrl = URL.createObjectURL(blob);
         setImageUrl(objectUrl);
       })
       .catch(() => {
-        if (active) setUnavailable(true);
+        if (!controller.signal.aborted) setUnavailable(true);
       });
 
     return () => {
-      active = false;
+      controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [photo?.url, token]);
+  }, [orderId, photoKey, token]);
 
   if (!photo) return 'None';
-  if (!photo.url) return photo.name;
   if (unavailable) return <span>{photo.name} (photo unavailable)</span>;
   if (!imageUrl) return <span>Loading {photo.name}…</span>;
   return (
