@@ -46,11 +46,53 @@ function renderAt(path, routes) {
 
 describe('CNC job board', () => {
   it('places jobs in their backend stage columns', async () => {
+    window.localStorage.removeItem('cnc-job-board-guide-dismissed');
     renderAt('/cnc/board', [['/cnc/board', JobBoardPage]]);
     const newColumn = await screen.findByTestId('column-NEW');
     expect(within(newColumn).getByText('Laser-cut display stand')).toBeInTheDocument();
     expect(within(screen.getByTestId('column-PAYMENT_GATE')).getByText('Acrylic name plates')).toBeInTheDocument();
     expect(within(screen.getByTestId('column-IN_PRODUCTION')).getByText('Workshop stool set')).toBeInTheDocument();
+  });
+
+  it('shows a first-visit spotlight guide that can be dismissed and reopened', async () => {
+    const user = userEvent.setup();
+    window.localStorage.removeItem('cnc-job-board-guide-dismissed');
+    renderAt('/cnc/board', [['/cnc/board', JobBoardPage]]);
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Follow jobs by stage' })).toBeInTheDocument();
+    expect(screen.getByText(/Each column groups jobs by their current stage/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Skip guide' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(window.localStorage.getItem('cnc-job-board-guide-dismissed')).toBe('true');
+
+    await user.click(screen.getByRole('button', { name: 'How to use this board' }));
+    expect(await screen.findByRole('heading', { name: 'Follow jobs by stage' })).toBeInTheDocument();
+  });
+
+  it('guides users through the highlighted board areas', async () => {
+    const user = userEvent.setup();
+    window.localStorage.removeItem('cnc-job-board-guide-dismissed');
+    renderAt('/cnc/board', [['/cnc/board', JobBoardPage]]);
+
+    await screen.findByRole('dialog');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('heading', { name: 'Open a job card' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('heading', { name: 'Add a job' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Finish' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('prevents native card dragging and explains how to open a job', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem('cnc-job-board-guide-dismissed', 'true');
+    renderAt('/cnc/board', [['/cnc/board', JobBoardPage]]);
+
+    const card = await screen.findByRole('link', { name: /Laser-cut display stand/ });
+    expect(card).toHaveAttribute('draggable', 'false');
+    await user.hover(card);
+    expect(await screen.findByText(/Cards can’t be dragged between stages/)).toBeInTheDocument();
   });
 });
 
@@ -61,6 +103,21 @@ describe('New job', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/could not load the cnc rules/i);
     expect(screen.getByRole('button', { name: /send job/i })).toBeDisabled();
+  });
+
+  it('opens the date picker and saves the selected date', async () => {
+    const user = userEvent.setup();
+    renderAt('/cnc/jobs/new', [['/cnc/jobs/new', NewJobPage]]);
+
+    await user.click(screen.getByRole('button', { name: 'Date needed' }));
+    const calendar = await screen.findByRole('dialog', { name: 'Choose date needed' });
+    const availableDate = within(calendar)
+      .getAllByRole('button')
+      .find((button) => button.hasAttribute('data-day') && !button.disabled);
+
+    await user.click(availableDate);
+
+    expect(screen.getByRole('button', { name: 'Date needed' })).not.toHaveTextContent('Choose a date');
   });
 
   it('requires the rules to be accepted, then creates the job and opens it', async () => {
@@ -140,11 +197,29 @@ describe('New job', () => {
 });
 
 describe('Design check & quote', () => {
+  it('explains when no CNC department is configured for the price list', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get(`${API_BASE_URL}/departments`, () => HttpResponse.json([
+        { id: 'dept-textile', name: 'Textile' },
+      ])),
+    );
+    renderAt('/cnc/review?job=cnc-1', [['/cnc/review', DesignCheckPage]]);
+
+    const priceList = await screen.findByRole('button', { name: 'Choose CNC price' });
+    expect(priceList).toHaveTextContent('No CNC department configured');
+    expect(priceList).toBeDisabled();
+    await user.hover(screen.getByRole('button', { name: 'Choose CNC price' }));
+    expect(await screen.findByRole('tooltip'))
+      .toHaveTextContent('Ask an administrator to configure a CNC or Carpentry department');
+  });
+
   it('locks the quote until every design check passes, then sends it', async () => {
     const user = userEvent.setup();
     renderAt('/cnc/review?job=cnc-1', [['/cnc/review', DesignCheckPage]]);
     const form = await screen.findByRole('form', { name: /design check for laser-cut display stand/i });
-    await user.selectOptions(await within(form).findByLabelText(/price list item/i), 'price-laser');
+    await user.click(within(form).getByRole('button', { name: 'Choose CNC price' }));
+    await user.click(within(form).getByRole('option', { name: /laser cutting/i }));
     await user.click(within(form).getByRole('button', { name: /send quote/i }));
     expect(await within(form).findByRole('alert')).toHaveTextContent(/every design check/i);
 

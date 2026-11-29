@@ -3,17 +3,9 @@ import { request } from './api-client';
 import { REVIEW_DECISION_STATUSES, REVIEW_MODES, STAGES } from '@/lib/case-status';
 
 /**
- * Innovation Coordinator decision pipeline — Assignment 2.
- *
- * These /coordinator/* endpoints are not part of the deployed backend
- * contract yet (same situation as services/fact-finding.js and
- * services/reviewer.js). They are served by MSW from
- * src/mocks/coordinator-handlers.js until the backend publishes the real
- * shapes; the Zod schemas below are the contract this screen expects.
- *
- * Deliberately absent: a reviewer's written comment. The coordinator brief
- * page shows each reviewer's STATUS only — comments are summarised on the
- * decision page, so the API shape used here cannot leak them.
+ * Innovation Coordinator decision pipeline.
+ * Connected to deployed /coordinator/* backend endpoints. Schemas are tolerant
+ * to backend DTO evolution; request bodies are mapped to the backend contract.
  */
 
 const stageSchema = z.enum(STAGES);
@@ -235,18 +227,19 @@ export const coordinatorApi = {
     return versionsViewSchema.parse(payload);
   },
   /**
-   * body: { summaryOfChanges, addressedChanges: string[], revisedSummary?,
-   *         resolvesRequest: boolean }
-   * Appends a version, archives the current review round against the previous
-   * version, and returns the brief to UNDER_REVIEW with an empty panel.
+   * Records an improved version. Backend accepts {summaryOfChanges,addressedChanges}
+   * and returns Brief; refetch versions view for UI.
    */
   recordVersion: async (token, id, body) => {
-    const payload = await request(`/coordinator/briefs/${encodeURIComponent(id)}/versions`, {
+    await request(`/coordinator/briefs/${encodeURIComponent(id)}/versions`, {
       token,
-      body,
+      body: {
+        summaryOfChanges: body?.summaryOfChanges ?? '',
+        addressedChanges: Array.isArray(body?.addressedChanges) ? body.addressedChanges : [],
+      },
       method: 'POST',
     });
-    return versionsViewSchema.parse(payload);
+    return coordinatorApi.versionsView(token, id);
   },
   changesView: async (token, id, signal) => {
     const payload = await request(`/coordinator/briefs/${encodeURIComponent(id)}/changes`, {
@@ -255,14 +248,18 @@ export const coordinatorApi = {
     });
     return changesViewSchema.parse(payload);
   },
-  /** body: { changes: string[], guidance: string, dueDate: string } */
+  /** Maps UI change request to backend contract and refetches view. */
   saveChangeRequest: async (token, id, body) => {
-    const payload = await request(`/coordinator/briefs/${encodeURIComponent(id)}/changes`, {
+    await request(`/coordinator/briefs/${encodeURIComponent(id)}/changes`, {
       token,
-      body,
+      body: {
+        requestedChanges: Array.isArray(body?.changes) ? body.changes : [],
+        note: body?.guidance ?? '',
+        dueDate: body?.dueDate ?? null,
+      },
       method: 'POST',
     });
-    return changesViewSchema.parse(payload);
+    return coordinatorApi.changesView(token, id);
   },
   decisionView: async (token, id, signal) => {
     const payload = await request(`/coordinator/briefs/${encodeURIComponent(id)}/decision`, {
@@ -272,14 +269,16 @@ export const coordinatorApi = {
     return decisionViewSchema.parse(payload);
   },
   /**
-   * body: { outcome: 'confirmed'|'needs_improvement'|'closed', reason: string }
-   * The backend decides the resulting stage and generates the project code for
-   * a confirmed outcome; the frontend only displays what comes back.
+   * Maps UI decision payload to backend contract {outcome, note, sectorId?}.
    */
   recordDecision: async (token, id, body) => {
     const payload = await request(`/coordinator/briefs/${encodeURIComponent(id)}/decision`, {
       token,
-      body,
+      body: {
+        outcome: body?.outcome,
+        note: body?.reason ?? body?.note ?? '',
+        sectorId: body?.sectorId ?? undefined,
+      },
       method: 'POST',
     });
     return coordinatorBriefSchema.parse(payload);

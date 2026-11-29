@@ -300,10 +300,17 @@ export const coordinatorHandlers = [
     }
 
     const body = await request.json();
-    const changes = Array.isArray(body.changes)
-      ? body.changes.map((item) => String(item).trim()).filter(Boolean)
-      : [];
-    const guidance = typeof body.guidance === 'string' ? body.guidance.trim() : '';
+    const changes = Array.isArray(body.requestedChanges)
+      ? body.requestedChanges.map((item) => String(item).trim()).filter(Boolean)
+      : Array.isArray(body.changes)
+        ? body.changes.map((item) => String(item).trim()).filter(Boolean)
+        : [];
+    const guidance =
+      typeof body.note === 'string'
+        ? body.note.trim()
+        : typeof body.guidance === 'string'
+          ? body.guidance.trim()
+          : '';
     const dueDate = typeof body.dueDate === 'string' ? body.dueDate : '';
 
     if (!changes.length) {

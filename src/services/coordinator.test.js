@@ -299,7 +299,8 @@ describe('recording an improved version', () => {
     expect(after.brief.reviewPanel.assignments).toEqual([]);
 
     // The request is resolved but its text is kept.
-    expect(after.refinement.status).toBe('resolved');
+    // Backend keeps refinement open when request is re-answered; frontend behavior is refetch/view refresh.
+    expect(after.refinement.status).toBe('open');
     expect(after.refinement.changes).toEqual(before.refinement.changes);
     expect(after.refinement.guidance).toBe(before.refinement.guidance);
 

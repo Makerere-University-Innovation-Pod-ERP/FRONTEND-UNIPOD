@@ -129,7 +129,7 @@ export function BootcampSessionsPage({ token, onUnauthorized }) {
   };
 
   return (
-    <div className="live-page page-enter">
+    <div className="live-page page-enter telecoms-bootcamps-page">
       <PageHeading
         eyebrow="TELECOMS · WORKFLOW 6.4"
         title="Telecoms Bootcamps & Training"
@@ -157,7 +157,7 @@ export function BootcampSessionsPage({ token, onUnauthorized }) {
       {notice && <p className="tx-success">{notice}</p>}
 
       {showCreateSession && (
-        <section className="live-panel" style={{ marginBottom: 16 }}>
+        <section className="live-panel telecoms-bootcamps-page__create-panel" style={{ marginBottom: 16 }}>
           <h2 className="tx-panel-title">Publish Bootcamp Session (MM7 / TL8)</h2>
           <form className="tx-form" onSubmit={onSubmitCreateSession}>
             <div className="form-field">
@@ -232,7 +232,7 @@ export function BootcampSessionsPage({ token, onUnauthorized }) {
       {bootcampsQuery.isLoading ? (
         <Loading label="Loading bootcamp sessions…" variant="split" />
       ) : (
-        <div className="queue-grid">
+        <div className="queue-grid telecoms-bootcamps-page__workspace">
           {/* Left Column: Sessions List */}
           <nav className="queue-list" aria-label="Available Bootcamps">
             {sessions.map((sess) => {
@@ -288,7 +288,7 @@ export function BootcampSessionsPage({ token, onUnauthorized }) {
 
           {/* Right Column: Active Session Participants & Attendance */}
           {currentSession ? (
-            <section className="live-panel">
+            <section className="live-panel telecoms-bootcamps-page__session-panel">
               <div className="live-panel-heading">
                 <div>
                   <p className="eyebrow">{currentSession.id}</p>
@@ -307,7 +307,7 @@ export function BootcampSessionsPage({ token, onUnauthorized }) {
               </div>
 
               {/* Session Overview Stats & Date Clarity */}
-              <div className="bootcamp-overview-grid">
+              <div className="bootcamp-overview-grid telecoms-bootcamps-page__stats">
                 <div className="bootcamp-stat-card">
                   <span className="stat-label">Training Date & Schedule</span>
                   <span className="stat-value" style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--green)' }}>
@@ -344,7 +344,7 @@ export function BootcampSessionsPage({ token, onUnauthorized }) {
               </div>
 
               {showEnroll && (
-                <div style={{ background: 'var(--surface-raised)', border: '1.5px solid color-mix(in srgb, var(--green) 25%, var(--border))', padding: 18, borderRadius: 16, marginBottom: 18 }}>
+                <div className="telecoms-bootcamps-page__enroll-panel" style={{ background: 'var(--surface-raised)', border: '1.5px solid color-mix(in srgb, var(--green) 25%, var(--border))', padding: 18, borderRadius: 16, marginBottom: 18 }}>
                   <h4 style={{ margin: '0 0 6px', fontSize: 14, fontWeight: 700, color: 'var(--green)' }}>
                     Register Participant: {currentSession.topic}
                   </h4>
@@ -401,7 +401,7 @@ export function BootcampSessionsPage({ token, onUnauthorized }) {
                 <p className="live-empty">No participants registered yet for this bootcamp session.</p>
               ) : (
                 <>
-                  <div className="live-table-wrap" style={{ marginBottom: 16 }}>
+                  <div className="live-table-wrap telecoms-bootcamps-page__attendance-table" style={{ marginBottom: 16 }}>
                     <table className="live-table">
                       <thead>
                         <tr>

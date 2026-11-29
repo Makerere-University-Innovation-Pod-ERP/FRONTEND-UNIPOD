@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { makeMockToken } from '@/mocks/jwt';
 import { RequestReviewPage } from './RequestReviewPage';
 import { RequestBoardPage } from './RequestBoardPage';
+import { RequestsIndexPage } from './RequestPage';
 import { EquipmentListPage } from './EquipmentListPage';
 import { EquipmentLendingPage } from './EquipmentLendingPage';
 import { BootcampSessionsPage } from './BootcampSessionsPage';
@@ -65,6 +66,29 @@ describe('Telecoms Request Board (TL3)', () => {
   });
 });
 
+describe('Telecoms Requests Directory', () => {
+  it('shows a dismissible quick guide that can be reopened', async () => {
+    const user = userEvent.setup();
+    window.localStorage.removeItem('telecoms-requests-guide-dismissed');
+    const firstPage = renderPage(RequestsIndexPage, { path: '/telecoms/requests', route: '/telecoms/requests' });
+
+    expect(await screen.findByRole('heading', { name: /Find and follow a request/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /next/i }));
+    expect(screen.getByRole('heading', { name: /Review request details/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /back/i }));
+    await user.click(screen.getByRole('button', { name: /skip guide/i }));
+    expect(screen.queryByRole('heading', { name: /Find and follow a request/i })).not.toBeInTheDocument();
+    expect(window.localStorage.getItem('telecoms-requests-guide-dismissed')).toBe('true');
+
+    firstPage.unmount();
+    renderPage(RequestsIndexPage, { path: '/telecoms/requests', route: '/telecoms/requests' });
+    expect(screen.queryByRole('heading', { name: /Find and follow a request/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /quick guide/i }));
+    expect(screen.getByRole('heading', { name: /Find and follow a request/i })).toBeInTheDocument();
+    window.localStorage.removeItem('telecoms-requests-guide-dismissed');
+  });
+});
+
 describe('Telecoms Equipment Register (TL6)', () => {
   it('lists equipment and allows opening fault reporting form', async () => {
     const user = userEvent.setup();
@@ -115,6 +139,34 @@ describe('Telecoms Bootcamps & Training (TL8)', () => {
 });
 
 describe('Telecoms Stock Inventory (TL9)', () => {
+  it('opens the details window for a recent stock movement', async () => {
+    const user = userEvent.setup();
+    renderPage(StockMovementPage, {
+      path: '/telecoms/stock/movements',
+      route: '/telecoms/stock/movements',
+    });
+
+    await user.click(await screen.findByRole('button', {
+      name: /view stock movement for sma female pcb connectors/i,
+    }));
+
+    const dialog = await screen.findByRole('dialog', { name: /stock movement details/i });
+    expect(within(dialog).getByText(/initial batch delivery for lab electronics stock/i)).toBeInTheDocument();
+    expect(within(dialog).getByText('Eng. Kaddu')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: /close stock movement details/i }));
+    expect(screen.queryByRole('dialog', { name: /stock movement details/i })).not.toBeInTheDocument();
+  });
+
+  it('provides a back link from stock movements to the stock list', async () => {
+    renderPage(StockMovementPage, {
+      path: '/telecoms/stock/movements',
+      route: '/telecoms/stock/movements',
+    });
+
+    expect(await screen.findByRole('link', { name: /back to stock list/i }))
+      .toHaveAttribute('href', '/telecoms/stock');
+  });
+
   it('prevents submitting stock movements that result in negative quantity', async () => {
     const user = userEvent.setup();
     renderPage(StockMovementPage, {

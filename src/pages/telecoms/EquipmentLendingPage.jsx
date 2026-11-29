@@ -24,6 +24,7 @@ import {
 import { ErrorBanner, Loading, LoanStatusBadge, PageHeading } from './shared';
 import { useUnauthorizedRedirect } from './helpers';
 import { CurvedSelect } from '@/components/CurvedSelect';
+import { SubmissionDatePicker } from '@/components/SubmissionDatePicker';
 
 const EMPTY_LOAN_FORM = {
   equipmentId: '',
@@ -74,6 +75,9 @@ export function EquipmentLendingPage({ token, onUnauthorized }) {
   const onFormChange = (field) => (e) => {
     setForm((prev) => ({ ...prev, [field]: e.target.value }));
   };
+  const onDateChange = (field) => (value) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+  };
 
   const onSubmitNewLoan = async (e) => {
     e.preventDefault();
@@ -121,14 +125,14 @@ export function EquipmentLendingPage({ token, onUnauthorized }) {
   };
 
   return (
-    <div className="live-page page-enter">
-      <div className="tx-week-head" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap', marginBottom: '20px' }}>
+    <div className="live-page page-enter telecoms-lending-page">
+      <div className="tx-week-head telecoms-lending-page__header" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap', marginBottom: '20px' }}>
         <PageHeading
           eyebrow="TELECOMS · WORKFLOW 6.3"
           title="Equipment Lending Desk"
           intro="Rule 11: Equipment stays in the Pod unless authorized by a Manager. Track checkout, conditions and returns."
         />
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+        <div className="telecoms-lending-page__header-actions" style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           <Link className="btn btn-outline" to="/telecoms/equipment">
             <ArrowLeft size={14} /> Back to Equipment Register
           </Link>
@@ -158,7 +162,7 @@ export function EquipmentLendingPage({ token, onUnauthorized }) {
       {actionNotice && <p className="tx-success" style={{ marginBottom: '18px' }}>{actionNotice}</p>}
 
       {/* Lending Metric Overview */}
-      <div className="live-metrics" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px', marginBottom: '22px' }}>
+      <div className="live-metrics telecoms-lending-page__metrics" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px', marginBottom: '22px' }}>
         <div className="live-metric">
           <p>Active On Loan</p>
           <strong style={{ color: 'var(--ink)' }}>{activeCount}</strong>
@@ -183,8 +187,8 @@ export function EquipmentLendingPage({ token, onUnauthorized }) {
 
       {/* Return Inspection Dialog (shown when user clicks Mark Returned) */}
       {returnDialogId && (
-        <section className="live-panel" style={{ border: '2px solid #176b52', background: 'var(--surface-raised)', marginBottom: '22px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
+        <section className="live-panel telecoms-lending-page__return-panel" style={{ border: '2px solid #176b52', background: 'var(--surface-raised)', marginBottom: '22px' }}>
+          <div className="telecoms-lending-page__return-heading" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
             <h3 className="tx-panel-title" style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: 'var(--ink)' }}>
               Record Equipment Return: <span style={{ color: 'var(--green)' }}>{returnDialogId}</span>
             </h3>
@@ -227,7 +231,7 @@ export function EquipmentLendingPage({ token, onUnauthorized }) {
 
       {/* Request Loan Form Panel */}
       {showForm && (
-        <section className="live-panel" style={{ marginBottom: '24px', border: '1.5px solid var(--border)', borderRadius: '12px', padding: '24px', background: 'var(--surface)', boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)' }}>
+        <section className="live-panel telecoms-lending-page__form-panel" style={{ marginBottom: '24px', border: '1.5px solid var(--border)', borderRadius: '12px', padding: '24px', background: 'var(--surface)', boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '16px', marginBottom: '18px', borderBottom: '1px solid var(--border)', paddingBottom: '14px' }}>
             <div>
               <h2 className="tx-panel-title" style={{ margin: 0, fontSize: '19px', fontWeight: 800, color: 'var(--ink)' }}>
@@ -249,9 +253,9 @@ export function EquipmentLendingPage({ token, onUnauthorized }) {
           </div>
 
           <form className="tx-form" onSubmit={onSubmitNewLoan}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '18px' }}>
+            <div className="telecoms-lending-page__form-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '18px' }}>
               {/* Column 1: Equipment Selection & Details */}
-              <div style={{ display: 'grid', gap: '14px' }}>
+              <div className="telecoms-lending-page__form-column" style={{ display: 'grid', gap: '14px' }}>
                 <div className="form-field">
                   <label htmlFor="tl-loan-eq" style={{ fontSize: '13.5px', fontWeight: 750, color: 'var(--ink)', marginBottom: '6px', display: 'block' }}>
                     Select Equipment *
@@ -306,7 +310,7 @@ export function EquipmentLendingPage({ token, onUnauthorized }) {
               </div>
 
               {/* Column 2: Borrower Identity & Contact */}
-              <div style={{ display: 'grid', gap: '14px' }}>
+              <div className="telecoms-lending-page__form-column" style={{ display: 'grid', gap: '14px' }}>
                 <div className="form-field">
                   <label htmlFor="tl-loan-borrower" style={{ fontSize: '13.5px', fontWeight: 750, color: 'var(--ink)', marginBottom: '6px', display: 'block' }}>
                     Borrower Name & ID *
@@ -339,33 +343,29 @@ export function EquipmentLendingPage({ token, onUnauthorized }) {
               </div>
 
               {/* Column 3: Dates & Outgoing Condition */}
-              <div style={{ display: 'grid', gap: '14px' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div className="telecoms-lending-page__form-column" style={{ display: 'grid', gap: '14px' }}>
+                <div className="telecoms-lending-page__date-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                   <div className="form-field">
                     <label htmlFor="tl-loan-out" style={{ fontSize: '13.5px', fontWeight: 750, color: 'var(--ink)', marginBottom: '6px', display: 'block' }}>
                       Date Out *
                     </label>
-                    <input
+                    <SubmissionDatePicker
                       id="tl-loan-out"
-                      type="date"
-                      required
-                      style={{ border: '1.5px solid var(--border)', borderRadius: '8px', padding: '10px 12px', fontSize: '14px', fontWeight: 600, color: 'var(--ink)', background: 'var(--surface)', minHeight: '42px', width: '100%' }}
+                      label="Date Out"
                       value={form.dateOut}
-                      onChange={onFormChange('dateOut')}
+                      onChange={onDateChange('dateOut')}
                     />
                   </div>
                   <div className="form-field">
                     <label htmlFor="tl-loan-back" style={{ fontSize: '13.5px', fontWeight: 750, color: 'var(--ink)', marginBottom: '6px', display: 'block' }}>
                       Expected Return Date *
                     </label>
-                    <input
+                    <SubmissionDatePicker
                       id="tl-loan-back"
-                      type="date"
-                      required
+                      label="Expected Return Date"
                       min={form.dateOut || todayIso()}
-                      style={{ border: '1.5px solid var(--border)', borderRadius: '8px', padding: '10px 12px', fontSize: '14px', fontWeight: 600, color: 'var(--ink)', background: 'var(--surface)', minHeight: '42px', width: '100%' }}
                       value={form.dateBack}
-                      onChange={onFormChange('dateBack')}
+                      onChange={onDateChange('dateBack')}
                     />
                   </div>
                 </div>
@@ -385,7 +385,7 @@ export function EquipmentLendingPage({ token, onUnauthorized }) {
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '12px', marginTop: '18px', paddingTop: '16px', borderTop: '1px solid var(--border-soft)' }}>
+            <div className="telecoms-lending-page__form-actions" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '12px', marginTop: '18px', paddingTop: '16px', borderTop: '1px solid var(--border-soft)' }}>
               <button
                 type="button"
                 className="btn btn-outline"
@@ -420,8 +420,8 @@ export function EquipmentLendingPage({ token, onUnauthorized }) {
       )}
 
       {/* Main Table: Active & Historical Loans */}
-      <section className="live-panel" style={{ border: '1px solid var(--border)', borderRadius: '12px', padding: '24px', background: 'var(--surface)', boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap', marginBottom: '18px' }}>
+      <section className="live-panel telecoms-lending-page__table-panel" style={{ border: '1px solid var(--border)', borderRadius: '12px', padding: '24px', background: 'var(--surface)', boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)' }}>
+        <div className="telecoms-lending-page__table-heading" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap', marginBottom: '18px' }}>
           <div>
             <h2 className="tx-panel-title" style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: 'var(--ink)' }}>
               Active & Historical Loans

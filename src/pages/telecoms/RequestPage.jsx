@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Clock, LoaderCircle, Save } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, CircleHelp, Clock, LoaderCircle, Save, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { formatUgx, nextRequestStep } from '@/lib/telecoms';
 import { formatDate } from '@/lib/presentation';
 import {
@@ -13,10 +14,85 @@ import {
 import { ErrorBanner, Loading, PageHeading, PaymentStatus, RequestStatus } from './shared';
 import { formatDateTime, useUnauthorizedRedirect } from './helpers';
 
+const REQUESTS_GUIDE_KEY = 'telecoms-requests-guide-dismissed';
+const REQUESTS_GUIDE_STEPS = [
+  {
+    target: '#telecoms-requests-search',
+    title: 'Find and follow a request',
+    description: 'Search by request code, customer, service or status to quickly narrow the directory.',
+  },
+  {
+    target: '#telecoms-requests-table',
+    title: 'Review request details',
+    description: 'Compare each request’s customer, service, workflow status, payment and preferred date.',
+  },
+  {
+    target: '#telecoms-requests-board',
+    title: 'Track the workflow',
+    description: 'Open the Request Board to see requests grouped by their current stage.',
+  },
+];
+
 export function RequestsIndexPage({ token, onUnauthorized }) {
   const requestsQuery = useTelecomsRequests(token);
   const [filter, setFilter] = useState('');
+  const [guideOpen, setGuideOpen] = useState(
+    () => window.localStorage.getItem(REQUESTS_GUIDE_KEY) !== 'true',
+  );
+  const [guideStep, setGuideStep] = useState(0);
+  const [spotlightRect, setSpotlightRect] = useState(null);
   useUnauthorizedRedirect(onUnauthorized, requestsQuery.error);
+
+  useLayoutEffect(() => {
+    if (!guideOpen) {
+      setSpotlightRect(null);
+      return undefined;
+    }
+
+    const target = document.querySelector(REQUESTS_GUIDE_STEPS[guideStep].target);
+    if (!target) {
+      setSpotlightRect(null);
+      return undefined;
+    }
+
+    if (typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+    const updateSpotlight = () => {
+      const bounds = target.getBoundingClientRect();
+      const left = Math.max(8, bounds.left - 8);
+      const top = Math.max(8, bounds.top - 8);
+      const right = Math.min(window.innerWidth - 8, bounds.right + 8);
+      const bottom = Math.min(window.innerHeight - 8, bounds.bottom + 8);
+      setSpotlightRect({
+        left,
+        top,
+        width: Math.max(0, right - left),
+        height: Math.max(0, bottom - top),
+      });
+    };
+    updateSpotlight();
+    window.addEventListener('resize', updateSpotlight);
+    window.addEventListener('scroll', updateSpotlight, true);
+
+    return () => {
+      window.removeEventListener('resize', updateSpotlight);
+      window.removeEventListener('scroll', updateSpotlight, true);
+    };
+  }, [guideOpen, guideStep]);
+
+  const dismissGuide = () => {
+    window.localStorage.setItem(REQUESTS_GUIDE_KEY, 'true');
+    setGuideOpen(false);
+    setGuideStep(0);
+  };
+  const advanceGuide = () => {
+    if (guideStep === REQUESTS_GUIDE_STEPS.length - 1) {
+      dismissGuide();
+      return;
+    }
+    setGuideStep((step) => step + 1);
+  };
 
   const items = (requestsQuery.data ?? []).filter((req) => {
     if (!filter) return true;
@@ -30,69 +106,129 @@ export function RequestsIndexPage({ token, onUnauthorized }) {
   });
 
   return (
-    <div className="live-page page-enter">
+    <div className="live-page page-enter telecoms-requests-page">
       <PageHeading
         eyebrow="TELECOMS · DIRECTORY"
         title="Telecoms Requests"
         intro="Browse and inspect all service requests, diagnostics and testing cases."
       >
-        <Link className="btn btn-primary" to="/telecoms/board">View Request Board</Link>
+        <button
+          type="button"
+          className="btn telecoms-requests-page__guide-trigger"
+          onClick={() => setGuideOpen(true)}
+        >
+          <CircleHelp size={15} aria-hidden="true" />Quick guide
+        </button>
+        <Link id="telecoms-requests-board" className="btn btn-primary" to="/telecoms/board">View Request Board</Link>
       </PageHeading>
 
       <ErrorBanner error={requestsQuery.error} fallback="Could not load requests." />
 
-      <div className="tx-table-panel">
-        <div className="form-field" style={{ maxWidth: 360, marginBottom: 12 }}>
+      {guideOpen && (
+        createPortal(
+          <>
+            <div className="telecoms-requests-guide-backdrop" aria-hidden="true">
+              {spotlightRect && (
+                <div
+                  className="telecoms-requests-guide-spotlight"
+                  style={spotlightRect}
+                />
+              )}
+            </div>
+            <aside
+              className="telecoms-requests-guide"
+              data-step={guideStep}
+              aria-labelledby="telecoms-requests-guide-title"
+              aria-describedby="telecoms-requests-guide-description"
+              aria-live="polite"
+            >
+              <div className="telecoms-requests-guide__heading">
+                <CircleHelp size={18} aria-hidden="true" />
+                <div>
+                  <span>QUICK GUIDE · {guideStep + 1} OF {REQUESTS_GUIDE_STEPS.length}</span>
+                  <h2 id="telecoms-requests-guide-title">{REQUESTS_GUIDE_STEPS[guideStep].title}</h2>
+                </div>
+                <button type="button" onClick={dismissGuide} aria-label="Skip guide">
+                  <X size={15} aria-hidden="true" />
+                </button>
+              </div>
+              <p id="telecoms-requests-guide-description">
+                {REQUESTS_GUIDE_STEPS[guideStep].description}
+              </p>
+              <div className="telecoms-requests-guide__footer">
+                <span>Step {guideStep + 1} of {REQUESTS_GUIDE_STEPS.length}</span>
+                <div>
+                  {guideStep > 0 && (
+                    <button type="button" className="telecoms-requests-guide__back" onClick={() => setGuideStep((step) => step - 1)}>
+                      Back
+                    </button>
+                  )}
+                  <button type="button" className="telecoms-requests-guide__next" onClick={advanceGuide}>
+                    {guideStep === REQUESTS_GUIDE_STEPS.length - 1 ? 'Finish' : 'Next'}
+                  </button>
+                </div>
+              </div>
+            </aside>
+          </>,
+          document.body,
+        )
+      )}
+
+      <div className="tx-table-panel telecoms-requests-page__panel">
+        <div id="telecoms-requests-search" className="form-field telecoms-requests-page__search">
           <input
             type="search"
+            aria-label="Search requests"
             placeholder="Search by code, customer, service, status…"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
           />
         </div>
 
-        {requestsQuery.isLoading ? (
-          <Loading label="Loading requests…" />
-        ) : (
-          <div className="live-table-wrap">
-            <table className="live-table">
-              <thead>
-                <tr>
-                  <th>Code</th>
-                  <th>Customer</th>
-                  <th>Service Wanted</th>
-                  <th>Status</th>
-                  <th>Payment</th>
-                  <th>Preferred Date</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.length === 0 ? (
+        <div id="telecoms-requests-table">
+          {requestsQuery.isLoading ? (
+            <Loading label="Loading requests…" />
+          ) : (
+            <div className="live-table-wrap">
+              <table className="live-table">
+                <thead>
                   <tr>
-                    <td colSpan={7} className="live-empty">No requests found.</td>
+                    <th>Code</th>
+                    <th>Customer</th>
+                    <th>Service Wanted</th>
+                    <th>Status</th>
+                    <th>Payment</th>
+                    <th>Preferred Date</th>
+                    <th>Action</th>
                   </tr>
-                ) : (
-                  items.map((req) => (
-                    <tr key={req.id}>
-                      <td className="tx-mono"><b>{req.code}</b></td>
-                      <td>{req.customerName} <small>({req.customerType})</small></td>
-                      <td>{req.serviceWanted}</td>
-                      <td><RequestStatus status={req.status} /></td>
-                      <td><PaymentStatus status={req.payment.status} /></td>
-                      <td>{formatDate(req.preferredDate)}</td>
-                      <td>
-                        <Link className="btn btn-sm" to={`/telecoms/requests/${req.id}`}>
-                          Open
-                        </Link>
-                      </td>
+                </thead>
+                <tbody>
+                  {items.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="live-empty">No requests found.</td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        )}
+                  ) : (
+                    items.map((req) => (
+                      <tr key={req.id}>
+                        <td className="tx-mono"><b>{req.code}</b></td>
+                        <td>{req.customerName} <small>({req.customerType})</small></td>
+                        <td>{req.serviceWanted}</td>
+                        <td><RequestStatus status={req.status} /></td>
+                        <td><PaymentStatus status={req.payment.status} /></td>
+                        <td>{formatDate(req.preferredDate)}</td>
+                        <td>
+                          <Link className="btn btn-sm" to={`/telecoms/requests/${req.id}`}>
+                            Open
+                          </Link>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
