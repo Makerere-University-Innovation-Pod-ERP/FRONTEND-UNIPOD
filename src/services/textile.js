@@ -191,7 +191,13 @@ export const textileApi = {
     orderSchema.parse(await request('/textile/orders', { token, body: multipart('order', order, photo) })),
   updateDraft: async (token, id, { order, photo }) =>
     orderSchema.parse(await request(`/textile/orders/${path(id)}`, { token, method: 'PUT', body: multipart('order', order, photo) })),
-  discardDraft: async (token, id) => request(`/textile/orders/${path(id)}`, { token, method: 'DELETE' }),
+  /** Mock-only draft discard. The backend has no DELETE endpoint for orders. */
+  discardDraft: async (token, id) => {
+    if (!CAN_DISCARD_DRAFTS) {
+      throw new Error('Draft discard is available only in the Textile mock; its API endpoint is not deployed.');
+    }
+    await request(`/textile/orders/${path(id)}`, { token, method: 'DELETE' });
+  },
   sendQuote: async (token, id, body) =>
     orderSchema.parse(await request(`/textile/orders/${path(id)}/quote`, { token, body })),
   requestDetails: async (token, id, message) =>
