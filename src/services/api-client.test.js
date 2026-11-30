@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { clearSession, createSession, loadSession, saveSession } from '@/lib/auth';
-import { request } from './api-client';
+import { API_ACTION_SUCCESS_EVENT, request } from './api-client';
 import { makeMockToken } from '@/mocks/jwt';
 
 function jsonResponse(status, payload) {
@@ -19,6 +19,37 @@ afterEach(() => {
 });
 
 describe('authenticated API requests', () => {
+  it('announces successful write actions', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, { id: 'item-1' })));
+    const listener = vi.fn();
+    window.addEventListener(API_ACTION_SUCCESS_EVENT, listener);
+
+    await request('/items', { method: 'POST', body: { name: 'Item' } });
+
+    expect(listener).toHaveBeenCalledOnce();
+    expect(listener.mock.calls[0][0].detail).toEqual({ method: 'POST', path: '/items' });
+    window.removeEventListener(API_ACTION_SUCCESS_EVENT, listener);
+  });
+
+  it('does not announce reads, failed writes, auth requests, or explicitly silent writes', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(200, []))
+      .mockResolvedValueOnce(jsonResponse(400, { detail: 'Invalid input' }))
+      .mockResolvedValueOnce(jsonResponse(200, { accessToken: 'token' }))
+      .mockResolvedValueOnce(jsonResponse(200, { id: 'item-1' }));
+    vi.stubGlobal('fetch', fetchMock);
+    const listener = vi.fn();
+    window.addEventListener(API_ACTION_SUCCESS_EVENT, listener);
+
+    await request('/items');
+    await expect(request('/items', { method: 'POST', body: {} })).rejects.toMatchObject({ status: 400 });
+    await request('/auth/login', { body: { email: 'user@example.test', password: 'secret' } });
+    await request('/items', { method: 'PATCH', body: {}, notifySuccess: false });
+
+    expect(listener).not.toHaveBeenCalled();
+    window.removeEventListener(API_ACTION_SUCCESS_EVENT, listener);
+  });
+
   it('renews an expired access token and retries without ending the user session', async () => {
     const oldToken = makeMockToken(['ROLE_SUBMITTER'], 'submitter');
     const [header, encodedPayload, signature] = oldToken.split('.');

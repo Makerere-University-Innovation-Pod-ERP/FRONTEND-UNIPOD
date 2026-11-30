@@ -72,11 +72,16 @@ export const notificationsApi = {
         p256dh: parsed.keys.p256dh,
         auth: parsed.keys.auth,
       },
+      notifySuccess: false,
     });
   },
   removePushSubscription: async (token, endpoint) => {
     const params = new URLSearchParams({ endpoint });
-    await request(`/notifications/push/subscriptions?${params}`, { token, method: 'DELETE' });
+    await request(`/notifications/push/subscriptions?${params}`, {
+      token,
+      method: 'DELETE',
+      notifySuccess: false,
+    });
   },
 };
 

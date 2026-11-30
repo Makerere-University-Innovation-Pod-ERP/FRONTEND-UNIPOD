@@ -7,7 +7,9 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { stageCount, TEXTILE_MODE_PIPELINE_LINKS, TEXTILE_MODE_WORKSPACE_LINKS } from '@/lib/textile-nav';
+import { API_ACTION_SUCCESS_EVENT } from '@/services/api-client';
 import { ApiError, backendApi } from '@/services/backend-api';
 import { canCreateSubmission, displayRole, SUBMISSION_INTAKE_ROLES } from '@/lib/auth';
 import {
@@ -165,6 +167,22 @@ export function BackendWorkspace({
   const isAdministrator = session.roles.includes('ROLE_ADMINISTRATOR');
   const isSubmitter = session.roles.includes('ROLE_SUBMITTER');
   const mayCreateSubmission = canCreateSubmission(session.roles);
+
+  useEffect(() => {
+    const handleActionSuccess = (event) => {
+      const { method } = event.detail ?? {};
+      const description = method === 'DELETE'
+        ? 'The item was removed successfully.'
+        : method === 'POST'
+          ? 'Your request was completed successfully.'
+          : 'Your changes were saved successfully.';
+      toast.success('Action completed', { description });
+    };
+
+    window.addEventListener(API_ACTION_SUCCESS_EVENT, handleActionSuccess);
+    return () => window.removeEventListener(API_ACTION_SUCCESS_EVENT, handleActionSuccess);
+  }, []);
+
   // GET /me/capabilities (Assignment 4) — which self-service modules are actually
   // available, so "MY WORKSPACE" doesn't always show all four tabs regardless of
   // what the backend reports.

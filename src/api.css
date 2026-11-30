@@ -2155,7 +2155,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   box-shadow: 0 14px 40px rgba(11, 52, 38, 0.16), 0 2px 8px rgba(0, 0, 0, 0.04);
   padding: 6px;
   z-index: 1000;
-  animation: curvedDropdownEnter 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: curvedDropdownEnter 0.02s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes curvedDropdownEnter {
@@ -14033,4 +14033,30 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   .telecoms-request-board-page>.live-page-heading .heading-actions{width:100%}
   .telecoms-request-board-page>.live-page-heading .btn-primary{width:100%;justify-content:center}
   .telecoms-request-board-page .tx-board{grid-auto-columns:min(320px,82vw);gap:12px}
+}
+
+@supports (appearance: base-select){
+  select:not(.curved-select-native){
+    appearance:base-select !important;
+    border-radius:12px;
+  }
+  select:not(.curved-select-native)::picker(select){
+    appearance:base-select;
+    margin-block:6px;
+    padding:6px;
+    border:1px solid var(--border);
+    border-radius:16px;
+    background:var(--surface);
+    color:var(--ink);
+    box-shadow:0 16px 38px color-mix(in srgb,var(--ink) 18%,transparent);
+  }
+  select:not(.curved-select-native) option{
+    min-height:38px;
+    padding:9px 12px;
+    border-radius:10px;
+  }
+  select:not(.curved-select-native) option:checked{
+    background:var(--mak-red-tint);
+    color:var(--mak-red-700);
+  }
 }
