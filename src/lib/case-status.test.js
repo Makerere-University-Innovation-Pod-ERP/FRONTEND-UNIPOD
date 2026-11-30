@@ -98,16 +98,16 @@ describe('coordinator outcomes', () => {
 
   it('maps each outcome onto an existing stage', () => {
     expect(findOutcome('confirmed')).toMatchObject({
-      toStage: 'FORWARDED',
+      toStage: 'CONFIRMED_AS_PROJECT',
       generatesProjectCode: true,
       requiresReason: false,
     });
     expect(findOutcome('needs_improvement')).toMatchObject({
-      toStage: 'REFINEMENT_REQUESTED',
+      toStage: 'IMPROVEMENT_REQUESTED',
       generatesProjectCode: false,
     });
     expect(findOutcome('closed')).toMatchObject({
-      toStage: 'COMPLETED',
+      toStage: 'CLOSED',
       outcomeStatus: 'CLOSED',
       requiresReason: true,
     });
@@ -145,38 +145,50 @@ describe('review progress', () => {
 });
 
 describe('coordinator next step', () => {
-  it('offers reviewer assignment during fact-finding', () => {
-    expect(coordinatorNextStep('FACT_FINDING', null)).toMatchObject({
+  it('offers reviewer assignment once fact-finding marks a brief ready', () => {
+    expect(coordinatorNextStep('READY_FOR_REVIEW', null)).toMatchObject({
       kind: 'assign',
-      toStage: 'UNDER_REVIEW',
+      toStage: 'IN_REVIEW',
     });
   });
 
+  it('describes fact-finding as not yet the coordinator\'s turn', () => {
+    expect(coordinatorNextStep('IN_FACT_FINDING', null).kind).toBe('none');
+  });
+
   it('locks the decision while reviews are outstanding', () => {
-    const step = coordinatorNextStep('UNDER_REVIEW', { requiredReviews: 2, completedReviews: 1 });
+    const step = coordinatorNextStep('IN_REVIEW', { requiredReviews: 2, completedReviews: 1 });
     expect(step.kind).toBe('decision');
     expect(step.unlocked).toBe(false);
     expect(step.lockedReason).toContain('locked until all 2 required reviews');
   });
 
   it('unlocks the decision once the reviews are in', () => {
-    const step = coordinatorNextStep('UNDER_REVIEW', { requiredReviews: 2, completedReviews: 2 });
+    const step = coordinatorNextStep('IN_REVIEW', { requiredReviews: 2, completedReviews: 2 });
     expect(step.unlocked).toBe(true);
     expect(step.lockedReason).toBeNull();
     expect(step.outcomes).toHaveLength(3);
   });
 
-  it('hands off to the version flow while in refinement', () => {
-    expect(coordinatorNextStep('REFINEMENT_REQUESTED', null)).toMatchObject({
+  it('hands off to the version flow while improvement is requested', () => {
+    expect(coordinatorNextStep('IMPROVEMENT_REQUESTED', null)).toMatchObject({
       kind: 'receive-version',
-      toStage: 'UNDER_REVIEW',
+      toStage: 'RESUBMITTED',
     });
   });
 
   it('offers nothing on stages the coordinator does not own', () => {
-    for (const stage of ['DRAFT', 'RECEIVED', 'REGISTERED', 'FORWARDED', 'FURTHER_HANDLING']) {
+    for (const stage of ['DRAFT', 'SUBMITTED', 'AWAITING_INFORMATION', 'FORWARDED', 'RESUBMITTED', 'CONFIRMED_AS_PROJECT', 'AWAITING_PAYMENT', 'IN_PROGRESS']) {
       expect(coordinatorNextStep(stage, null).kind).toBe('none');
     }
+  });
+
+  it('is terminal once the brief is completed or closed', () => {
     expect(coordinatorNextStep('COMPLETED', null).kind).toBe('terminal');
+    expect(coordinatorNextStep('CLOSED', null).kind).toBe('terminal');
+  });
+
+  it('falls back to "no action" for a stage it does not recognise', () => {
+    expect(coordinatorNextStep('SOMETHING_UNKNOWN', null).kind).toBe('none');
   });
 });

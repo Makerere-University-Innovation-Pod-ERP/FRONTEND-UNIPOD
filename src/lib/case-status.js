@@ -2,32 +2,53 @@
  * Shared brief/case status model for the Innovation Coordinator pipeline
  * (Assignment 2) and the Reviewer / department-intake screens (Assignment 5).
  *
- * This file is deliberately ADDITIVE: it describes the stage values that
- * already exist in the app (see src/mocks/fixtures/submissions.js and
- * services/backend-api.js) and the transitions the coordinator is allowed to
- * drive. It does not introduce a competing status model and it does not add a
- * new stage value.
+ * STAGE NAMES RECONCILED TO THE REAL BACKEND (2026-11-29). This file
+ * previously modelled a 9-stage pipeline (RECEIVED, REGISTERED, FACT_FINDING,
+ * UNDER_REVIEW, REFINEMENT_REQUESTED, FORWARDED, FURTHER_HANDLING, COMPLETED)
+ * that matched an earlier Figma-prototype reference, not the real backend's
+ * `Submission.SubmissionStage` enum or the use-case document's own brief
+ * status lifecycle table (Section 5). A full-codebase audit found the two
+ * diverged on all but 3 names. This file now uses the backend's own stage
+ * names throughout, which fixes two real bugs the old model carried:
  *
- * ASSUMPTION — pending project-owner confirmation (assignment doc, Section 9
- * item 6). The three coordinator outcomes map onto existing stages as:
- *   Confirmed as project  -> FORWARDED               (+ project code generated)
- *   Needs more improvement-> REFINEMENT_REQUESTED
- *   Closed with a reason  -> COMPLETED, with outcome { status: 'CLOSED', reason }
- * There is no CLOSED stage; a closed brief is COMPLETED carrying a CLOSED
- * outcome, so the shared enum stays compatible with Assignment 5 and the
- * backend contract.
+ *  - The old COORDINATOR_OUTCOMES sent "Confirmed as project" to `FORWARDED`
+ *    — but `src/services/fact-finding.js` already uses `FORWARDED` to mean
+ *    "reception just forwarded this, fact-finding hasn't started" (an
+ *    EARLIER, unrelated point in the pipeline). The same stage string meant
+ *    two different things in two files. The backend has a real, distinct
+ *    `CONFIRMED_AS_PROJECT` stage for the coordinator's outcome, so that
+ *    collision is now resolved by using it instead.
+ *  - The old model had no CLOSED stage ("There is no CLOSED stage" was a
+ *    deliberate note in a prior version of this file) and encoded "closed
+ *    with a reason" as COMPLETED plus an outcome field. The backend has a
+ *    real, distinct CLOSED stage, so that workaround is no longer needed.
+ *
+ * It also adds stages the old model had no slot for at all — a case in one
+ * of these would previously have fallen through every switch's default case:
+ * AWAITING_INFORMATION, READY_FOR_REVIEW, RESUBMITTED, AWAITING_PAYMENT,
+ * IN_PROGRESS. FURTHER_HANDLING is removed: it has no backend equivalent: it
+ * was a catch-all bucket in the old Figma-prototype reference, not a real
+ * stage the backend will ever send, so a case the switch doesn't recognise
+ * now reads as "no coordinator action available" directly (see the default
+ * case in `coordinatorNextStep`) rather than through a stage that could
+ * never actually arrive.
  */
 
 export const STAGES = [
   'DRAFT',
-  'RECEIVED',
-  'REGISTERED',
-  'FACT_FINDING',
-  'UNDER_REVIEW',
-  'REFINEMENT_REQUESTED',
+  'SUBMITTED',
+  'AWAITING_INFORMATION',
   'FORWARDED',
-  'FURTHER_HANDLING',
+  'IN_FACT_FINDING',
+  'READY_FOR_REVIEW',
+  'IN_REVIEW',
+  'IMPROVEMENT_REQUESTED',
+  'RESUBMITTED',
+  'CONFIRMED_AS_PROJECT',
+  'AWAITING_PAYMENT',
+  'IN_PROGRESS',
   'COMPLETED',
+  'CLOSED',
 ];
 
 /** Reviewer decision values — identical to Assignment 5's reviewer service. */
@@ -45,7 +66,7 @@ export const COORDINATOR_OUTCOMES = [
   {
     id: 'confirmed',
     label: 'Confirmed as project',
-    toStage: 'FORWARDED',
+    toStage: 'CONFIRMED_AS_PROJECT',
     outcomeStatus: 'CONFIRMED',
     requiresReason: false,
     generatesProjectCode: true,
@@ -53,15 +74,15 @@ export const COORDINATOR_OUTCOMES = [
   {
     id: 'needs_improvement',
     label: 'Needs more improvement',
-    toStage: 'REFINEMENT_REQUESTED',
-    outcomeStatus: 'REFINEMENT_REQUESTED',
+    toStage: 'IMPROVEMENT_REQUESTED',
+    outcomeStatus: 'IMPROVEMENT_REQUESTED',
     requiresReason: false,
     generatesProjectCode: false,
   },
   {
     id: 'closed',
     label: 'Closed with a reason',
-    toStage: 'COMPLETED',
+    toStage: 'CLOSED',
     outcomeStatus: 'CLOSED',
     requiresReason: true,
     generatesProjectCode: false,
@@ -75,14 +96,23 @@ export const COORDINATOR_OUTCOMES = [
  */
 export const COORDINATOR_TRANSITIONS = {
   DRAFT: [],
-  RECEIVED: [],
-  REGISTERED: [],
-  FACT_FINDING: ['UNDER_REVIEW'],
-  UNDER_REVIEW: ['FORWARDED', 'REFINEMENT_REQUESTED', 'COMPLETED'],
-  REFINEMENT_REQUESTED: ['UNDER_REVIEW'],
+  SUBMITTED: [],
+  AWAITING_INFORMATION: [],
   FORWARDED: [],
-  FURTHER_HANDLING: [],
+  IN_FACT_FINDING: ['READY_FOR_REVIEW'],
+  READY_FOR_REVIEW: ['IN_REVIEW'],
+  IN_REVIEW: ['CONFIRMED_AS_PROJECT', 'IMPROVEMENT_REQUESTED', 'CLOSED'],
+  IMPROVEMENT_REQUESTED: ['RESUBMITTED'],
+  // "Resubmitted -> Fact-finding; Under review" (SRS 8.2) — both are valid
+  // next stops. This app routes a resubmission back through fact-finding
+  // first (IN_FACT_FINDING), the same re-check every first-time brief gets,
+  // rather than assuming the prior review panel still applies unchanged.
+  RESUBMITTED: ['IN_FACT_FINDING'],
+  CONFIRMED_AS_PROJECT: [],
+  AWAITING_PAYMENT: [],
+  IN_PROGRESS: [],
   COMPLETED: [],
+  CLOSED: [],
 };
 
 /** True when every required review has been recorded (none still pending). */
@@ -180,17 +210,23 @@ export function decisionLockedReason(panel) {
 export function coordinatorNextStep(stage, panel) {
   switch (stage) {
     case 'DRAFT':
-    case 'RECEIVED':
-    case 'REGISTERED':
+    case 'SUBMITTED':
+    case 'AWAITING_INFORMATION':
+    case 'FORWARDED':
       return { kind: 'none', note: "This brief hasn't reached the coordinator yet." };
-    case 'FACT_FINDING':
+    case 'IN_FACT_FINDING':
+      return {
+        kind: 'none',
+        note: 'Fact-finding is checking this brief for completeness and relevance.',
+      };
+    case 'READY_FOR_REVIEW':
       return {
         kind: 'assign',
         note: 'Assign reviewers to move this brief into review.',
-        toStage: 'UNDER_REVIEW',
+        toStage: 'IN_REVIEW',
       };
-    case 'UNDER_REVIEW': {
-      // A brief sits at UNDER_REVIEW with an empty panel in two cases: it has
+    case 'IN_REVIEW': {
+      // A brief sits at IN_REVIEW with an empty panel in two cases: it has
       // just been moved here, or an improved version was received and the
       // previous round was archived. Either way the outstanding action is
       // assignment, not a decision — showing three disabled decision buttons
@@ -199,7 +235,7 @@ export function coordinatorNextStep(stage, panel) {
         return {
           kind: 'assign',
           note: 'This version is awaiting reviewer assignment.',
-          toStage: 'UNDER_REVIEW',
+          toStage: 'IN_REVIEW',
         };
       }
       const unlocked = areReviewsComplete(panel);
@@ -210,17 +246,26 @@ export function coordinatorNextStep(stage, panel) {
         outcomes: COORDINATOR_OUTCOMES,
       };
     }
-    case 'REFINEMENT_REQUESTED':
+    case 'IMPROVEMENT_REQUESTED':
       return {
         kind: 'receive-version',
         note: 'Waiting on an improved version from the submitter.',
-        toStage: 'UNDER_REVIEW',
+        toStage: 'RESUBMITTED',
       };
-    case 'FORWARDED':
+    case 'RESUBMITTED':
+      return {
+        kind: 'none',
+        note: 'An improved version has been received; fact-finding is checking it again.',
+      };
+    case 'CONFIRMED_AS_PROJECT':
       return { kind: 'none', note: 'This brief has moved on to the responsible department.' };
-    case 'FURTHER_HANDLING':
-      return { kind: 'none', note: 'This brief is being handled outside the coordinator pipeline.' };
+    case 'AWAITING_PAYMENT':
+      return { kind: 'none', note: 'Awaiting payment confirmation before the department starts work.' };
+    case 'IN_PROGRESS':
+      return { kind: 'none', note: 'The responsible department is working on this project.' };
     case 'COMPLETED':
+      return { kind: 'terminal', note: 'This brief is complete. No further steps are available.' };
+    case 'CLOSED':
       return { kind: 'terminal', note: 'This brief is closed. No further steps are available.' };
     default:
       return { kind: 'none', note: 'No coordinator action is available for this status.' };
