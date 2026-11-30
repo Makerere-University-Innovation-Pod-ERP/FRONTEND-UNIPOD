@@ -18,7 +18,7 @@ describe('coordinator briefs', () => {
     const briefs = await coordinatorApi.briefs(token);
     expect(briefs.length).toBeGreaterThan(0);
     const irrigation = briefs.find((brief) => brief.id === 'IH-26031');
-    expect(irrigation).toMatchObject({ code: 'STU-2026-001', stage: 'UNDER_REVIEW' });
+    expect(irrigation).toMatchObject({ code: 'STU-2026-001', stage: 'IN_REVIEW' });
     expect(irrigation.pendingAction).toBe('Awaiting 1 review(s)');
   });
 
@@ -45,7 +45,7 @@ describe('ideas being improved', () => {
   it('returns only briefs awaiting an improved version', async () => {
     const items = await coordinatorApi.improvements(token);
     expect(items.map((item) => item.id).sort()).toEqual(['IH-26027', 'IH-26029']);
-    for (const item of items) expect(item.stage).toBe('REFINEMENT_REQUESTED');
+    for (const item of items) expect(item.stage).toBe('IMPROVEMENT_REQUESTED');
   });
 
   it('carries the applicant, the request date, the deadline and the version', async () => {
@@ -149,7 +149,7 @@ describe('writing a change request', () => {
     });
 
     const before = await coordinatorApi.changesView(token, 'IH-26028');
-    expect(before.brief.stage).toBe('REFINEMENT_REQUESTED');
+    expect(before.brief.stage).toBe('IMPROVEMENT_REQUESTED');
     expect(before.refinement).toBeNull();
     expect(before.canRequestChanges).toBe(true);
 
@@ -254,7 +254,7 @@ describe('recording an improved version', () => {
   it('validates, appends, archives the old round and returns to review', async () => {
     const before = await coordinatorApi.versionsView(token, 'IH-26029');
     const previousReviews = (await coordinatorApi.changesView(token, 'IH-26029')).reviews;
-    expect(before.brief.stage).toBe('REFINEMENT_REQUESTED');
+    expect(before.brief.stage).toBe('IMPROVEMENT_REQUESTED');
     expect(before.rounds).toHaveLength(0);
 
     await expect(
@@ -293,7 +293,7 @@ describe('recording an improved version', () => {
     expect(after.rounds[0].reviews[0].comment).toContain('duplicates the existing register');
 
     // Fresh round: progress starts at zero for the new version.
-    expect(after.brief.stage).toBe('UNDER_REVIEW');
+    expect(after.brief.stage).toBe('IN_REVIEW');
     expect(after.brief.reviewPanel.requiredReviews).toBe(0);
     expect(after.brief.reviewPanel.completedReviews).toBe(0);
     expect(after.brief.reviewPanel.assignments).toEqual([]);
@@ -327,7 +327,7 @@ describe('recording an improved version', () => {
       resolvesRequest: false,
     });
     expect(after.refinement.status).toBe('open');
-    expect(after.brief.stage).toBe('UNDER_REVIEW');
+    expect(after.brief.stage).toBe('IN_REVIEW');
     expect(after.versions.map((item) => item.version)).toEqual([1, 2]);
     // No reviews had been recorded against v1 here, so there is a round to
     // archive only because the panel had an assignment.
@@ -407,7 +407,7 @@ describe('recording a decision', () => {
       reason: '',
     });
 
-    expect(updated.stage).toBe('FORWARDED');
+    expect(updated.stage).toBe('CONFIRMED_AS_PROJECT');
     expect(updated.outcome.status).toBe('CONFIRMED');
     expect(updated.outcome.projectCode).toMatch(/^STU-\d{4}-\d{3}$/);
     expect(updated.code).toBe(updated.outcome.projectCode);

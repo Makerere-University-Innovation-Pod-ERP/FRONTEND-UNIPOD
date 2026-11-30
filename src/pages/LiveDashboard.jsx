@@ -139,12 +139,12 @@ export function LiveDashboard({
   }, [load]);
 
   const pipelineStages = [
-    ['RECEIVED', 'Received'],
-    ['REGISTERED', 'Registered'],
-    ['FACT_FINDING', 'Fact-finding'],
-    ['UNDER_REVIEW', 'Under review'],
-    ['REFINEMENT_REQUESTED', 'Refinement requested'],
-    ['FURTHER_HANDLING', 'Further handling'],
+    ['SUBMITTED', 'Submitted'],
+    ['IN_FACT_FINDING', 'Fact-finding'],
+    ['READY_FOR_REVIEW', 'Ready for review'],
+    ['IN_REVIEW', 'In review'],
+    ['IMPROVEMENT_REQUESTED', 'Improvement requested'],
+    ['COMPLETED', 'Completed'],
   ];
   const operations = overview?.operations;
   const finance = overview?.finance;
@@ -152,7 +152,7 @@ export function LiveDashboard({
   const metrics = overview ? [
     { label: 'Total submissions', value: overview.totalSubmissions ?? 0, note: `${overview.studentSubmissions ?? 0} student · ${overview.generalSubmissions ?? 0} public`, variant: 'default', icon: Folder },
     { label: 'Awaiting review', value: overview.awaitingReviewCount ?? overview.awaitingActionCount ?? 0, note: 'Fact-finding + forwarded', variant: 'default', icon: FileText },
-    { label: 'Refinement requested', value: pipelineAtAGlance.REFINEMENT_REQUESTED ?? 2, note: 'Constructive next steps open', variant: 'forest', icon: ClipboardCheck },
+    { label: 'Improvement requested', value: pipelineAtAGlance.IMPROVEMENT_REQUESTED ?? 2, note: 'Constructive next steps open', variant: 'forest', icon: ClipboardCheck },
     { label: 'Equipment under repair', value: operations?.equipmentUnderRepair ?? 2, note: 'Needs maintenance follow-up', variant: 'burgundy', icon: Wrench },
     { label: 'Bookings today', value: operations?.bookingsToday ?? 2, note: `${operations?.facilitiesFreeNow ?? 3} facilities free now`, variant: 'default', icon: Calendar },
   ] : [];

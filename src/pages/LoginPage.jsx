@@ -1,8 +1,23 @@
 import { useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Fingerprint, LoaderCircle, LockKeyhole, Mail } from 'lucide-react';
 import { backendApi } from '@/services/backend-api';
-import { createSession, saveSession } from '@/lib/auth';
+import { applyDepartmentRoles, createSession, saveSession } from '@/lib/auth';
 import { getPasskeyAssertion } from '@/lib/passkeys';
+
+// A real DEPARTMENT_COORDINATOR's token carries no department of its own — GET /me resolves
+// their sector membership into department codes server-side. Mock accounts never carry
+// ROLE_DEPARTMENT_COORDINATOR, so this never fires against mocked logins. A failure here (the
+// lookup itself, not login) is not worth blocking sign-in over: the session still works, just
+// without the extra per-domain role literal applyDepartmentRoles would have added.
+async function withResolvedDepartments(session) {
+  if (!session.roles.includes('ROLE_DEPARTMENT_COORDINATOR')) return session;
+  try {
+    const me = await backendApi.me(session.accessToken);
+    return applyDepartmentRoles(session, me.departments);
+  } catch {
+    return session;
+  }
+}
 
 export function LoginPage({ onLogin, onCreateAccount }) {
   const [email, setEmail] = useState('');
@@ -27,7 +42,9 @@ export function LoginPage({ onLogin, onCreateAccount }) {
     setError('');
     setBusy(true);
     try {
-      const session = createSession(await backendApi.login(email.trim(), password), email.trim());
+      const session = await withResolvedDepartments(
+        createSession(await backendApi.login(email.trim(), password), email.trim()),
+      );
       saveSession(session);
       onLogin(session);
     } catch (reason) {
@@ -47,7 +64,7 @@ export function LoginPage({ onLogin, onCreateAccount }) {
         challengeId: challenge.challengeId,
         credential,
       });
-      const session = createSession(response, email.trim());
+      const session = await withResolvedDepartments(createSession(response, email.trim()));
       saveSession(session);
       onLogin(session);
     } catch (reason) {

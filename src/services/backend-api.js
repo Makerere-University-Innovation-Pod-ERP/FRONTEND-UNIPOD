@@ -55,6 +55,8 @@ export const backendApi = {
     request('/actuator/health', { signal }),
   login: (email, password) =>
     request('/auth/login', { body: { email, password } }),
+  me: (token, signal) =>
+    request('/me', { token, signal }),
   passkeyAuthenticationOptions: () =>
     request('/auth/passkeys/authentication/options', { body: {} }),
   finishPasskeyAuthentication: (body) =>

@@ -3,6 +3,7 @@ import { CircleAlert, Plus, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ApiError, backendApi } from '@/services/backend-api';
 import { canCreateSubmission } from '@/lib/auth';
+import { STAGES } from '@/lib/case-status';
 import { SubmissionRows } from '@/components/SubmissionRows';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -88,8 +89,7 @@ export function LiveSubmissions({
             </SelectTrigger>
             <SelectContent className="submission-select-content submission-filter-select-content" sideOffset={6}>
               <SelectItem value="__all__">All stages</SelectItem>
-              {['DRAFT', 'RECEIVED', 'REGISTERED', 'FACT_FINDING', 'UNDER_REVIEW', 'REFINEMENT_REQUESTED', 'FURTHER_HANDLING', 'FORWARDED', 'IN_PROGRESS', 'COMPLETED']
-                .map((value) => <SelectItem value={value} key={value}>{value.replaceAll('_', ' ')}</SelectItem>)}
+              {STAGES.map((value) => <SelectItem value={value} key={value}>{value.replaceAll('_', ' ')}</SelectItem>)}
             </SelectContent>
           </Select>
           <Select value={sector || '__all__'} onValueChange={(value) => { setError(''); setLoading(true); setPage(0); setSector(value === '__all__' ? '' : value); }}>

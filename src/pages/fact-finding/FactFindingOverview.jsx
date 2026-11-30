@@ -14,7 +14,7 @@ export function FactFindingOverview({ token, onUnauthorized }) {
   }, [error, onUnauthorized]);
 
   const forwarded = queue?.filter((item) => item.stage === 'FORWARDED').length ?? 0;
-  const inFactFinding = queue?.filter((item) => item.stage === 'FACT_FINDING').length ?? 0;
+  const inFactFinding = queue?.filter((item) => item.stage === 'IN_FACT_FINDING').length ?? 0;
 
   return (
     <div className="live-page page-enter">

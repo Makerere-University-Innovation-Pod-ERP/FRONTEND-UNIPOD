@@ -80,7 +80,7 @@ describe('SubmitterBriefPage', () => {
       submission: {
         id: 'IH-26029',
         code: 'IH-26029',
-        stage: 'RECEIVED',
+        stage: 'SUBMITTED',
         title: 'Campus solar map',
         category: 'student',
         purpose: 'Map solar potential',

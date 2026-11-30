@@ -440,13 +440,13 @@ export const handlers = [
     const byStage = {};
     for (const item of submissions) byStage[item.stage] = (byStage[item.stage] ?? 0) + 1;
     const needsAttention = submissions
-      .filter((item) => ['FACT_FINDING', 'REFINEMENT_REQUESTED', 'RECEIVED'].includes(item.stage))
+      .filter((item) => ['IN_FACT_FINDING', 'IMPROVEMENT_REQUESTED', 'SUBMITTED'].includes(item.stage))
       .map((item) => ({
         id: item.id,
         code: item.code,
         title: item.title,
         stage: item.stage,
-        reason: item.stage === 'REFINEMENT_REQUESTED' ? 'Refinement requested' : item.stage === 'RECEIVED' ? 'Not yet in fact-finding' : 'Fact-finding in progress',
+        reason: item.stage === 'IMPROVEMENT_REQUESTED' ? 'Improvement requested' : item.stage === 'SUBMITTED' ? 'Not yet in fact-finding' : 'Fact-finding in progress',
         updatedAt: item.updatedAt,
       }));
     return HttpResponse.json({
@@ -458,8 +458,8 @@ export const handlers = [
       forwardedCount: submissions.filter((item) => item.stage === 'FORWARDED').length,
       completedCount: submissions.filter((item) => item.stage === 'COMPLETED').length,
       recentlyUpdatedCount: submissions.length,
-      awaitingReviewCount: submissions.filter((item) => item.stage === 'UNDER_REVIEW').length,
-      refinementRequestedCount: submissions.filter((item) => item.stage === 'REFINEMENT_REQUESTED').length,
+      awaitingReviewCount: submissions.filter((item) => item.stage === 'IN_REVIEW').length,
+      refinementRequestedCount: submissions.filter((item) => item.stage === 'IMPROVEMENT_REQUESTED').length,
       pipelineAtAGlance: byStage,
       needsAttention,
       operations: null,
@@ -788,7 +788,7 @@ export const handlers = [
     const url = new URL(request.url);
     const size = Number(url.searchParams.get('size') ?? 25);
     const page = Number(url.searchParams.get('page') ?? 0);
-    const queue = submissions.filter((item) => item.stage === 'RECEIVED');
+    const queue = submissions.filter((item) => item.stage === 'SUBMITTED');
     const items = queue.slice(page * size, page * size + size);
     return HttpResponse.json({ items, page, size, totalElements: queue.length, totalPages: Math.max(1, Math.ceil(queue.length / size)) });
   }),
@@ -930,7 +930,7 @@ export const handlers = [
     const item = findSubmissionItem(params.id);
     if (!item) return new HttpResponse(null, { status: 404 });
     const body = await request.json();
-    if (body.to_stage === 'REFINEMENT_REQUESTED') {
+    if (body.to_stage === 'IMPROVEMENT_REQUESTED') {
       item.previousVersionSnapshot = { title: item.title, purpose: item.purpose, problemAddressed: item.problemAddressed };
     }
     item.stage = body.to_stage;
@@ -946,7 +946,10 @@ export const handlers = [
     item.title = body.title ?? item.title;
     item.purpose = body.purpose ?? item.purpose;
     item.problemAddressed = body.problemAddressed ?? item.problemAddressed;
-    item.stage = 'UNDER_REVIEW';
+    // RESUBMITTED, not straight back to IN_REVIEW: the real stage model has a
+    // resubmission re-checked by fact-finding before it returns to review
+    // (SRS 8.2, "Resubmitted -> Fact-finding; Under review").
+    item.stage = 'RESUBMITTED';
     item.updatedAt = new Date().toISOString().slice(0, 10);
     item.version += 1;
     return HttpResponse.json(toCaseFile(item));
@@ -955,7 +958,7 @@ export const handlers = [
   http.post(`${API_BASE_URL}/submissions/:id/register`, ({ params }) => {
     const item = submissions.find((submission) => submission.id === params.id);
     if (!item) return new HttpResponse(null, { status: 404 });
-    item.stage = 'RECEIVED';
+    item.stage = 'SUBMITTED';
     item.version += 1;
     return HttpResponse.json(item);
   }),
@@ -973,13 +976,16 @@ export const handlers = [
     return HttpResponse.json(item);
   }),
 
-  // POST /cases/:id/fact-finding/complete — advances a case specifically out
-  // of fact-finding into review. The real backend's target stage is
-  // READY_FOR_REVIEW; this mock instead reuses the local fixture's existing
-  // UNDER_REVIEW value so the case lands exactly where GET /queues/reviews
-  // (below) already looks for it, without rewriting the shared stage
-  // vocabulary used across the rest of the app (that migration belongs to
-  // Assignment 2's case-file stepper rebuild, not this one).
+  // POST /cases/:id/fact-finding/complete — advances a case out of
+  // fact-finding to READY_FOR_REVIEW (the real backend's target stage, per
+  // the 2026-11-29 stage-model reconciliation): fact-finding has only marked
+  // it ready, a reviewer isn't assigned yet, so it must not show up in
+  // GET /queues/reviews (below) until the coordinator assigns one and moves
+  // it to IN_REVIEW — which this mock universe has no separate endpoint for
+  // yet (reviewer assignment is mutated on the coordinator's own fixture set
+  // in coordinator-handlers.js, not on this shared `submissions` array; the
+  // two are deliberately kept describing the same cases but are not yet one
+  // merged piece of state — unifying them is a larger change than this fix).
   http.post(`${API_BASE_URL}/cases/:id/fact-finding/complete`, async ({ params, request }) => {
     const item = submissions.find((submission) => submission.id === params.id);
     if (!item) return new HttpResponse(null, { status: 404 });
@@ -987,7 +993,7 @@ export const handlers = [
     if (typeof body.version === 'number' && body.version !== item.version) {
       return HttpResponse.json({ code: 'STALE_VERSION', detail: 'This case was updated elsewhere. Reload and try again.' }, { status: 409 });
     }
-    item.stage = 'UNDER_REVIEW';
+    item.stage = 'READY_FOR_REVIEW';
     item.updatedAt = new Date().toISOString().slice(0, 10);
     item.version += 1;
     return HttpResponse.json(toCaseFile(item));
@@ -999,7 +1005,7 @@ export const handlers = [
     if (!reviewerSubject) return new HttpResponse(null, { status: 401 });
     return HttpResponse.json({
       items: submissions
-        .filter((item) => ['UNDER_REVIEW', 'REFINEMENT_REQUESTED'].includes(item.stage))
+        .filter((item) => ['IN_REVIEW', 'IMPROVEMENT_REQUESTED'].includes(item.stage))
         .filter((item) => item.assignedReviewerSubject === reviewerSubject)
         .map((item) => ({
           id: item.id,

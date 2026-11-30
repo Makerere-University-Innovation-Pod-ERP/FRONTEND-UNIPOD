@@ -6,7 +6,7 @@ import { ReviewerWorkspace } from './ReviewerWorkspace';
 import { submissions } from '@/mocks/fixtures/submissions';
 import { makeMockToken } from '@/mocks/jwt';
 
-const reviewerAssigned = submissions.filter((item) => ['UNDER_REVIEW', 'REFINEMENT_REQUESTED'].includes(item.stage));
+const reviewerAssigned = submissions.filter((item) => ['IN_REVIEW', 'IMPROVEMENT_REQUESTED'].includes(item.stage));
 const reviewerToken = makeMockToken(['ROLE_REVIEWER'], 'Dr. Miriam Nsubuga', 'reviewer@unipod.test');
 
 function renderWorkspace() {

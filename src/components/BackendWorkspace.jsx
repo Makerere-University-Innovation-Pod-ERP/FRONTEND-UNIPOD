@@ -185,9 +185,9 @@ export function BackendWorkspace({
   });
 
   const stageCounts = dashboard?.byStage ?? {};
-  const receptionBadge = stageCounts.RECEIVED ?? 3;
-  const factFindingBadge = stageCounts.FACT_FINDING ?? 2;
-  const reviewBadge = stageCounts.UNDER_REVIEW ?? 1;
+  const receptionBadge = stageCounts.SUBMITTED ?? 3;
+  const factFindingBadge = stageCounts.IN_FACT_FINDING ?? 2;
+  const reviewBadge = stageCounts.IN_REVIEW ?? 1;
 
   const textileLinks = buildTextileNavigation(session.roles);
   const telecomsLinks = buildTelecomsNavigation(session.roles);

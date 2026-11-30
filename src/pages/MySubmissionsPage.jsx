@@ -156,7 +156,11 @@ export function MySubmissionsPage({
                 {loading ? (
                   <tr><td colSpan={5}><LoadingSkeleton label="Loading your submissions…" variant="table" className="my-submissions-table-state" /></td></tr>
                 ) : visibleSubmissions.length ? visibleSubmissions.map((item) => {
-                  const waitingOnYou = item.stage === 'REFINEMENT_REQUESTED';
+                  // Both real stages put the ball back in the submitter's court: reception asking
+                  // for a missing document (AWAITING_INFORMATION) and a reviewer asking for an
+                  // improved version (IMPROVEMENT_REQUESTED) — see SubmissionDetailPage's open
+                  // request banner, which now distinguishes the two instead of hedging between them.
+                  const waitingOnYou = ['AWAITING_INFORMATION', 'IMPROVEMENT_REQUESTED'].includes(item.stage);
                   const isDraft = item.stage === 'DRAFT';
                   const stageClass = item.stage.toLowerCase().replaceAll('_', '-');
                   return (

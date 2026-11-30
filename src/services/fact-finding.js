@@ -12,7 +12,7 @@ import { backendApi } from './backend-api';
  * to_stage: 'IMPROVEMENT_REQUESTED' (sent back for changes).
  */
 
-const FACT_FINDING_QUEUE_STAGES = ['FORWARDED', 'FACT_FINDING'];
+const FACT_FINDING_QUEUE_STAGES = ['FORWARDED', 'IN_FACT_FINDING', 'RESUBMITTED'];
 
 export const factFindingQueueItemSchema = z.object({
   id: z.string(),
@@ -26,9 +26,9 @@ export const factFindingQueueItemSchema = z.object({
 });
 
 function reasonFor(stage) {
-  return stage === 'FORWARDED'
-    ? 'Newly forwarded, fact-finding not started'
-    : 'Fact-finding in progress';
+  if (stage === 'FORWARDED') return 'Newly forwarded, fact-finding not started';
+  if (stage === 'RESUBMITTED') return 'Resubmitted after requested changes, checking it again';
+  return 'Fact-finding in progress';
 }
 
 export const factFindingApi = {

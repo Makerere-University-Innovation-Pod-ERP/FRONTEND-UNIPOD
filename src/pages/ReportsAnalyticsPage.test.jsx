@@ -31,7 +31,7 @@ describe('ReportsAnalyticsPage', () => {
       awaitingActionCount: 3,
       awaitingReviewCount: 2,
       refinementRequestedCount: 1,
-      byStage: { RECEIVED: 1, REGISTERED: 2, COMPLETED: 1 },
+      byStage: { SUBMITTED: 1, AWAITING_INFORMATION: 2, COMPLETED: 1 },
     });
 
     expect(await screen.findByRole('heading', { name: 'Reports & Analytics' })).toBeInTheDocument();
@@ -40,13 +40,13 @@ describe('ReportsAnalyticsPage', () => {
     expect(within(metrics).getByText('9')).toBeInTheDocument();
     expect(within(metrics).getByText('Awaiting action')).toBeInTheDocument();
     expect(within(metrics).getByText('Awaiting review')).toBeInTheDocument();
-    expect(within(metrics).getByText('Refinement requested')).toBeInTheDocument();
+    expect(within(metrics).getByText('Improvement requested')).toBeInTheDocument();
     expect(within(metrics).getByText('3')).toBeInTheDocument();
     expect(within(metrics).getByText('2')).toBeInTheDocument();
     expect(within(metrics).getByText('1')).toBeInTheDocument();
     const stages = screen.getByRole('region', { name: 'Submissions by stage' });
-    expect(within(stages).getByText('Received')).toBeInTheDocument();
-    expect(within(stages).getByText('Registered')).toBeInTheDocument();
+    expect(within(stages).getByText('Submitted')).toBeInTheDocument();
+    expect(within(stages).getByText('Awaiting Information')).toBeInTheDocument();
     expect(within(stages).getByText('Completed')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /4 student projects, 6 general innovations/i })).toBeInTheDocument();
     expect(screen.getByText('10%')).toBeInTheDocument();
