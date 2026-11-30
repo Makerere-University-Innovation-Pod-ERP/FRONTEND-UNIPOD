@@ -44,13 +44,15 @@ export const initialFinanceOverview = {
       icon: 'Calendar',
     },
   ],
+  // RECEIVED and REGISTERED collapsed into the real backend's single
+  // SUBMITTED stage, and FURTHER_HANDLING was dropped (no backend
+  // equivalent) in the 2026-11-29 stage-model reconciliation — see
+  // src/lib/case-status.js.
   pipelineStages: [
-    { key: 'RECEIVED', label: 'RECEIVED', count: 1 },
-    { key: 'REGISTERED', label: 'REGISTERED', count: 2 },
-    { key: 'FACT_FINDING', label: 'FACT-FINDING', count: 2 },
-    { key: 'UNDER_REVIEW', label: 'UNDER REVIEW', count: 1 },
-    { key: 'REFINEMENT_REQUESTED', label: 'REFINEMENT REQUESTED', count: 2 },
-    { key: 'FURTHER_HANDLING', label: 'FURTHER HANDLING', count: 0 },
+    { key: 'SUBMITTED', label: 'SUBMITTED', count: 4 },
+    { key: 'IN_FACT_FINDING', label: 'FACT-FINDING', count: 2 },
+    { key: 'IN_REVIEW', label: 'UNDER REVIEW', count: 1 },
+    { key: 'IMPROVEMENT_REQUESTED', label: 'REFINEMENT REQUESTED', count: 2 },
   ],
   needsAttention: [
     {

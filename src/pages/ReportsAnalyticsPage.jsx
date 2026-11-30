@@ -6,14 +6,19 @@ import { LoadingSkeleton } from '@/components/LoadingSkeleton';
 import './reports-analytics.css';
 
 const STAGES = [
-  ['RECEIVED', 'Received'],
-  ['REGISTERED', 'Registered'],
-  ['FACT_FINDING', 'Fact-finding'],
-  ['UNDER_REVIEW', 'Under Review'],
-  ['REFINEMENT_REQUESTED', 'Refinement Requested'],
+  ['SUBMITTED', 'Submitted'],
+  ['AWAITING_INFORMATION', 'Awaiting Information'],
   ['FORWARDED', 'Forwarded'],
-  ['FURTHER_HANDLING', 'Further Handling'],
+  ['IN_FACT_FINDING', 'Fact-finding'],
+  ['READY_FOR_REVIEW', 'Ready For Review'],
+  ['IN_REVIEW', 'In Review'],
+  ['IMPROVEMENT_REQUESTED', 'Improvement Requested'],
+  ['RESUBMITTED', 'Resubmitted'],
+  ['CONFIRMED_AS_PROJECT', 'Confirmed As Project'],
+  ['AWAITING_PAYMENT', 'Awaiting Payment'],
+  ['IN_PROGRESS', 'In Progress'],
   ['COMPLETED', 'Completed'],
+  ['CLOSED', 'Closed'],
 ];
 
 function csvCell(value) {
@@ -28,7 +33,7 @@ function exportReport(overview, stages, completionRate, metrics) {
     ['Active submissions', metrics.active],
     ['Awaiting action', metrics.awaitingAction],
     ['Awaiting review', metrics.awaitingReview],
-    ['Refinement requested', metrics.refinementRequested],
+    ['Improvement requested', metrics.refinementRequested],
     ['Student projects', overview.studentSubmissions ?? 0],
     ['General innovations', overview.generalSubmissions ?? 0],
     ['Completion rate', `${completionRate}%`],
@@ -87,8 +92,8 @@ export function ReportsAnalyticsPage({ token, onUnauthorized }) {
   const completionRate = total ? Math.round((completed / total) * 100) : 0;
   const active = Math.max(0, total - completed);
   const awaitingAction = overview.awaitingActionCount ?? overview.needsAttention?.length ?? 0;
-  const awaitingReview = overview.awaitingReviewCount ?? stageCounts.UNDER_REVIEW ?? 0;
-  const refinementRequested = overview.refinementRequestedCount ?? stageCounts.REFINEMENT_REQUESTED ?? 0;
+  const awaitingReview = overview.awaitingReviewCount ?? stageCounts.IN_REVIEW ?? 0;
+  const refinementRequested = overview.refinementRequestedCount ?? stageCounts.IMPROVEMENT_REQUESTED ?? 0;
   const studentRate = total ? (student / total) * 100 : 0;
   const generalRate = total ? (general / total) * 100 : 0;
   const unclassifiedRate = total ? (unclassified / total) * 100 : 0;
@@ -134,7 +139,7 @@ export function ReportsAnalyticsPage({ token, onUnauthorized }) {
           <small>Currently in the review stage</small>
         </article>
         <article className="reports-metric-card">
-          <p>Refinement requested</p>
+          <p>Improvement requested</p>
           <strong>{refinementRequested}</strong>
           <small>Waiting for updated information</small>
         </article>
