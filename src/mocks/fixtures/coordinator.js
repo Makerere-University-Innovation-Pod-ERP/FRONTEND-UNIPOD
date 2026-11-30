@@ -33,7 +33,7 @@ export const coordinatorBriefs = {
     code: 'STU-2026-001',
     title: 'Smart Irrigation Monitoring System',
     category: 'student',
-    stage: 'UNDER_REVIEW',
+    stage: 'IN_REVIEW',
     summary:
       'A low-cost sensor network that helps smallholder farms make more precise watering decisions.',
     purpose: 'Improve water efficiency for local growers.',
@@ -80,7 +80,7 @@ export const coordinatorBriefs = {
     code: 'STU-2026-005',
     title: 'Low-cost Water Quality Alert',
     category: 'student',
-    stage: 'UNDER_REVIEW',
+    stage: 'IN_REVIEW',
     summary: 'An early-warning prompt for communities without routine water testing nearby.',
     purpose: 'Make early water-quality concerns easier to flag.',
     problemAddressed: 'Routine testing is not always available close to source.',
@@ -126,7 +126,7 @@ export const coordinatorBriefs = {
     code: 'STU-2026-002',
     title: 'Maternal Health Follow-up Platform',
     category: 'student',
-    stage: 'REFINEMENT_REQUESTED',
+    stage: 'IMPROVEMENT_REQUESTED',
     summary: 'A lightweight follow-up workflow for community health teams supporting new mothers.',
     purpose: 'Improve continuity of postnatal care.',
     problemAddressed: 'Follow-up visits can be missed when records are fragmented.',
@@ -180,7 +180,7 @@ export const coordinatorBriefs = {
     code: 'STU-2026-006',
     title: 'Inclusive Learning Audio Notes',
     category: 'student',
-    stage: 'REFINEMENT_REQUESTED',
+    stage: 'IMPROVEMENT_REQUESTED',
     summary:
       'Recorded lecture summaries for students who find dense written notes hard to work from.',
     purpose: 'Make course material easier to revise from.',
@@ -231,7 +231,7 @@ export const coordinatorBriefs = {
     code: null,
     title: 'Accessible Market Price Bulletin',
     category: 'general',
-    stage: 'UNDER_REVIEW',
+    stage: 'IN_REVIEW',
     summary: 'A plain-language price bulletin for traders who cannot rely on a daily newspaper.',
     purpose: 'Support more informed selling decisions.',
     problemAddressed: 'Price updates are often delayed or inaccessible.',
@@ -267,7 +267,7 @@ export const coordinatorBriefs = {
     code: null,
     title: 'Community Waste-to-Energy Initiative',
     category: 'general',
-    stage: 'FACT_FINDING',
+    stage: 'IN_FACT_FINDING',
     summary: 'A collection route that turns market organic waste into usable local energy.',
     purpose: 'Reduce landfill waste and create local energy.',
     problemAddressed: 'Markets lack a reliable pathway for organic waste.',
@@ -462,16 +462,16 @@ export const suggestedChanges = [
 
 const pendingActionFor = (brief) => {
   switch (brief.stage) {
-    case 'FACT_FINDING':
+    case 'IN_FACT_FINDING':
       return 'Assign reviewers';
-    case 'UNDER_REVIEW':
+    case 'IN_REVIEW':
       // An empty panel means a new version is waiting to be assigned out,
       // not that the brief is ready for a decision.
       if (!brief.reviewPanel.requiredReviews) return 'Assign reviewers';
       return brief.reviewPanel.completedReviews >= brief.reviewPanel.requiredReviews
         ? 'Ready for your decision'
         : `Awaiting ${brief.reviewPanel.requiredReviews - brief.reviewPanel.completedReviews} review(s)`;
-    case 'REFINEMENT_REQUESTED':
+    case 'IMPROVEMENT_REQUESTED':
       return 'Waiting on an improved version';
     case 'COMPLETED':
       return 'Closed';

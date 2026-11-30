@@ -66,7 +66,7 @@ describe('CoordinatorBriefPage', () => {
 
   it('unlocks the decision outcomes once the required reviews are recorded', async () => {
     renderPage('/coordinator/briefs/IH-26029');
-    // IH-26029 has 1 of 1 review recorded but sits at REFINEMENT_REQUESTED, so
+    // IH-26029 has 1 of 1 review recorded but sits at IMPROVEMENT_REQUESTED, so
     // the decision trio is not the next step — the version hand-off is. This
     // action navigates to a dedicated page, so it's a link, not a button —
     // same pattern as the unlocked decision outcomes below it.
@@ -79,7 +79,7 @@ describe('CoordinatorBriefPage', () => {
   it('shows no coordinator actions on a completed brief', async () => {
     renderPage('/coordinator/briefs/IH-26026');
     expect(
-      await screen.findByText('This brief is closed. No further steps are available.'),
+      await screen.findByText('This brief is complete. No further steps are available.'),
     ).toBeInTheDocument();
     expect(screen.getByText('STU-2026-004')).toBeInTheDocument();
   });
