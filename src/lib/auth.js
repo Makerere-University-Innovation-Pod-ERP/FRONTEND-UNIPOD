@@ -130,6 +130,35 @@ export function loadSession() {
   }
 }
 
+// The backend grants one generic ROLE_DEPARTMENT_COORDINATOR plus sector membership (resolved
+// server-side into department codes via GET /me), not a separate role literal per operations
+// domain the way the mock accounts do. Rather than rewire every permission check and nav helper
+// in this app to understand a (role, department) pair, a real coordinator's resolved departments
+// are folded into `roles` once, right after login, as the matching literal(s) below — every other
+// `roles.includes('ROLE_TEXTILE_DOMAIN_OWNER')`-style check keeps working unchanged, mocked or real.
+const DEPARTMENT_ROLE_MAP = {
+  TEXTILE: 'ROLE_TEXTILE_DOMAIN_OWNER',
+  CNC: 'ROLE_CNC_DOMAIN_OWNER',
+  TELECOMS: 'ROLE_TELECOMS_DOMAIN_OWNER',
+  MULTIMEDIA: 'ROLE_MULTIMEDIA_OFFICER',
+};
+
+/**
+ * Merges a DEPARTMENT_COORDINATOR's resolved departments (from GET /me) into the session, adding
+ * this app's own per-domain role literal for each one. A no-op for any session that isn't a
+ * department coordinator, so it is safe to call unconditionally.
+ */
+export function applyDepartmentRoles(session, departments) {
+  if (!session.roles.includes('ROLE_DEPARTMENT_COORDINATOR') || !Array.isArray(departments) || !departments.length) {
+    return session;
+  }
+  const extraRoles = departments
+    .map((department) => DEPARTMENT_ROLE_MAP[department])
+    .filter((role) => role && !session.roles.includes(role));
+  if (!extraRoles.length) return session;
+  return { ...session, departments, roles: [...session.roles, ...extraRoles] };
+}
+
 export function displayRole(role) {
   return role
     .replace(/^ROLE_/, '')
