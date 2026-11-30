@@ -50,7 +50,7 @@ export function SubmissionDetailPage({
       setOutcomeDecision(current.outcome?.decision || '');
       setOutcomeNote(current.outcome?.note || '');
       const tasks = [];
-      if (['DRAFT', 'RECEIVED'].includes(current.submission.stage) && canIntake) {
+      if (['DRAFT', 'SUBMITTED'].includes(current.submission.stage) && canIntake) {
         tasks.push(backendApi.sectors(session.accessToken, signal).then(setSectors));
       }
       if (current.submission.stage !== 'DRAFT' && canTransition) {
@@ -203,10 +203,14 @@ export function SubmissionDetailPage({
         <span className="case-hero-decoration" aria-hidden="true" />
       </header>
       {error && <div className="api-error api-error-banner" role="alert"><CircleAlert size={17} />{error}</div>}
-      {submission.stage === 'REFINEMENT_REQUESTED' && isSubmitterViewer && (
+      {['AWAITING_INFORMATION', 'IMPROVEMENT_REQUESTED'].includes(submission.stage) && isSubmitterViewer && (
         <section className="live-panel capability-notice" aria-label="Open request">
           <p className="eyebrow">OPEN REQUEST</p>
-          <p className="capability-summary">Changes have been requested before this brief can continue.</p>
+          <p className="capability-summary">
+            {submission.stage === 'AWAITING_INFORMATION'
+              ? 'Reception has asked for a missing document or detail before this brief can continue.'
+              : 'The reviewer has asked for an improved version before this brief can continue.'}
+          </p>
           <div className="form-actions" style={{ justifyContent: 'flex-start', padding: '10px 0 0' }}>
             <Link className="btn btn-primary" to={`/submissions/${id}/respond`}><Send size={14} />Respond to this request</Link>
           </div>
@@ -288,7 +292,7 @@ export function SubmissionDetailPage({
             <p className="form-section-title">Draft actions</p>
             <div className="action-row"><button className="btn btn-primary" disabled={busy} onClick={() => void act(() => backendApi.register(session.accessToken, id))}><Workflow size={15} />Register as received</button></div>
           </div>}
-          {canIntake && submission.stage === 'RECEIVED' && <form className="case-action" onSubmit={(event) => { event.preventDefault(); if (sectorId) void act(() => backendApi.forward(session.accessToken, id, sectorId)); }}>
+          {canIntake && submission.stage === 'SUBMITTED' && <form className="case-action" onSubmit={(event) => { event.preventDefault(); if (sectorId) void act(() => backendApi.forward(session.accessToken, id, sectorId)); }}>
             <p className="form-section-title">Assign to a sector</p>
             <div className="action-row">
               <Select value={sectorId} onValueChange={setSectorId} required>

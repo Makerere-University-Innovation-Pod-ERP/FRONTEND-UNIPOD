@@ -23,21 +23,33 @@ import {
 } from '@/lib/brief';
 import { formatDate, formatStage } from '@/lib/presentation';
 
-const STAGES = ['DRAFT', 'RECEIVED', 'FACT_FINDING', 'UNDER_REVIEW', 'COMPLETED'];
+// A coarse, 5-milestone view of the real 14-stage model (src/lib/case-status.js)
+// — not every real stage gets its own slot; a stage with no slot of its own
+// resolves to the nearest milestone still ahead of it. See STEPPER_FALLBACK in
+// src/mocks/fixtures/submissions.js for the mock case file's own version of
+// the same idea.
+const STAGES = ['DRAFT', 'SUBMITTED', 'IN_FACT_FINDING', 'IN_REVIEW', 'COMPLETED'];
 
 function stageIndex(stage) {
   if (STAGES.includes(stage)) return STAGES.indexOf(stage);
-  if (stage === 'REGISTERED') return 1;
-  if (stage === 'REFINEMENT_REQUESTED' || stage === 'AWAITING_ROUTING' || stage === 'FURTHER_HANDLING') return 3;
-  return 1;
+  if (stage === 'AWAITING_INFORMATION') return STAGES.indexOf('SUBMITTED');
+  if (stage === 'FORWARDED' || stage === 'RESUBMITTED') return STAGES.indexOf('IN_FACT_FINDING');
+  if (stage === 'READY_FOR_REVIEW' || stage === 'IMPROVEMENT_REQUESTED') return STAGES.indexOf('IN_REVIEW');
+  if (['CONFIRMED_AS_PROJECT', 'AWAITING_PAYMENT', 'IN_PROGRESS', 'CLOSED'].includes(stage)) {
+    return STAGES.indexOf('COMPLETED');
+  }
+  return STAGES.indexOf('SUBMITTED');
 }
 
 function stageLabel(stage) {
   if (stage === 'DRAFT') return 'Draft';
-  if (stage === 'RECEIVED' || stage === 'REGISTERED') return 'Received';
-  if (stage === 'FACT_FINDING') return 'Fact-finding';
-  if (stage === 'UNDER_REVIEW' || stage === 'REFINEMENT_REQUESTED') return 'Under review';
-  if (stage === 'COMPLETED') return 'Decision';
+  if (stage === 'SUBMITTED' || stage === 'AWAITING_INFORMATION') return 'Received';
+  if (stage === 'FORWARDED' || stage === 'IN_FACT_FINDING' || stage === 'RESUBMITTED') return 'Fact-finding';
+  if (stage === 'READY_FOR_REVIEW' || stage === 'IN_REVIEW' || stage === 'IMPROVEMENT_REQUESTED') return 'Under review';
+  if (stage === 'COMPLETED' || stage === 'CONFIRMED_AS_PROJECT' || stage === 'AWAITING_PAYMENT' || stage === 'IN_PROGRESS') {
+    return 'Decision';
+  }
+  if (stage === 'CLOSED') return 'Closed';
   return formatStage(stage);
 }
 
