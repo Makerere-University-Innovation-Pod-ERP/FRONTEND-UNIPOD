@@ -49,7 +49,7 @@ const DECISION_FROM_WIRE = Object.fromEntries(
 // already sent back for changes reads as "changes needed" at the queue
 // level; everything else reads as still awaiting this reviewer's decision.
 function decisionStatusForStage(stage) {
-  return stage === 'IMPROVEMENT_REQUESTED' || stage === 'REFINEMENT_REQUESTED' ? 'changes_needed' : 'pending';
+  return stage === 'IMPROVEMENT_REQUESTED' ? 'changes_needed' : 'pending';
 }
 
 function pendingActionFor(decisionStatus) {

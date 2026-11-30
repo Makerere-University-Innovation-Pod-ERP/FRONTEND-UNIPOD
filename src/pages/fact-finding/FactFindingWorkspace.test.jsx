@@ -9,7 +9,7 @@ import { submissions } from '@/mocks/fixtures/submissions';
 // Each mutating test below picks its own distinct case: the underlying
 // fixture is shared, mutable module state, and submitting a fact-finding
 // action for one case must not affect another test's selection.
-const queueItems = submissions.filter((item) => ['FORWARDED', 'FACT_FINDING'].includes(item.stage));
+const queueItems = submissions.filter((item) => ['FORWARDED', 'IN_FACT_FINDING', 'RESUBMITTED'].includes(item.stage));
 
 function renderWorkspace() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
