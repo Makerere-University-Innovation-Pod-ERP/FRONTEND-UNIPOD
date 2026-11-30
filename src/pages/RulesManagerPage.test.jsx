@@ -3,11 +3,10 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RulesManagerPage } from './RulesManagerPage';
-import { resetMockRules, rulesApi } from '@/services/rules';
+import { resetTestRules, rulesApi } from '@/services/rules';
 
-beforeEach(() => {
-  vi.stubEnv('VITE_ENABLE_MOCKS', 'true');
-  resetMockRules();
+beforeEach(async () => {
+  await resetTestRules();
   localStorage.removeItem('unipod.rules.v1');
 });
 
@@ -123,7 +122,6 @@ describe('RulesManagerPage', () => {
 
   it('uses the backend rules API outside mock mode and ignores local storage', async () => {
     vi.stubEnv('MODE', 'production');
-    vi.stubEnv('VITE_ENABLE_MOCKS', 'false');
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,

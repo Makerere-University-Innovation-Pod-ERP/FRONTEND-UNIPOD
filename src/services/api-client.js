@@ -12,6 +12,7 @@ export const API_BASE_URL = (
   configuredApiUrl || 'https://backend-unipod.onrender.com/api'
 ).replace(/\/+$/, '');
 const SESSION_REFRESHED_EVENT = 'unipod:session-refreshed';
+export const API_ACTION_SUCCESS_EVENT = 'unipod:action-success';
 const refreshesInFlight = new Map();
 
 export class ApiError extends Error {
@@ -167,8 +168,22 @@ function getCurrentRefreshResult(token, refreshed) {
 }
 
 export async function request(path, options = {}) {
+  const method = (options.method ?? (options.body === undefined ? 'GET' : 'POST')).toUpperCase();
+  const shouldNotify = options.notifySuccess !== false &&
+    !['GET', 'HEAD', 'OPTIONS'].includes(method) &&
+    !path.startsWith('/auth/');
+  const notifySuccess = () => {
+    if (shouldNotify && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(API_ACTION_SUCCESS_EVENT, {
+        detail: { method, path },
+      }));
+    }
+  };
+
   try {
-    return await performRequest(path, options);
+    const result = await performRequest(path, options);
+    notifySuccess();
+    return result;
   } catch (reason) {
     if (!(reason instanceof ApiError) || reason.status !== 401 || !options.token) throw reason;
 
@@ -180,7 +195,9 @@ export async function request(path, options = {}) {
       throw refreshError;
     }
     if (!refreshed || !getCurrentRefreshResult(options.token, refreshed)) throw reason;
-    return performRequest(path, { ...options, token: refreshed.accessToken });
+    const result = await performRequest(path, { ...options, token: refreshed.accessToken });
+    notifySuccess();
+    return result;
   }
 }
 

@@ -70,16 +70,22 @@ export const backendApi = {
   signup: (body) =>
     request('/auth/signup', { body }),
   createUser: (token, body) =>
-    request('/admin/users', { token, body }).then(normalizeAdminUser),
+    request('/admin/users', { token, body, notifySuccess: false }).then(normalizeAdminUser),
   adminUsers: loadAllAdminUsers,
   updateAdminUser: (token, id, body) =>
-    request(`/admin/users/${encodeURIComponent(id)}`, { token, method: 'PATCH', body })
+    request(`/admin/users/${encodeURIComponent(id)}`, {
+      token,
+      method: 'PATCH',
+      body,
+      notifySuccess: false,
+    })
       .then(normalizeAdminUser),
   setAdminUserActive: (token, id, active, version) =>
     request(`/admin/users/${encodeURIComponent(id)}/status`, {
       token,
       method: 'PATCH',
       body: { active, version },
+      notifySuccess: false,
     }).then(normalizeAdminUser),
   auditLogs: (token, options = {}, signal) => {
     const query = new URLSearchParams({

@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { initialRules } from '@/mocks/fixtures/rules';
 import { request } from './api-client';
 
 export const ruleScopeSchema = z.enum(['GENERAL', 'SECTOR']);
@@ -17,22 +16,27 @@ export const ruleSchema = z.object({
 });
 
 const storageKey = 'unipod.rules.v1';
-let mockRules = initialRules.map((rule) => ({ ...rule }));
+let testRules = null;
 
-function shouldUseBackend() {
-  return import.meta.env.MODE !== 'test' && import.meta.env.VITE_ENABLE_MOCKS !== 'true';
+async function loadTestRules() {
+  if (!testRules) {
+    const { initialRules } = await import('@/mocks/fixtures/rules');
+    testRules = initialRules.map((rule) => ({ ...rule }));
+  }
+  return testRules;
 }
 
-function currentMockRules() {
+async function currentTestRules() {
+  const rules = await loadTestRules();
   if (import.meta.env.MODE === 'test' && typeof localStorage !== 'undefined') {
     try {
       const raw = localStorage.getItem(storageKey);
       if (raw) return z.array(ruleSchema).parse(JSON.parse(raw));
     } catch {
-      return mockRules;
+      return rules;
     }
   }
-  return mockRules;
+  return rules;
 }
 
 function today() {
@@ -47,20 +51,22 @@ function parseOne(value) {
   return ruleSchema.parse(value);
 }
 
-export function resetMockRules() {
-  mockRules = initialRules.map((rule) => ({ ...rule }));
+export async function resetTestRules() {
+  const { initialRules } = await import('@/mocks/fixtures/rules');
+  testRules = initialRules.map((rule) => ({ ...rule }));
 }
 
 export const rulesApi = {
   async list(token) {
-    if (shouldUseBackend()) return parseList(await request('/rules', { token }));
-    return currentMockRules().map((rule) => ({ ...rule }));
+    if (import.meta.env.MODE !== 'test') return parseList(await request('/rules', { token }));
+    return (await currentTestRules()).map((rule) => ({ ...rule }));
   },
 
   async create(token, body) {
-    if (shouldUseBackend()) {
+    if (import.meta.env.MODE !== 'test') {
       return parseOne(await request('/rules', { token, body }));
     }
+    const currentRules = await loadTestRules();
     const newRule = ruleSchema.parse({
       id: `rule-${Date.now()}`,
       scope: 'GENERAL',
@@ -71,34 +77,36 @@ export const rulesApi = {
       updatedAt: today(),
       ...body,
     });
-    mockRules = [...mockRules, newRule];
+    testRules = [...currentRules, newRule];
     return newRule;
   },
 
   async update(token, id, body) {
-    if (shouldUseBackend()) {
+    if (import.meta.env.MODE !== 'test') {
       return parseOne(await request(`/rules/${encodeURIComponent(id)}`, { token, method: 'PATCH', body }));
     }
-    const index = mockRules.findIndex((rule) => rule.id === id);
+    const currentRules = await loadTestRules();
+    const index = currentRules.findIndex((rule) => rule.id === id);
     if (index === -1) throw new Error('This rule no longer exists.');
     const updatedRule = ruleSchema.parse({
-      ...mockRules[index],
+      ...currentRules[index],
       ...body,
-      version: mockRules[index].version + 1,
+      version: currentRules[index].version + 1,
       updatedAt: today(),
     });
-    mockRules = mockRules.map((rule, currentIndex) => currentIndex === index ? updatedRule : rule);
+    testRules = currentRules.map((rule, currentIndex) => currentIndex === index ? updatedRule : rule);
     return updatedRule;
   },
 
   async retire(token, id) {
-    if (shouldUseBackend()) {
+    if (import.meta.env.MODE !== 'test') {
       return parseOne(await request(`/rules/${encodeURIComponent(id)}/retire`, { token, body: {} }));
     }
-    const index = mockRules.findIndex((rule) => rule.id === id);
+    const currentRules = await loadTestRules();
+    const index = currentRules.findIndex((rule) => rule.id === id);
     if (index === -1) throw new Error('This rule no longer exists.');
-    const updatedRule = { ...mockRules[index], published: false, updatedAt: today() };
-    mockRules = mockRules.map((rule, currentIndex) => currentIndex === index ? updatedRule : rule);
+    const updatedRule = { ...currentRules[index], published: false, updatedAt: today() };
+    testRules = currentRules.map((rule, currentIndex) => currentIndex === index ? updatedRule : rule);
     return updatedRule;
   },
 };

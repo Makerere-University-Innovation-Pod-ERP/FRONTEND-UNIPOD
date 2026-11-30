@@ -11,7 +11,6 @@ import {
 } from '@/hooks/useTextile';
 import { CAN_DISCARD_DRAFTS } from '@/services/textile';
 import { ErrorBanner, Loading, OrderStatus, PageHeading, PaymentStatus, PhotoView } from './shared';
-import { DemoPaymentButton } from './DemoPaymentButton';
 import { useUnauthorizedRedirect } from './helpers';
 
 const editPath = (order) => `/textile/orders/new?draft=${encodeURIComponent(order.id)}`;
@@ -273,7 +272,6 @@ function ReviewForm({ token, order, stockItems, priceList, onUnauthorized }) {
               Finance confirms payment against reference <b>{order.code}</b>
               {order.payment.reference ? ` (payment ${order.payment.reference})` : ''}. The order reaches Scheduled only after that.
             </p>
-            <DemoPaymentButton token={token} order={order} />
           </div>
         )}
 
