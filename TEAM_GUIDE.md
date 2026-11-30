@@ -36,8 +36,7 @@ named for the screen (`OrderBoard.jsx`, `NewOrderPage.jsx`, …) — same patter
 | Buttons, inputs, tables, badges, alerts, panels, page headers | the class names in `src/api.css` (`.btn`, `.btn-primary`, `.live-table`, `.stage-pill`, `.api-error`, `.live-panel`, `.live-page-heading`, …) — see `DESIGN_SYSTEM.md` | write new one-off CSS per screen |
 | Brand colors (Mak Red/Black/Green/Gold/Silver) | the CSS variables in `src/styles/tokens.css` (`var(--mak-red-600)`, etc.) | hardcode a new hex |
 | Error boundaries | `src/components/error-boundary.jsx` | let a page crash the whole app |
-| Mock network layer | `src/mocks/handlers.js` + `src/mocks/fixtures/*.js` + `src/mocks/server.js`/`browser.js` | hardcode arrays of fake data inside a page component |
-| Toggle mocks | `VITE_ENABLE_MOCKS=true` in `.env.local` | — |
+| API test fixtures | `src/mocks/handlers.js` + `src/mocks/fixtures/*.js` + `src/mocks/server.js` | hardcode arrays of fake data inside a page component |
 
 Read `DESIGN_SYSTEM.md` before styling anything — it has the full color table,
 contrast notes, and known CSS gaps.
@@ -87,7 +86,7 @@ contrast notes, and known CSS gaps.
 
 Everyone's branch edits the same handful of files — `src/App.jsx` (routes),
 `src/components/BackendWorkspace.jsx` (sidebar nav), `src/mocks/handlers.js`
-(mock login + API handlers), `src/api.css` (design tokens). Conflicts here
+(test API handlers), `src/api.css` (design tokens). Conflicts here
 are expected, not a sign you did something wrong. Two things to know before
 you touch one:
 

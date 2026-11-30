@@ -12,7 +12,6 @@ import {
 } from '@/hooks/useTextile';
 import { ErrorBanner, Loading, OrderStatus, PageHeading, PaymentStatus, PhotoView } from './shared';
 import { formatDateTime, useUnauthorizedRedirect } from './helpers';
-import { DemoPaymentButton } from './DemoPaymentButton';
 
 const PRODUCTION_STATUSES = ['SCHEDULED', 'BEING_MADE', 'READY', 'COLLECTED'];
 /** Orders a collection slip can be printed for: finished and waiting for, or handed to, the customer. */
@@ -101,7 +100,6 @@ function OrderView({ token, order, machines, onUnauthorized }) {
                 <div><dt>Payment</dt><dd><PaymentStatus status={order.payment.status} />{order.payment.reference ? ` ${order.payment.reference}` : ''}</dd></div>
               </dl>
             ) : <p className="live-empty">No quote sent yet.</p>}
-            <DemoPaymentButton token={token} order={order} />
           </section>
           <section className="live-panel">
             <h2 className="tx-panel-title">History</h2>

@@ -27,29 +27,31 @@ function removeStaleMockWorker() {
     return;
   }
 
+  const reloadMarker = 'unipod:stale-mock-worker-reloaded';
   const isMockWorker = (worker) => (
     worker && new URL(worker.scriptURL).pathname === '/mockServiceWorker.js'
   );
-  if (!isMockWorker(navigator.serviceWorker.controller)) {
-    renderApp();
-    return;
-  }
-
-  const reloadMarker = 'unipod:stale-mock-worker-reloaded';
+  const controllerIsMock = isMockWorker(navigator.serviceWorker.controller);
   navigator.serviceWorker.getRegistrations()
     .then((registrations) => {
       const staleRegistrations = registrations.filter((registration) =>
         [registration.active, registration.waiting, registration.installing].some(isMockWorker));
-      return Promise.all(staleRegistrations.map((registration) => registration.unregister()));
-    })
-    .then(() => {
-      if (sessionStorage.getItem(reloadMarker) === '1') {
+      if (staleRegistrations.length === 0 && !controllerIsMock) {
         sessionStorage.removeItem(reloadMarker);
         renderApp();
         return;
       }
-      sessionStorage.setItem(reloadMarker, '1');
-      window.location.reload();
+
+      return Promise.all(staleRegistrations.map((registration) => registration.unregister()))
+        .then(() => {
+          if (controllerIsMock && sessionStorage.getItem(reloadMarker) !== '1') {
+            sessionStorage.setItem(reloadMarker, '1');
+            window.location.reload();
+            return;
+          }
+          sessionStorage.removeItem(reloadMarker);
+          renderApp();
+        });
     })
     .catch((error) => {
       console.error('Could not remove a stale mock service worker.', error);
@@ -57,14 +59,4 @@ function removeStaleMockWorker() {
     });
 }
 
-const shouldEnableMocks =
-  import.meta.env.VITE_ENABLE_MOCKS === 'true' ||
-  import.meta.env.MODE === 'textile';
-
-if (shouldEnableMocks) {
-  import('./mocks/browser').then(({ worker }) =>
-    worker.start({ onUnhandledRequest: 'bypass' }),
-  ).then(renderApp);
-} else {
-  removeStaleMockWorker();
-}
+removeStaleMockWorker();

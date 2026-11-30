@@ -178,9 +178,8 @@ function multipart(jsonPartName, json, file) {
   return body;
 }
 
-/** The backend has no DELETE for orders yet, so drafts can only be discarded against the mock API. */
-export const CAN_DISCARD_DRAFTS =
-  import.meta.env.VITE_ENABLE_MOCKS === 'true' || ['test', 'textile'].includes(import.meta.env.MODE);
+/** Draft discard stays enabled only in tests until the backend exposes its endpoint. */
+export const CAN_DISCARD_DRAFTS = import.meta.env.MODE === 'test';
 
 export const textileApi = {
   orders: async (token, signal) => orderListSchema.parse(await request('/textile/orders', { token, signal })).items,
@@ -191,10 +190,10 @@ export const textileApi = {
     orderSchema.parse(await request('/textile/orders', { token, body: multipart('order', order, photo) })),
   updateDraft: async (token, id, { order, photo }) =>
     orderSchema.parse(await request(`/textile/orders/${path(id)}`, { token, method: 'PUT', body: multipart('order', order, photo) })),
-  /** Mock-only draft discard. The backend has no DELETE endpoint for orders. */
+  /** Draft discard remains unavailable until the backend exposes its endpoint. */
   discardDraft: async (token, id) => {
     if (!CAN_DISCARD_DRAFTS) {
-      throw new Error('Draft discard is available only in the Textile mock; its API endpoint is not deployed.');
+      throw new Error('Draft discard is unavailable because its backend endpoint is not deployed.');
     }
     await request(`/textile/orders/${path(id)}`, { token, method: 'DELETE' });
   },

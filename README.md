@@ -13,30 +13,10 @@ npm install
 npm run dev
 ```
 
-### Mock testing logins
+### Backend access
 
-The local mock API is disabled by default. To use the test accounts, set
-`VITE_ENABLE_MOCKS=true` in `.env.local`, then start or restart the dev server.
-Use any non-empty password for these mock-only accounts:
-
-| Email | Role |
-| --- | --- |
-| `admin@unipod.test` | Administrator |
-| `factfinding@unipod.test` | Fact-finding officer |
-| `reviewer@unipod.test` | Reviewer |
-| `coordinator@unipod.test` | Innovation coordinator |
-| `reception@unipod.test` | Receptionist |
-| `submitter@unipod.test` | Submitter |
-| `finance@unipod.test` | Finance officer |
-| `multimedia@unipod.test` | Multimedia officer |
-| `textile@unipod.test` | Textile domain owner |
-| `cnc@unipod.test` | CNC domain owner |
-| `telecoms@unipod.test` | Telecoms domain owner |
-
-These accounts work only with the local mock API; they are not provisioned on
-the deployed backend. The admin account is for testing role-gated UI; some
-administrator management actions require backend endpoints and may not work
-with mock data. For live testing, use credentials supplied by an administrator.
+Local development and production use the configured backend API. There are no
+browser mock accounts; use credentials provisioned by an administrator.
 
 By default, both local development and production builds call
 `https://backend-unipod.onrender.com/api` directly. The backend must allow the
@@ -58,8 +38,8 @@ submits an email to `POST /auth/forgot-password`; the backend sends a one-time
 reset link for active accounts (valid for one hour) and always returns the same
 accepted response whether or not an account exists.
 
-Public submitter registration uses `POST /auth/signup` and is available without
-enabling mocks. The form has two steps. Students enter one university email,
+Public submitter registration uses `POST /auth/signup` on the configured
+backend. The form has two steps. Students enter one university email,
 which the frontend sends as both `email` (the sign-in address) and
 `universityEmail`, plus their student number and course. All account types
 provide a phone number, 12–72 character password, and rules acceptance;
@@ -223,8 +203,8 @@ and use the shared design tokens.
 | Report a fault / service | `/textile/machines/report` |
 | Book the workshop (incl. training sign-up and attendance) | `/textile/bookings` |
 
-Acceptance rules live in `src/lib/textile.js`, so the UI and the mock backend
-enforce them the same way. The real backend must enforce them too:
+Acceptance rules live in `src/lib/textile.js`. The backend must enforce them
+too:
 
 - An order moves to **Scheduled** only when `payment.status` is `CONFIRMED`.
   Payment is confirmed by the shared Finance screens (Assignment 6), using the
@@ -238,22 +218,15 @@ enforce them the same way. The real backend must enforce them too:
 - A booking that clashes with another booking or with the class timetable
   returns `409`. The form also warns about clashes before submitting.
 
-The `/textile/*` API contract (`src/services/textile.js`) is a proposal and
-is not deployed yet. Run with `VITE_ENABLE_MOCKS=true` and sign in as
-`textile@unipod.test` (any password) to use the MSW implementation in
-`src/mocks/textile-handlers.js`.
+The `/textile/*` API contract (`src/services/textile.js`) is not deployed yet.
+Textile screens require those backend endpoints and a provisioned Textile
+domain-owner account; the browser no longer provides sample data or demo
+accounts.
 
 To run **only the Textile screens**, use `npm run dev:textile`. It turns the
-mock API on, signs in as the Textile domain owner automatically, opens the
-order board, applies the Textile green theme and shows the Textile sidebar.
+navigation to that module and uses normal backend sign-in and API requests.
 Links to other teams' modules open a placeholder page. Plain `npm run dev` is
 unchanged.
-
-In mock mode, quoted orders show a **Simulate Finance confirming payment**
-button, so an order can be taken all the way to Collected without the
-Finance screens. It calls a demo-only mock endpoint
-(`/__demo__/finance/confirm-payment`), is hidden when the real backend is
-used, and is not part of the `/textile` contract.
 
 Tests: `src/lib/textile.test.js` (rules) and `src/services/textile.test.js`
 (API contract through MSW) run in Vitest's node environment.
@@ -271,11 +244,11 @@ Screens for `ROLE_RECEPTIONIST`, shown in the sidebar.
 | Reception home (counters + searchable new briefs) | `/reception/home` |
 | Brief check & forward, ask for missing information, comments, history | `/reception/briefs/:id` |
 | Missing documents list & search | `/reception/missing-documents` |
-| Sign up (student / public / organisation) - **mock only** | "Create an account" on the sign-in page |
+| Sign up (student / public / organisation) | "Create an account" on the sign-in page |
 | Assisted (walk-in) submission: find or create the person's account, then the 5-step form on their behalf | `/reception/walk-in` |
 | Walk-in confirmation (owner = walk-in, assisted by = receptionist) | `/reception/walk-in/confirmation` |
 
-Rules (enforced by the mock in `src/mocks/reception-handlers.js`; the real backend must enforce them too):
+The backend must enforce these workflow rules:
 
 - Forward is refused (`409`) unless every check list item is ticked.
 - Asking for missing information needs at least one item and a due date.
@@ -286,9 +259,10 @@ Rules (enforced by the mock in `src/mocks/reception-handlers.js`; the real backe
 The walk-in reuses `NewSubmissionPage` (Assignment 4) through three optional props: `onBehalfOf`, `confirmationPath`, `cancelPath`. Without them the page behaves as before.
 
 `POST /auth/signup` is available on the deployed backend and creates a submitter account.
-Login and sign up use the Render API by default. The `/reception/*` workflow screens
-remain mock-only; enable `VITE_ENABLE_MOCKS=true` to test them with
-`reception@unipod.test` (any password).
+Login and sign up use the configured API. Reception workflow pages require
+their corresponding backend endpoints; they no longer fall back to local mock
+responses.
 
-The walk-in account step (`POST /reception/walk-in-accounts`) is mock only until the backend decides how minimal accounts are created.
-Check list items, department list and stage names are placeholders.
+The walk-in account step (`POST /reception/walk-in-accounts`) also requires a
+backend implementation. Check list items, department list and stage names are
+placeholders.

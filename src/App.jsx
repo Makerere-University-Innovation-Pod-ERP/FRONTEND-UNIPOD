@@ -5,7 +5,6 @@ import { BackendWorkspace } from '@/components/BackendWorkspace';
 import {
   clearSession,
   canCreateSubmission,
-  createSession,
   getRoleLandingPath,
   loadSession,
   saveSession,
@@ -122,8 +121,8 @@ function SubmissionWorkspaceRoute({ session, onUnauthorized }) {
   return <SubmissionDetailPage key={id} session={session} onUnauthorized={onUnauthorized} />;
 }
 
-// `npm run dev:textile` runs the app as the Textile Operations screens only:
-// no login, no dashboard, every other route redirects to the order board.
+// `npm run dev:textile` limits navigation to Textile Operations while using
+// the normal backend login and API.
 const TEXTILE_ONLY = import.meta.env.MODE === 'textile';
 const TEXTILE_HOME = '/textile/board';
 const TRAINING_READ_ROLES = new Set([
@@ -138,14 +137,6 @@ const TRAINING_READ_ROLES = new Set([
   'ROLE_FINANCE_OFFICER',
   'ROLE_OBSERVER',
 ]);
-
-async function textileMockSession() {
-  const { makeMockToken } = await import('@/mocks/jwt');
-  return createSession({
-    accessToken: makeMockToken(['ROLE_TEXTILE_DOMAIN_OWNER'], 'Faith Nabwire'),
-    expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 8).toISOString(),
-  });
-}
 
 /** Textile-only mode: sidebar links that belong to other teams' modules land here. */
 function OtherModulePage({ title }) {
@@ -405,8 +396,7 @@ function AuthenticatedApp({
 function App() {
   const [session, setSession] = useState(() => {
     const saved = loadSession();
-    // In textile-only mode a saved non-textile session would only ever see
-    // "access restricted", so drop it and sign in as the textile owner instead.
+    // A non-Textile session cannot access this restricted development workspace.
     if (TEXTILE_ONLY && saved && !isTextileDomainOwner(saved.roles)) return null;
     return saved;
   });
@@ -463,20 +453,6 @@ function App() {
     setSession(nextSession);
   }, []);
 
-  // Textile-only mode signs in as the Textile domain owner automatically
-  // (also after "Sign out"), so the login page is never shown.
-  useEffect(() => {
-    if (!TEXTILE_ONLY || session) return;
-    let active = true;
-    void textileMockSession().then((next) => {
-      if (active) acceptSession(next);
-    });
-    return () => {
-      active = false;
-    };
-  }, [session, acceptSession]);
-
-  if (!session && TEXTILE_ONLY) return null;
   if (!session && showSignUp) return <SignUpPage onBackToSignIn={() => setShowSignUp(false)} onLogin={acceptSession} />;
   if (!session) return <LoginPage onLogin={acceptSession} onCreateAccount={() => setShowSignUp(true)} />;
   return (
