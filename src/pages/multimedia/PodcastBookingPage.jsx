@@ -4,6 +4,14 @@ import { useBookings, useCreateBooking, useFacilities, useTimetable } from '@/ho
 import { BLOCKING_BOOKING_STATUSES, rangesOverlap } from '@/services/bookings';
 import { ErrorBanner, Loading } from './shared';
 
+// NOT payment-gated, unlike MediaServicesPage's service requests (src/lib/media.js)
+// and every other paid board/booking in this app. The use-case document's own
+// workflow 3.3 explicitly flags this as unresolved: "Whether it is free for
+// students is [To confirm with the Multimedia head]." This form also has no
+// field to tell a student booking from a public one, so there's nothing to
+// gate on yet. Wiring a guessed payment requirement here risks contradicting
+// whatever the Multimedia head actually decides — left undecided on purpose
+// rather than invented.
 const todayIso = () => new Date().toISOString().slice(0, 10);
 const STUDIO_PATTERN = /podcast|studio|booth/i;
 
