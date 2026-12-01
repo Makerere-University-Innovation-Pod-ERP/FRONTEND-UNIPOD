@@ -1,0 +1,53 @@
+/**
+ * Multimedia services — pure domain rules for the services, quoting and
+ * scheduling screens (Assignment 7), mirroring the same payment-gate pattern
+ * Textile and Telecoms already use (src/lib/textile.js, src/lib/telecoms.js):
+ * a request can only be scheduled once Finance confirms payment (Rule 7 /
+ * FN1–FN4), enforced identically here and in the mock backend
+ * (src/mocks/handlers.js) so the UI and the mock API never disagree.
+ */
+
+export const PAYMENT_STATUS = {
+  NOT_REQUESTED: 'NOT_REQUESTED',
+  AWAITING_PROOF: 'AWAITING_PROOF',
+  PROOF_SUBMITTED: 'PROOF_SUBMITTED',
+  CONFIRMED: 'CONFIRMED',
+  REJECTED: 'REJECTED',
+};
+
+export const SCHEDULE_BLOCKED_REASON = 'A request can only be scheduled once Finance confirms payment.';
+
+export function canScheduleRequest(request) {
+  return request.payment?.status === PAYMENT_STATUS.CONFIRMED;
+}
+
+/**
+ * The single next board step available from a request's current status, or
+ * null once it is Delivered. Scheduling is listed but may be blocked —
+ * callers must check `blockedReason`.
+ */
+export function nextMediaStep(request) {
+  switch (request.status) {
+    case 'REQUESTED':
+      return {
+        toStatus: 'SCHEDULED',
+        label: 'Move to Scheduled',
+        blockedReason: canScheduleRequest(request) ? null : SCHEDULE_BLOCKED_REASON,
+      };
+    case 'SCHEDULED':
+      return { toStatus: 'IN_PRODUCTION', label: 'Start production', blockedReason: null };
+    case 'IN_PRODUCTION':
+      return { toStatus: 'DELIVERED', label: 'Mark delivered', blockedReason: null };
+    default:
+      return null;
+  }
+}
+
+/** Throws-free guard used by the mock backend for every status transition. */
+export function transitionError(request, toStatus) {
+  const step = nextMediaStep(request);
+  if (!step || step.toStatus !== toStatus) {
+    return `A request that is ${request.status} cannot move to ${toStatus}.`;
+  }
+  return step.blockedReason;
+}
