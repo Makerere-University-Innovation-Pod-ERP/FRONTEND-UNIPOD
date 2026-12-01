@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { MediaServicesPage } from './MediaServicesPage';
@@ -60,6 +61,31 @@ describe('MediaServicesPage', () => {
     // Column 4: DELIVERED
     expect(screen.getByText('Partner MOU signing coverage')).toBeInTheDocument();
     expect(screen.getAllByText('Katia Birungi').length).toBe(3);
+  });
+
+  it('locks "Move to Scheduled" until Finance confirms payment', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByTestId('media-card-media-req-1'));
+    const advance = await screen.findByRole('button', { name: /move to scheduled/i });
+
+    expect(advance).toBeDisabled();
+    expect(screen.getByText('A request can only be scheduled once Finance confirms payment.')).toBeInTheDocument();
+  });
+
+  it('allows advancing a request once payment is confirmed', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByTestId('media-card-media-req-2'));
+    const advance = await screen.findByRole('button', { name: /start production/i });
+
+    expect(advance).not.toBeDisabled();
+    await user.click(advance);
+
+    const dialog = screen.getByRole('dialog');
+    await waitFor(() => expect(within(dialog).getByText(/in production/i)).toBeInTheDocument());
   });
 });
 

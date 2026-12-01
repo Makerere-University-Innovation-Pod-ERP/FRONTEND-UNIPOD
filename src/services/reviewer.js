@@ -103,6 +103,8 @@ export const reviewerApi = {
       purpose: submission.purpose,
       problemAddressed: submission.problemAddressed,
       stage: submission.stage,
+      responsibleSectorId: submission.responsibleSectorId ?? null,
+      responsibleSectorName: submission.responsibleSectorName ?? null,
       documents,
       pendingAction: pendingActionFor(decisionStatus),
       decisionStatus,

@@ -8,6 +8,11 @@ export const mediaStatusSchema = z.enum([
   'DELIVERED',
 ]);
 
+// Same 5 values as Textile's and Telecoms' payment status (src/lib/textile.js,
+// src/lib/telecoms.js) — kept local rather than imported since each domain's
+// schema module is self-contained; src/lib/media.js re-exports a matching enum.
+const mediaPaymentStatusSchema = z.enum(['NOT_REQUESTED', 'AWAITING_PROOF', 'PROOF_SUBMITTED', 'CONFIRMED', 'REJECTED']);
+
 export const mediaRequestSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -16,6 +21,7 @@ export const mediaRequestSchema = z.object({
   status: mediaStatusSchema,
   date: z.string().optional(),
   description: z.string().optional(),
+  payment: z.object({ status: mediaPaymentStatusSchema }).nullable().optional(),
 });
 
 const mediaDeliveryRequestSchema = z.object({

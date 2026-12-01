@@ -12,6 +12,7 @@ import { receptionHandlers, receptionMockUsers, registeredMockUsers } from './re
 import { coordinatorHandlers, coordinatorMockUsers } from './coordinator-handlers';
 import { initialMentorshipFollowUps, initialTrainingSessions } from './fixtures/training';
 import { initialMediaRequests } from './fixtures/media';
+import { transitionError as mediaTransitionError } from '@/lib/media';
 import { initialEquipment } from './fixtures/equipment';
 import {
   initialBookings,
@@ -1225,6 +1226,8 @@ export const handlers = [
     const body = await request.json();
     const index = mediaRequests.findIndex((r) => r.id === id);
     if (index === -1) return new HttpResponse(null, { status: 404 });
+    const error = mediaTransitionError(mediaRequests[index], body.status);
+    if (error) return HttpResponse.json({ message: error }, { status: 409 });
     mediaRequests[index] = { ...mediaRequests[index], status: body.status };
     return HttpResponse.json(mediaRequests[index]);
   }),

@@ -29,7 +29,12 @@ export function ReviewerCaseFile({ token, onUnauthorized }) {
   const { data: summary, isLoading, error } = useReviewerCase(token, id);
   const submitDecision = useSubmitDecision(token, id);
   const rulesQuery = useRules(token);
-  const generalRules = (rulesQuery.data ?? []).filter((rule) => rule.scope === 'GENERAL' && rule.published);
+  // General rules apply to every case; sector rules only to cases already
+  // forwarded to a department (responsibleSectorId is null until then).
+  const applicableRules = (rulesQuery.data ?? []).filter(
+    (rule) => rule.published
+      && (rule.scope === 'GENERAL' || (rule.scope === 'SECTOR' && rule.scopeId === summary?.responsibleSectorId)),
+  );
   const { register, handleSubmit, formState: { errors } } = useForm({
     resolver: zodResolver(reviewDecisionSchema),
     defaultValues: { decision: undefined, comment: '' },
@@ -74,10 +79,16 @@ export function ReviewerCaseFile({ token, onUnauthorized }) {
         </section>
         <aside className="detail-side">
           <section className="live-panel">
-            <div className="live-panel-heading"><div><p className="eyebrow">REFERENCE</p><h2>Applicable department rules</h2></div></div>
+            <div className="live-panel-heading">
+              <div>
+                <p className="eyebrow">REFERENCE</p>
+                <h2>Applicable department rules</h2>
+                {summary.responsibleSectorName && <small>General rules, plus {summary.responsibleSectorName}'s rules.</small>}
+              </div>
+            </div>
             {rulesQuery.isLoading && <p className="field-note">Loading the department rules…</p>}
             {rulesQuery.isError && <div className="api-error api-error-banner" role="alert">Could not load the department rules.</div>}
-            {rulesQuery.isSuccess && <RulesAcceptance rules={generalRules} readOnly />}
+            {rulesQuery.isSuccess && <RulesAcceptance rules={applicableRules} readOnly />}
           </section>
           <section className="live-panel">
             <div className="live-panel-heading"><div><p className="eyebrow">SUPPORTING FILES</p><h2>Documents</h2></div></div>

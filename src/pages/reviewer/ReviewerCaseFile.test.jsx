@@ -33,6 +33,16 @@ describe('ReviewerCaseFile', () => {
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });
 
+  it('also shows the rules for the case\'s responsible sector, not just general rules', async () => {
+    const sectoredCase = reviewerCases['IH-26031'];
+    expect(sectoredCase.responsibleSectorId).toBe('sec-1');
+    renderCaseFile(sectoredCase.id);
+
+    await screen.findByRole('heading', { name: sectoredCase.title });
+    expect(await screen.findByText(/technical assessment turnaround/i)).toBeInTheDocument();
+    expect(screen.queryByText(/intellectual property screening/i)).not.toBeInTheDocument();
+  });
+
   it('shows exactly three decision options and blocks submit without a comment', async () => {
     const user = userEvent.setup();
     const pendingCase = reviewerCases['IH-26031'];

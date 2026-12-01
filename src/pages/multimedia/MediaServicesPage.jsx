@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { X, Calendar, MapPin, User, FileText, ArrowRight } from 'lucide-react';
+import { X, Calendar, MapPin, User, FileText, ArrowRight, Lock } from 'lucide-react';
 import { useMediaOverview, useUpdateMediaStatus } from '@/hooks/useMedia';
+import { nextMediaStep } from '@/lib/media';
 
 const COLUMNS = [
   { key: 'REQUESTED', label: 'REQUESTED' },
@@ -19,6 +20,7 @@ const FALLBACK_REQUESTS = [
     status: 'REQUESTED',
     date: '31 Oct · 11:00',
     description: 'Weekly spotlight conversation covering student and general innovations under review.',
+    payment: { status: 'AWAITING_PROOF' },
   },
   {
     id: 'media-req-2',
@@ -28,6 +30,7 @@ const FALLBACK_REQUESTS = [
     status: 'SCHEDULED',
     date: '2 Nov · 14:00',
     description: 'High-resolution still photography for refined agricultural harvesting kit prototypes.',
+    payment: { status: 'CONFIRMED' },
   },
   {
     id: 'media-req-3',
@@ -37,6 +40,7 @@ const FALLBACK_REQUESTS = [
     status: 'IN_PRODUCTION',
     date: '30 Oct · 10:30',
     description: 'B-roll footage and promotional trailers for Makerere UNIPOD annual open day.',
+    payment: { status: 'CONFIRMED' },
   },
   {
     id: 'media-req-4',
@@ -46,6 +50,7 @@ const FALLBACK_REQUESTS = [
     status: 'IN_PRODUCTION',
     date: '1 Nov · 15:00',
     description: 'Documentary production documenting indigenous innovation archives and cultural heritage.',
+    payment: { status: 'CONFIRMED' },
   },
   {
     id: 'media-req-5',
@@ -55,6 +60,7 @@ const FALLBACK_REQUESTS = [
     status: 'DELIVERED',
     date: '28 Oct · 16:00',
     description: 'Official video and photo coverage of multilateral UNDP partnership agreement.',
+    payment: { status: 'CONFIRMED' },
   },
 ];
 
@@ -73,17 +79,14 @@ export function MediaServicesPage({ token }) {
   }, [linkedRequestId, overview]);
 
   const handleAdvanceStatus = (request) => {
-    let nextStatus = 'SCHEDULED';
-    if (request.status === 'REQUESTED') nextStatus = 'SCHEDULED';
-    else if (request.status === 'SCHEDULED') nextStatus = 'IN_PRODUCTION';
-    else if (request.status === 'IN_PRODUCTION') nextStatus = 'DELIVERED';
-    else return;
+    const step = nextMediaStep(request);
+    if (!step || step.blockedReason) return;
 
     updateStatus.mutate(
-      { id: request.id, status: nextStatus },
+      { id: request.id, status: step.toStatus },
       {
         onSuccess: () => {
-          setSelectedRequest((prev) => (prev ? { ...prev, status: nextStatus } : null));
+          setSelectedRequest((prev) => (prev ? { ...prev, status: step.toStatus } : null));
         },
       },
     );
@@ -150,14 +153,29 @@ export function MediaServicesPage({ token }) {
 
             {selectedRequest.description && <p className="ops-modal-desc">{selectedRequest.description}</p>}
 
-            <div className="ops-modal-actions">
-              <button type="button" className="btn btn-outline" onClick={() => setSelectedRequest(null)}>Close</button>
-              {selectedRequest.status !== 'DELIVERED' && (
-                <button type="button" className="btn btn-primary" onClick={() => handleAdvanceStatus(selectedRequest)}>
-                  Advance Stage<ArrowRight size={14} />
-                </button>
-              )}
-            </div>
+            {(() => {
+              const step = nextMediaStep(selectedRequest);
+              return (
+                <div className="ops-modal-actions">
+                  <button type="button" className="btn btn-outline" onClick={() => setSelectedRequest(null)}>Close</button>
+                  {step && (
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={Boolean(step.blockedReason)}
+                      title={step.blockedReason ?? undefined}
+                      onClick={() => handleAdvanceStatus(selectedRequest)}
+                    >
+                      {step.blockedReason ? <Lock size={14} /> : <ArrowRight size={14} />}
+                      {step.label}
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
+            {nextMediaStep(selectedRequest)?.blockedReason && (
+              <p className="live-note" style={{ marginTop: 8 }}>{nextMediaStep(selectedRequest).blockedReason}</p>
+            )}
           </div>
         </div>
       )}
