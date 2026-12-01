@@ -7,6 +7,7 @@ export const initialMediaRequests = [
     status: 'REQUESTED',
     date: '31 Oct · 11:00',
     description: 'Weekly spotlight conversation covering student and general innovations under review.',
+    payment: { status: 'AWAITING_PROOF' },
   },
   {
     id: 'media-req-2',
@@ -16,6 +17,7 @@ export const initialMediaRequests = [
     status: 'SCHEDULED',
     date: '2 Nov · 14:00',
     description: 'High-resolution still photography for refined agricultural harvesting kit prototypes.',
+    payment: { status: 'CONFIRMED' },
   },
   {
     id: 'media-req-3',
@@ -25,6 +27,7 @@ export const initialMediaRequests = [
     status: 'IN_PRODUCTION',
     date: '30 Oct · 10:30',
     description: 'B-roll footage and promotional trailers for Makerere UNIPOD annual open day.',
+    payment: { status: 'CONFIRMED' },
   },
   {
     id: 'media-req-4',
@@ -34,6 +37,7 @@ export const initialMediaRequests = [
     status: 'IN_PRODUCTION',
     date: '1 Nov · 15:00',
     description: 'Documentary production documenting indigenous innovation archives and cultural heritage.',
+    payment: { status: 'CONFIRMED' },
   },
   {
     id: 'media-req-5',
@@ -43,6 +47,17 @@ export const initialMediaRequests = [
     status: 'DELIVERED',
     date: '28 Oct · 16:00',
     description: 'Official video and photo coverage of multilateral UNDP partnership agreement.',
+    payment: { status: 'CONFIRMED' },
+  },
+  {
+    id: 'media-req-6',
+    title: 'Marketing reel — Open Day teaser',
+    studio: '—',
+    assignee: 'Grace Namuli',
+    status: 'REQUESTED',
+    date: '4 Nov · 09:00',
+    description: 'Short promotional reel for social media ahead of the open day.',
+    payment: { status: 'REJECTED' },
   },
 ];
 
