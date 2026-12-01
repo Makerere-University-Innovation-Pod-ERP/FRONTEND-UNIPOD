@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { telecomsApi } from '@/services/telecoms';
+import { backendApi } from '@/services/backend-api';
+import { useRules } from '@/hooks/useRules';
+
+// Matches every alias the backend's DepartmentSectorNames accepts for this
+// department ("telecoms", "telecom", "telecommunications", "telecom lab").
+const TELECOMS_SECTOR_NAME = /telecom/i;
 
 export const telecomsKeys = {
   all: ['telecoms'],
@@ -256,4 +262,27 @@ export function useSaveBootcampAttendance(token) {
       void queryClient.invalidateQueries({ queryKey: telecomsKeys.bootcamps(token) });
     },
   });
+}
+
+/**
+ * Rules published for Telecoms in the Rules Manager (Assignment 12), the
+ * same pattern Textile already uses (usePublishedTextileRules in
+ * useTextile.js) — NewRequestPage falls back to the built-in TELECOMS_RULES
+ * list only when nothing is published yet.
+ */
+export function usePublishedTelecomsRules(token) {
+  const rules = useRules(token);
+  // Same key as the Rules Manager, so both screens share the cached sector list.
+  const sectors = useQuery({
+    queryKey: ['sectors', token],
+    queryFn: ({ signal }) => backendApi.sectors(token, signal),
+    enabled: Boolean(token),
+    staleTime: 5 * 60_000,
+  });
+  const sectorList = Array.isArray(sectors.data) ? sectors.data : sectors.data?.items ?? [];
+  const telecomsSectorIds = sectorList.filter((sector) => TELECOMS_SECTOR_NAME.test(sector.name ?? '')).map((sector) => sector.id);
+  const published = (rules.data ?? []).filter(
+    (rule) => rule.published && rule.scope === 'SECTOR' && telecomsSectorIds.includes(rule.scopeId),
+  );
+  return { isLoading: rules.isLoading || sectors.isLoading, rules: published };
 }
