@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { backendApi } from '@/services/backend-api';
 import { AuditLogPage } from './AuditLogPage';
@@ -47,7 +47,8 @@ describe('AuditLogPage', () => {
     renderPage([]);
 
     await screen.findByText('No audit entries found');
-    await user.selectOptions(screen.getByLabelText('Outcome'), 'FAILURE');
+    await user.click(screen.getByRole('combobox', { name: 'Outcome' }));
+    await user.click(screen.getByRole('option', { name: 'Failure' }));
 
     await waitFor(() => {
       expect(backendApi.auditLogs).toHaveBeenLastCalledWith(
@@ -73,7 +74,12 @@ describe('AuditLogPage', () => {
         expect.any(AbortSignal),
       );
     });
-    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    const resetButton = screen.getByRole('button', { name: 'Reset' });
+    await user.hover(resetButton);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Clears the search, action, outcome, and date filters.',
+    );
+    await user.click(resetButton);
 
     expect(screen.getByLabelText('Search audit logs')).toHaveValue('');
     await waitFor(() => {
@@ -83,5 +89,82 @@ describe('AuditLogPage', () => {
         expect.any(AbortSignal),
       );
     });
+  });
+
+  it('applies quick date ranges and allows removing an active filter', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText('Updated Martha Akello’s role');
+
+    await user.click(screen.getByRole('button', { name: '7 days' }));
+
+    await waitFor(() => {
+      expect(backendApi.auditLogs).toHaveBeenLastCalledWith(
+        'mock-token',
+        expect.objectContaining({
+          page: 0,
+          size: 25,
+          from: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+          to: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        }),
+        expect.any(AbortSignal),
+      );
+    });
+
+    await user.click(screen.getByRole('button', { name: /Remove From:/ }));
+    await waitFor(() => {
+      expect(backendApi.auditLogs).toHaveBeenLastCalledWith(
+        'mock-token',
+        expect.objectContaining({
+          page: 0,
+          size: 25,
+          from: '',
+          to: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        }),
+        expect.any(AbortSignal),
+      );
+    });
+  });
+
+  it('opens a date-range calendar with clearly labeled From and To fields', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Choose audit log date range' }));
+
+    const calendarPopover = screen.getByRole('dialog');
+    expect(within(calendarPopover).getByRole('heading', { name: 'Choose date range' })).toBeInTheDocument();
+    expect(within(calendarPopover).getByText('From')).toBeInTheDocument();
+    expect(within(calendarPopover).getByText('To')).toBeInTheDocument();
+    expect(within(calendarPopover).getByRole('button', { name: 'Done' })).toBeInTheDocument();
+  });
+
+  it('opens a dialog with complete audit event details', async () => {
+    const user = userEvent.setup();
+    renderPage([{
+      id: 'audit-1',
+      occurredAt: '2026-11-23T15:42:18.000Z',
+      actor: 'admin@unipod.test',
+      action: 'USER_UPDATED',
+      summary: 'Updated Martha Akello’s role',
+      resourceType: 'USER',
+      resourceId: 'staff-1',
+      outcome: 'SUCCESS',
+      ipAddress: '10.20.4.18',
+      userAgent: 'Mozilla/5.0',
+      metadata: { source: 'admin portal' },
+    }]);
+
+    await user.click(await screen.findByRole('button', { name: 'Details' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Audit event details' });
+    expect(within(dialog).getByText('audit-1')).toBeInTheDocument();
+    expect(within(dialog).getByText('USER · staff-1')).toBeInTheDocument();
+    expect(within(dialog).getByText('10.20.4.18')).toBeInTheDocument();
+    expect(within(dialog).getByText('User Agent')).toBeInTheDocument();
+    expect(within(dialog).getByText('"source": "admin portal"', { exact: false })).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
