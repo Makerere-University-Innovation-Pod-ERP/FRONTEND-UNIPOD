@@ -76,8 +76,10 @@ describe('RulesManagerPage', () => {
 
     expect(within(row).getByText('Draft')).toBeInTheDocument();
     await user.click(within(row).getByRole('button', { name: /preview/i }));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: 'How this rule appears to users' });
     expect(within(dialog).getByText('The lab is open 9am to 6pm on weekdays.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Draft')).toBeInTheDocument();
+    expect(within(dialog).getByText('Version 2')).toBeInTheDocument();
   });
 
   it('keeps a published rule published when only its wording is edited', async () => {
@@ -95,7 +97,7 @@ describe('RulesManagerPage', () => {
     await user.click(screen.getByRole('button', { name: /save changes/i }));
     expect(within(row).getByText('Published')).toBeInTheDocument();
     await user.click(within(row).getByRole('button', { name: /preview/i }));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: 'How this rule appears to users' });
     expect(within(dialog).getByText(revisedWording)).toBeInTheDocument();
   });
 
@@ -106,6 +108,15 @@ describe('RulesManagerPage', () => {
     const row = await screen.findByRole('row', { name: /good-faith participation/i });
     await user.click(within(row).getByRole('button', { name: /retire/i }));
 
+    const confirmation = screen.getByRole('alertdialog', { name: 'Retire this rule?' });
+    expect(within(confirmation).getByText(/will be unpublished and no longer shown as an active rule/i)).toBeInTheDocument();
+    expect(within(row).getByText('Published')).toBeInTheDocument();
+    await user.click(within(confirmation).getByRole('button', { name: 'Keep published' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(within(row).getByText('Published')).toBeInTheDocument();
+
+    await user.click(within(row).getByRole('button', { name: /retire/i }));
+    await user.click(within(screen.getByRole('alertdialog', { name: 'Retire this rule?' })).getByRole('button', { name: 'Retire rule' }));
     expect(await within(row).findByText('Draft')).toBeInTheDocument();
   });
 
@@ -116,8 +127,11 @@ describe('RulesManagerPage', () => {
     const row = await screen.findByRole('row', { name: /originality and attribution/i });
     await user.click(within(row).getByRole('button', { name: /preview/i }));
 
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: 'How this rule appears to users' });
     expect(within(dialog).getByText(/must not infringe existing intellectual property/i)).toBeInTheDocument();
+    expect(within(dialog).getByText('Acceptance required')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('uses the backend rules API outside mock mode and ignores local storage', async () => {
