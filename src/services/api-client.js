@@ -81,7 +81,9 @@ async function performRequest(
     const message =
       bodyMessage ||
       (response.status === 401
-        ? 'Your session has expired. Sign in again.'
+        ? path === '/auth/login'
+          ? 'Unable to sign in. Check your email and password, or contact an administrator.'
+          : 'Your session has expired. Sign in again.'
         : response.status === 403
           ? 'Your account does not have permission to perform this action.'
           : `The API request failed (${response.status}).`);
