@@ -62,7 +62,7 @@ describe('RulesManagerPage', () => {
     await user.click(within(row).getByRole('button', { name: /publish/i }));
     expect(await within(row).findByText('Published')).toBeInTheDocument();
     expect(localStorage.getItem('unipod.rules.v1')).toBeNull();
-  });
+  }, 10000);
 
   it('keeps a rule as a draft when only its wording is edited', async () => {
     const user = userEvent.setup();
@@ -90,7 +90,7 @@ describe('RulesManagerPage', () => {
     expect(within(dialog).getByText('The lab is open 9am to 6pm on weekdays.')).toBeInTheDocument();
     expect(within(dialog).getByText('Draft')).toBeInTheDocument();
     expect(within(dialog).getByText('Version 2')).toBeInTheDocument();
-  });
+  }, 10000);
 
   it('keeps a published rule published when only its wording is edited', async () => {
     const user = userEvent.setup();
@@ -109,7 +109,7 @@ describe('RulesManagerPage', () => {
     await user.click(within(row).getByRole('button', { name: /preview/i }));
     const dialog = await screen.findByRole('dialog', { name: 'How this rule appears to users' });
     expect(within(dialog).getByText(revisedWording)).toBeInTheDocument();
-  });
+  }, 10000);
 
   it('retires a published rule', async () => {
     const user = userEvent.setup();

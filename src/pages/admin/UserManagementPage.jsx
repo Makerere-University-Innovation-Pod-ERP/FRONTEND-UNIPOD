@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CircleAlert, Eye, EyeOff, LoaderCircle, RefreshCw, Save, ShieldAlert, UserPlus } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ArrowLeft, ArrowRight, CircleAlert, CircleHelp, Eye, EyeOff, LoaderCircle, RefreshCw, Save, ShieldAlert, Sparkles, UserPlus, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiError, backendApi } from '@/services/backend-api';
 import { CurvedSelect } from '@/components/CurvedSelect';
@@ -22,7 +23,33 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import '../../components/PageGuide.css';
 import './AdminManagementPage.css';
+import '../notifications.css';
+
+const USER_MANAGEMENT_GUIDE_KEY = 'user-management-guide-dismissed';
+const USER_MANAGEMENT_GUIDE_STEPS = [
+  {
+    target: '#user-management-create-account',
+    title: 'Create a staff account',
+    description: 'Add a staff member, choose their initial role and department, and set a secure initial password.',
+  },
+  {
+    target: '#user-management-account-categories',
+    title: 'Switch account categories',
+    description: 'Active accounts appear first. Choose Deactivated to review inactive accounts and reactivate them.',
+  },
+  {
+    target: '#user-management-search',
+    title: 'Find a staff member',
+    description: 'Search the selected category by staff name, email address, or role.',
+  },
+  {
+    target: '#user-management-directory-table',
+    title: 'Manage roles and access',
+    description: 'Review each account, update its role or department, save changes, or deactivate/reactivate it. Administrator accounts are protected.',
+  },
+];
 
 const FALLBACK_ROLES = [
   { id: 'INNOVATION_COORDINATOR', name: 'Innovation Coordinator' },
@@ -54,6 +81,16 @@ export function UserManagementPage({ token, onUnauthorized }) {
   const [roles, setRoles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [userFilter, setUserFilter] = useState('');
+  const [userStatus, setUserStatus] = useState('active');
+  const [guideOpen, setGuideOpen] = useState(
+    () => window.localStorage.getItem(USER_MANAGEMENT_GUIDE_KEY) !== 'true',
+  );
+  const [guideDismissed, setGuideDismissed] = useState(
+    () => window.localStorage.getItem(USER_MANAGEMENT_GUIDE_KEY) === 'true',
+  );
+  const [guideStep, setGuideStep] = useState(0);
+  const [spotlightRect, setSpotlightRect] = useState(null);
+  const guideTriggerRef = useRef(null);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -71,10 +108,11 @@ export function UserManagementPage({ token, onUnauthorized }) {
   const roleOptions = roles.length > 0 ? roles : FALLBACK_ROLES;
   const filteredUsers = useMemo(() => {
     const query = userFilter.trim().toLowerCase();
-    if (!query) return users;
-    return users.filter((user) =>
-      `${user.fullName} ${user.email} ${user.role}`.toLowerCase().includes(query));
-  }, [users, userFilter]);
+    return users.filter((user) => {
+      if (user.active !== (userStatus === 'active')) return false;
+      return !query || `${user.fullName} ${user.email} ${user.role}`.toLowerCase().includes(query);
+    });
+  }, [users, userFilter, userStatus]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -105,6 +143,82 @@ export function UserManagementPage({ token, onUnauthorized }) {
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  useLayoutEffect(() => {
+    if (!guideOpen || loading) return undefined;
+
+    const target = document.querySelector(USER_MANAGEMENT_GUIDE_STEPS[guideStep].target);
+    if (!target) return undefined;
+
+    if (typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ block: 'center', inline: 'nearest' });
+    }
+
+    const updateSpotlight = () => {
+      const bounds = target.getBoundingClientRect();
+      const left = Math.min(Math.max(8, bounds.left - 7), window.innerWidth - 16);
+      const top = Math.min(Math.max(8, bounds.top - 7), window.innerHeight - 16);
+      const right = Math.max(left + 1, Math.min(window.innerWidth - 8, bounds.right + 7));
+      const bottom = Math.max(top + 1, Math.min(window.innerHeight - 8, bounds.bottom + 7));
+      const popoverWidth = Math.max(1, Math.min(380, window.innerWidth - 32));
+      const popoverHeight = 230;
+      const popoverTop = bottom + popoverHeight + 16 <= window.innerHeight
+        ? bottom + 16
+        : Math.max(16, top - popoverHeight - 16);
+      const popoverLeft = Math.min(
+        Math.max(16, left),
+        Math.max(16, window.innerWidth - popoverWidth - 16),
+      );
+      setSpotlightRect({
+        left,
+        top,
+        right,
+        bottom,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        popoverLeft,
+        popoverTop,
+        popoverWidth,
+      });
+    };
+
+    updateSpotlight();
+    window.addEventListener('resize', updateSpotlight);
+    document.addEventListener('scroll', updateSpotlight, true);
+    return () => {
+      window.removeEventListener('resize', updateSpotlight);
+      document.removeEventListener('scroll', updateSpotlight, true);
+    };
+  }, [guideOpen, guideStep, loading]);
+
+  useEffect(() => {
+    if (guideOpen && spotlightRect) {
+      document.querySelector('.page-guide__next')?.focus();
+    }
+  }, [guideOpen, guideStep, spotlightRect]);
+
+  function closeGuide() {
+    window.localStorage.setItem(USER_MANAGEMENT_GUIDE_KEY, 'true');
+    setGuideDismissed(true);
+    setGuideOpen(false);
+    setSpotlightRect(null);
+    guideTriggerRef.current?.focus();
+  }
+
+  function openGuide() {
+    setGuideStep(0);
+    setGuideOpen(true);
+  }
+
+  function moveGuide(direction) {
+    const nextStep = guideStep + direction;
+    if (nextStep < 0) return;
+    if (nextStep >= USER_MANAGEMENT_GUIDE_STEPS.length) {
+      closeGuide();
+      return;
+    }
+    setGuideStep(nextStep);
+  }
 
   function reportFailure(reason, fallback) {
     if (reason instanceof ApiError && reason.status === 401) onUnauthorized();
@@ -215,13 +329,35 @@ export function UserManagementPage({ token, onUnauthorized }) {
 
   return (
     <div className="live-page page-enter management-page">
-      <div className="live-page-heading">
-        <div>
-          <p className="eyebrow">ADMINISTRATION · USER ACCESS</p>
-          <h1>User management</h1>
-          <p>Create accounts and manage staff roles, departments, and account status.</p>
-        </div>
-        <div className="management-page__heading-actions heading-actions">
+      <section className="inbox-hero management-hero" aria-labelledby="user-management-title">
+        <div className="inbox-hero-copy">
+          <p className="inbox-eyebrow"><Sparkles size={13} /> ADMINISTRATION · USER ACCESS</p>
+          <h1 id="user-management-title">User <em>management</em></h1>
+          <p className="inbox-hero-description">Create accounts and manage staff roles, departments, and account status.</p>
+          <div className="inbox-hero-meta">
+            <span><i /> {loading ? 'Loading staff' : `${users.length} staff accounts`}</span>
+            <span>One directory for roles and access</span>
+          </div>
+          <div className="management-page__heading-actions heading-actions">
+          <TooltipProvider delayDuration={0}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button ref={guideTriggerRef} type="button" aria-label="How to use this page" className={`btn btn-outline management-guide-trigger${guideDismissed ? ' is-compact' : ''}`} onClick={openGuide}>
+                  <CircleHelp size={15} aria-hidden="true" />
+                  <span className="guide-trigger-label">How to use this page</span>
+                </button>
+              </TooltipTrigger>
+              <TooltipContent
+                className="page-guide-trigger-tooltip"
+                side="bottom"
+                align="start"
+                sideOffset={8}
+                collisionPadding={12}
+              >
+                Open a guided walkthrough of account creation, categories, search, and access controls.
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
           <Dialog
             open={isCreateDialogOpen}
             onOpenChange={(open) => {
@@ -233,7 +369,7 @@ export function UserManagementPage({ token, onUnauthorized }) {
             }}
           >
             <DialogTrigger asChild>
-              <button className="btn btn-primary management-create-account-trigger" type="button" aria-label="Open account creation dialog" disabled={loading}>
+              <button id="user-management-create-account" className="btn btn-primary management-create-account-trigger" type="button" aria-label="Open account creation dialog" disabled={loading}>
                 <UserPlus size={15} />Create account
               </button>
             </DialogTrigger>
@@ -278,18 +414,50 @@ export function UserManagementPage({ token, onUnauthorized }) {
           }}>
             <RefreshCw size={15} className={loading ? 'spin' : ''} />Refresh
           </button>
+          </div>
         </div>
-      </div>
+        <div className="inbox-hero-art" aria-hidden="true">
+          <div className="inbox-orbit inbox-orbit-one" />
+          <div className="inbox-orbit inbox-orbit-two" />
+          <div className="inbox-hero-bell"><Users size={30} strokeWidth={1.5} /></div>
+          <div className="inbox-float-card">
+            <span className="inbox-float-icon"><Sparkles size={14} /></span>
+            <span><b>{users.length}</b><small>staff accounts</small></span>
+          </div>
+          <span className="inbox-spark inbox-spark-one">✦</span>
+          <span className="inbox-spark inbox-spark-two">✧</span>
+        </div>
+      </section>
       {error && <div className="api-error api-error-banner" role="alert"><CircleAlert size={17} />{error}</div>}
       {notice && <p className="management-notice" role="status">{notice}</p>}
 
       <section className="live-panel management-panel">
-        <div className="live-panel-heading"><div><p className="eyebrow">STAFF DIRECTORY</p><h2>Users and account lifecycle</h2></div></div>
+        <div className="live-panel-heading"><div><p className="eyebrow">STAFF DIRECTORY</p><h2>{userStatus === 'active' ? 'Active staff accounts' : 'Deactivated accounts'}</h2></div></div>
         <p className="management-help">Change a staff member’s role or department, or deactivate/reactivate their account. Deactivation preserves account history.</p>
-        <label className="form-field management-search">Search staff<input type="search" value={userFilter} onChange={(event) => setUserFilter(event.target.value)} placeholder="Name, email, or role" /></label>
+        <div className="management-directory-toolbar">
+          <div id="user-management-account-categories" className="management-account-categories" role="group" aria-label="Account category">
+            <button
+              type="button"
+              className={userStatus === 'active' ? 'is-selected' : ''}
+              aria-pressed={userStatus === 'active'}
+              onClick={() => setUserStatus('active')}
+            >
+              Active <span>{users.filter((user) => user.active).length}</span>
+            </button>
+            <button
+              type="button"
+              className={userStatus === 'deactivated' ? 'is-selected' : ''}
+              aria-pressed={userStatus === 'deactivated'}
+              onClick={() => setUserStatus('deactivated')}
+            >
+              Deactivated <span>{users.filter((user) => !user.active).length}</span>
+            </button>
+          </div>
+          <label id="user-management-search" className="form-field management-search">Search staff<input type="search" value={userFilter} onChange={(event) => setUserFilter(event.target.value)} placeholder="Name, email, or role" /></label>
+        </div>
         {loading
           ? <div className="live-loading"><LoaderCircle className="spin" size={18} />Loading staff and access settings…</div>
-          : <div className="live-table-wrap">
+          : <div id="user-management-directory-table" className="live-table-wrap">
             <TooltipProvider delayDuration={0}>
             <table className="live-table management-table">
               <thead><tr><th>Staff member</th><th>Role</th><th>Department</th><th>Status</th><th>Actions</th></tr></thead>
@@ -339,7 +507,9 @@ export function UserManagementPage({ token, onUnauthorized }) {
                     </div></td>
                   </tr>;
                 })}
-                {filteredUsers.length === 0 && <tr><td colSpan="5" className="management-empty">No staff accounts match this search.</td></tr>}
+                {filteredUsers.length === 0 && <tr><td colSpan="5" className="management-empty">{userFilter
+                  ? 'No staff accounts match this search.'
+                  : userStatus === 'active' ? 'No active staff accounts.' : 'No deactivated accounts.'}</td></tr>}
               </tbody>
             </table>
             </TooltipProvider>
@@ -387,6 +557,120 @@ export function UserManagementPage({ token, onUnauthorized }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {guideOpen && spotlightRect && createPortal(
+        <div className="page-guide" aria-label="User management guide">
+          <div
+            className="page-guide__shade"
+            style={{ top: 0, left: 0, width: spotlightRect.viewportWidth, height: spotlightRect.top }}
+            aria-hidden="true"
+          />
+          <div
+            className="page-guide__shade"
+            style={{
+              top: spotlightRect.top,
+              left: 0,
+              width: spotlightRect.left,
+              height: spotlightRect.bottom - spotlightRect.top,
+            }}
+            aria-hidden="true"
+          />
+          <div
+            className="page-guide__shade"
+            style={{
+              top: spotlightRect.top,
+              left: spotlightRect.right,
+              width: spotlightRect.viewportWidth - spotlightRect.right,
+              height: spotlightRect.bottom - spotlightRect.top,
+            }}
+            aria-hidden="true"
+          />
+          <div
+            className="page-guide__shade"
+            style={{
+              top: spotlightRect.bottom,
+              left: 0,
+              width: spotlightRect.viewportWidth,
+              height: spotlightRect.viewportHeight - spotlightRect.bottom,
+            }}
+            aria-hidden="true"
+          />
+          <div
+            className="page-guide__spotlight"
+            style={{
+              top: spotlightRect.top,
+              left: spotlightRect.left,
+              width: spotlightRect.right - spotlightRect.left,
+              height: spotlightRect.bottom - spotlightRect.top,
+            }}
+            aria-hidden="true"
+          />
+          <section
+            className="page-guide__card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="user-management-tour-title"
+            aria-describedby="user-management-tour-description"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                closeGuide();
+                return;
+              }
+              if (event.key !== 'Tab') return;
+
+              const controls = Array.from(
+                event.currentTarget.querySelectorAll('button:not(:disabled)'),
+              );
+              const first = controls[0];
+              const last = controls[controls.length - 1];
+              if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+              } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+              }
+            }}
+            style={{
+              top: spotlightRect.popoverTop,
+              left: spotlightRect.popoverLeft,
+              width: spotlightRect.popoverWidth,
+            }}
+          >
+            <header className="page-guide__header">
+              <span>USER MANAGEMENT GUIDE · {guideStep + 1} OF {USER_MANAGEMENT_GUIDE_STEPS.length}</span>
+              <button type="button" onClick={closeGuide} aria-label="Close user management guide">
+                <X size={16} aria-hidden="true" />
+              </button>
+            </header>
+            <h2 id="user-management-tour-title">{USER_MANAGEMENT_GUIDE_STEPS[guideStep].title}</h2>
+            <p id="user-management-tour-description">{USER_MANAGEMENT_GUIDE_STEPS[guideStep].description}</p>
+            <footer>
+              <button type="button" className="page-guide__skip" onClick={closeGuide}>
+                Skip guide
+              </button>
+              <div>
+                <button
+                  type="button"
+                  className="page-guide__back"
+                  onClick={() => moveGuide(-1)}
+                  disabled={guideStep === 0}
+                >
+                  <ArrowLeft size={14} aria-hidden="true" />Back
+                </button>
+                <button
+                  type="button"
+                  className="page-guide__next"
+                  onClick={() => moveGuide(1)}
+                >
+                  {guideStep === USER_MANAGEMENT_GUIDE_STEPS.length - 1 ? 'Finish' : 'Next'}
+                  {guideStep < USER_MANAGEMENT_GUIDE_STEPS.length - 1 && <ArrowRight size={14} aria-hidden="true" />}
+                </button>
+              </div>
+            </footer>
+          </section>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }
