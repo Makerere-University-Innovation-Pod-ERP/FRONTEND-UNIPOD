@@ -51,6 +51,17 @@ step, and submits valid credentials or a completed sign-up. Contact details
 remain in the form when moving between sign-up steps, and the browser can
 autofill supported fields.
 
+### Administrator sign-in
+
+Use the backend's bootstrap Administrator account to sign in:
+
+* Email: `alvin69david@gmial.com`
+* Password: the value of the backend deployment's `BOOTSTRAP_ADMIN_PASSWORD`
+  secret.
+
+The password is configured on the backend only; it is never stored in the
+frontend environment or this repository.
+
 The backend must allow the frontend's exact browser origin in
 `CORS_ALLOWED_ORIGINS`. The current backend defaults include
 `http://localhost:5173` for Vite development. For a deployed frontend, add
