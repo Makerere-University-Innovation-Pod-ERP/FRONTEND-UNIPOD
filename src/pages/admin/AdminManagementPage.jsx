@@ -1,17 +1,48 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
+  ArrowLeft,
+  ArrowRight,
   Building2,
   CircleAlert,
+  CircleHelp,
   LoaderCircle,
   Plus,
   RefreshCw,
   Route,
   Save,
   Trash2,
+  X,
 } from 'lucide-react';
 import { ApiError, backendApi } from '@/services/backend-api';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import '../../components/PageGuide.css';
 import './AdminManagementPage.css';
+
+const ADMIN_MANAGEMENT_GUIDE_KEY = 'admin-management-guide-dismissed';
+const ADMIN_MANAGEMENT_GUIDE_STEPS = [
+  {
+    target: '#admin-management-departments',
+    title: 'Manage departments',
+    description: 'Create or update departments and keep notification contacts current for each organization unit.',
+  },
+  {
+    target: '#admin-management-assignment-areas',
+    title: 'Review assignment areas',
+    description: 'This section shows active sectors available for staff assignments and case forwarding.',
+  },
+  {
+    target: '#admin-management-role-permissions',
+    title: 'Control role permissions',
+    description: 'Adjust permissions for configurable roles and save changes to update access across the platform.',
+  },
+  {
+    target: '#admin-management-sector-routing',
+    title: 'Configure sector routing',
+    description: 'Create and manage sectors, update notification addresses, and maintain sector officers.',
+  },
+];
 
 export function AdminManagementPage({
   token,
@@ -36,6 +67,15 @@ export function AdminManagementPage({
   const [busy, setBusy] = useState(false);
   const [loadingSectors, setLoadingSectors] = useState(true);
   const [sectorCatalogLoaded, setSectorCatalogLoaded] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(
+    () => window.localStorage.getItem(ADMIN_MANAGEMENT_GUIDE_KEY) !== 'true',
+  );
+  const [guideDismissed, setGuideDismissed] = useState(
+    () => window.localStorage.getItem(ADMIN_MANAGEMENT_GUIDE_KEY) === 'true',
+  );
+  const [guideStep, setGuideStep] = useState(0);
+  const [spotlightRect, setSpotlightRect] = useState(null);
+  const guideTriggerRef = useRef(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -79,6 +119,82 @@ export function AdminManagementPage({
     void loadAdminData();
     void loadSectors();
   }, [loadAdminData, loadSectors]);
+
+  useLayoutEffect(() => {
+    if (!guideOpen || loadingAdmin || loadingSectors) return undefined;
+
+    const target = document.querySelector(ADMIN_MANAGEMENT_GUIDE_STEPS[guideStep].target);
+    if (!target) return undefined;
+
+    if (typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ block: 'center', inline: 'nearest' });
+    }
+
+    const updateSpotlight = () => {
+      const bounds = target.getBoundingClientRect();
+      const left = Math.min(Math.max(8, bounds.left - 7), window.innerWidth - 16);
+      const top = Math.min(Math.max(8, bounds.top - 7), window.innerHeight - 16);
+      const right = Math.max(left + 1, Math.min(window.innerWidth - 8, bounds.right + 7));
+      const bottom = Math.max(top + 1, Math.min(window.innerHeight - 8, bounds.bottom + 7));
+      const popoverWidth = Math.max(1, Math.min(380, window.innerWidth - 32));
+      const popoverHeight = 230;
+      const popoverTop = bottom + popoverHeight + 16 <= window.innerHeight
+        ? bottom + 16
+        : Math.max(16, top - popoverHeight - 16);
+      const popoverLeft = Math.min(
+        Math.max(16, left),
+        Math.max(16, window.innerWidth - popoverWidth - 16),
+      );
+      setSpotlightRect({
+        left,
+        top,
+        right,
+        bottom,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        popoverLeft,
+        popoverTop,
+        popoverWidth,
+      });
+    };
+
+    updateSpotlight();
+    window.addEventListener('resize', updateSpotlight);
+    document.addEventListener('scroll', updateSpotlight, true);
+    return () => {
+      window.removeEventListener('resize', updateSpotlight);
+      document.removeEventListener('scroll', updateSpotlight, true);
+    };
+  }, [guideOpen, guideStep, loadingAdmin, loadingSectors]);
+
+  useEffect(() => {
+    if (guideOpen && spotlightRect) {
+      document.querySelector('.page-guide__next')?.focus();
+    }
+  }, [guideOpen, guideStep, spotlightRect]);
+
+  function closeGuide() {
+    window.localStorage.setItem(ADMIN_MANAGEMENT_GUIDE_KEY, 'true');
+    setGuideDismissed(true);
+    setGuideOpen(false);
+    setSpotlightRect(null);
+    guideTriggerRef.current?.focus();
+  }
+
+  function openGuide() {
+    setGuideStep(0);
+    setGuideOpen(true);
+  }
+
+  function moveGuide(direction) {
+    const nextStep = guideStep + direction;
+    if (nextStep < 0) return;
+    if (nextStep >= ADMIN_MANAGEMENT_GUIDE_STEPS.length) {
+      closeGuide();
+      return;
+    }
+    setGuideStep(nextStep);
+  }
 
   function reportFailure(reason, fallback) {
     if (reason instanceof ApiError && reason.status === 401) onUnauthorized();
@@ -239,19 +355,46 @@ export function AdminManagementPage({
     <div className="live-page page-enter management-page">
       <div className="live-page-heading">
         <div><p className="eyebrow">ADMINISTRATION · SYSTEM CONFIGURATION</p><h1>Settings</h1><p>Manage departments, system roles and permissions, and submission sectors.</p></div>
-        <button className="btn btn-outline" disabled={loadingAdmin || loadingSectors} onClick={() => {
-          setLoadingAdmin(true);
-          void loadAdminData();
-          setLoadingSectors(true);
-          void loadSectors();
-        }}>
-          <RefreshCw size={15} className={loadingAdmin || loadingSectors ? 'spin' : ''} />Refresh
-        </button>
+        <div className="management-page__heading-actions">
+          <TooltipProvider delayDuration={0}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  ref={guideTriggerRef}
+                  type="button"
+                  aria-label="How to use this page"
+                  className={`btn btn-outline management-guide-trigger${guideDismissed ? ' is-compact' : ''}`}
+                  onClick={openGuide}
+                >
+                  <CircleHelp size={15} aria-hidden="true" />
+                  <span className="guide-trigger-label">How to use this page</span>
+                </button>
+              </TooltipTrigger>
+              <TooltipContent
+                className="page-guide-trigger-tooltip"
+                side="bottom"
+                align="start"
+                sideOffset={8}
+                collisionPadding={12}
+              >
+                Open a guided walkthrough of departments, assignment areas, role permissions, and sector routing.
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+          <button className="btn btn-outline" disabled={loadingAdmin || loadingSectors} onClick={() => {
+            setLoadingAdmin(true);
+            void loadAdminData();
+            setLoadingSectors(true);
+            void loadSectors();
+          }}>
+            <RefreshCw size={15} className={loadingAdmin || loadingSectors ? 'spin' : ''} />Refresh
+          </button>
+        </div>
       </div>
       {error && <div className="api-error api-error-banner" role="alert"><CircleAlert size={17} />{error}</div>}
       {notice && <p className="management-notice" role="status">{notice}</p>}
 
-      <section className="live-panel management-panel">
+      <section id="admin-management-departments" className="live-panel management-panel">
         <div className="live-panel-heading"><div className="management-panel-title"><span className="management-panel-icon"><Building2 size={19} /></span><div><p className="eyebrow">ORGANIZATION</p><h2>Manage departments</h2></div></div></div>
         <p className="management-help">Departments can be deactivated without deleting staff or historical records.</p>
         <label className="form-field">Existing department<select value={departmentId} onChange={(event) => selectDepartment(event.target.value)}><option value="">Create a new department…</option>{departments.map((item) => <option key={item.id} value={item.id}>{item.name}{item.active ? '' : ' (inactive)'}</option>)}</select></label>
@@ -263,7 +406,7 @@ export function AdminManagementPage({
         </form>
       </section>
 
-      <section className="live-panel management-panel">
+      <section id="admin-management-assignment-areas" className="live-panel management-panel">
         <div className="live-panel-heading"><div><p className="eyebrow">ORGANIZATION</p><h2>Staff assignment areas</h2></div></div>
         <p className="management-help">Assign one or more active sectors to staff in the directory. Create or update assignment areas in Sector Routing below.</p>
         {loadingAdmin || loadingSectors
@@ -273,7 +416,7 @@ export function AdminManagementPage({
             : <p className="live-empty">No active assignment areas are available.</p>}
       </section>
 
-      <section className="live-panel management-panel">
+      <section id="admin-management-role-permissions" className="live-panel management-panel">
         <div className="live-panel-heading"><div><p className="eyebrow">ACCESS CONTROL</p><h2>System roles and permissions</h2></div></div>
         <p className="management-help">Configure permissions for each role. Administrator access is protected. The backend must enforce every permission on each request.</p>
         {loadingAdmin
@@ -298,7 +441,7 @@ export function AdminManagementPage({
           })}
       </section>
 
-      <section className="live-panel management-panel">
+      <section id="admin-management-sector-routing" className="live-panel management-panel">
         <div className="live-panel-heading"><div className="management-panel-title"><span className="management-panel-icon"><Route size={19} /></span><div><p className="eyebrow">SECTOR ROUTING</p><h2>Manage sectors</h2></div></div><button className="btn btn-outline" onClick={startNewSector}><Plus size={14} />New sector</button></div>
         {loadingSectors && <LoadingSkeleton label="Loading sectors…" variant="list" />}
         {!loadingSectors && sectorCatalogLoaded && sectors.length === 0 && <p className="management-help">No sectors are configured yet. Create one to enable forwarding submissions to a sector.</p>}
@@ -320,6 +463,117 @@ export function AdminManagementPage({
             : <p className="live-empty">No officers are assigned to this sector.</p>}
         </div>}
       </section>
+
+      {guideOpen && spotlightRect && createPortal(
+        <div className="page-guide" aria-label="Admin settings guide">
+          <div
+            className="page-guide__shade"
+            style={{ top: 0, left: 0, width: spotlightRect.viewportWidth, height: spotlightRect.top }}
+            aria-hidden="true"
+          />
+          <div
+            className="page-guide__shade"
+            style={{
+              top: spotlightRect.top,
+              left: 0,
+              width: spotlightRect.left,
+              height: spotlightRect.bottom - spotlightRect.top,
+            }}
+            aria-hidden="true"
+          />
+          <div
+            className="page-guide__shade"
+            style={{
+              top: spotlightRect.top,
+              left: spotlightRect.right,
+              width: spotlightRect.viewportWidth - spotlightRect.right,
+              height: spotlightRect.bottom - spotlightRect.top,
+            }}
+            aria-hidden="true"
+          />
+          <div
+            className="page-guide__shade"
+            style={{
+              top: spotlightRect.bottom,
+              left: 0,
+              width: spotlightRect.viewportWidth,
+              height: spotlightRect.viewportHeight - spotlightRect.bottom,
+            }}
+            aria-hidden="true"
+          />
+          <div
+            className="page-guide__spotlight"
+            style={{
+              top: spotlightRect.top,
+              left: spotlightRect.left,
+              width: spotlightRect.right - spotlightRect.left,
+              height: spotlightRect.bottom - spotlightRect.top,
+            }}
+            aria-hidden="true"
+          />
+          <section
+            className="page-guide__card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="admin-management-tour-title"
+            aria-describedby="admin-management-tour-description"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                closeGuide();
+                return;
+              }
+              if (event.key !== 'Tab') return;
+
+              const controls = Array.from(
+                event.currentTarget.querySelectorAll('button:not(:disabled)'),
+              );
+              const first = controls[0];
+              const last = controls[controls.length - 1];
+              if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+              } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+              }
+            }}
+            style={{
+              top: spotlightRect.popoverTop,
+              left: spotlightRect.popoverLeft,
+              width: spotlightRect.popoverWidth,
+            }}
+          >
+            <header className="page-guide__header">
+              <span>ADMIN SETTINGS GUIDE · {guideStep + 1} OF {ADMIN_MANAGEMENT_GUIDE_STEPS.length}</span>
+              <button type="button" onClick={closeGuide} aria-label="Close admin settings guide">
+                <X size={16} aria-hidden="true" />
+              </button>
+            </header>
+            <h2 id="admin-management-tour-title">{ADMIN_MANAGEMENT_GUIDE_STEPS[guideStep].title}</h2>
+            <p id="admin-management-tour-description">{ADMIN_MANAGEMENT_GUIDE_STEPS[guideStep].description}</p>
+            <footer>
+              <button type="button" className="page-guide__skip" onClick={closeGuide}>
+                Skip guide
+              </button>
+              <div>
+                <button
+                  type="button"
+                  className="page-guide__back"
+                  onClick={() => moveGuide(-1)}
+                  disabled={guideStep === 0}
+                >
+                  <ArrowLeft size={14} aria-hidden="true" />Back
+                </button>
+                <button type="button" className="page-guide__next" onClick={() => moveGuide(1)}>
+                  {guideStep === ADMIN_MANAGEMENT_GUIDE_STEPS.length - 1 ? 'Finish' : 'Next'}
+                  {guideStep < ADMIN_MANAGEMENT_GUIDE_STEPS.length - 1 && <ArrowRight size={14} aria-hidden="true" />}
+                </button>
+              </div>
+            </footer>
+          </section>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }
