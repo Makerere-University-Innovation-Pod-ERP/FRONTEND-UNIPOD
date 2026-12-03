@@ -3,6 +3,35 @@
   margin-bottom: 22px;
 }
 
+.audit-log-page .audit-log-heading-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.audit-log-page .audit-log-heading-actions > .audit-log-guide-trigger {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+}
+
+.audit-log-page .audit-log-heading-actions > .audit-log-guide-trigger.is-compact {
+  flex: 0 0 32px;
+  width: 32px;
+  min-width: 32px;
+  max-width: 32px;
+  min-height: 32px;
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+  border-radius: 8px;
+}
+
+.audit-log-page .audit-log-heading-actions > .audit-log-guide-trigger.is-compact .guide-trigger-label {
+  display: none;
+}
+
 .audit-log-panel {
   padding: 20px;
   border-radius: 18px;

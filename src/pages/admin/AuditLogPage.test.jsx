@@ -1,8 +1,14 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { backendApi } from '@/services/backend-api';
 import { AuditLogPage } from './AuditLogPage';
+
+const GUIDE_DISMISSED_KEY = 'admin-audit-log-guide-dismissed';
+
+beforeEach(() => {
+  window.localStorage.setItem(GUIDE_DISMISSED_KEY, 'true');
+});
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -32,6 +38,46 @@ function renderPage(entries) {
 }
 
 describe('AuditLogPage', () => {
+  it('shows a first-visit walkthrough that can be skipped, finished, and reopened', async () => {
+    const user = userEvent.setup();
+    window.localStorage.removeItem(GUIDE_DISMISSED_KEY);
+    renderPage();
+
+    expect(await screen.findByRole('heading', { name: 'Search and filter events' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('heading', { name: 'Manage active filters' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Skip guide' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(window.localStorage.getItem(GUIDE_DISMISSED_KEY)).toBe('true');
+
+    const guideTrigger = screen.getByRole('button', { name: 'How to use this page' });
+    expect(guideTrigger).toHaveClass('is-compact');
+    await user.hover(guideTrigger);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Open a walkthrough for filtering, reviewing, and exporting audit activity.',
+    );
+    await user.unhover(guideTrigger);
+
+    await user.click(guideTrigger);
+    expect(await within(screen.getByRole('dialog')).findByRole('heading', { name: 'Search and filter events' }))
+      .toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('heading', { name: 'Export the current view' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Finish' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'How to use this page' })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'How to use this page' }));
+    expect(await within(screen.getByRole('dialog')).findByRole('heading', { name: 'Search and filter events' }))
+      .toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  }, 15_000);
+
   it('renders audit entries with actor, action, resource, and outcome', async () => {
     renderPage();
 

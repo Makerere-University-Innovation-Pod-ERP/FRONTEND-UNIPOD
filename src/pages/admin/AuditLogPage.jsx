@@ -1,12 +1,51 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, CalendarDays, ChevronDown, CircleAlert, Download, History, Search, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  CalendarDays,
+  ChevronDown,
+  CircleAlert,
+  CircleHelp,
+  Download,
+  History,
+  Search,
+  X,
+} from 'lucide-react';
 import { ApiError, backendApi } from '@/services/backend-api';
 import { Calendar } from '@/components/ui/calendar';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import '../../components/PageGuide.css';
 import './AuditLogPage.css';
+
+const AUDIT_LOG_GUIDE_KEY = 'admin-audit-log-guide-dismissed';
+const AUDIT_LOG_GUIDE_STEPS = [
+  {
+    target: '#audit-log-search-panel',
+    title: 'Search and filter events',
+    description: 'Use search, action, outcome, and date range filters to narrow audit activity to exactly what you need.',
+  },
+  {
+    target: '#audit-log-active-filters',
+    fallback: '#audit-log-search-panel',
+    title: 'Manage active filters',
+    description: 'Review applied filters, remove one quickly, or clear all to return to the full activity stream.',
+  },
+  {
+    target: '#audit-log-results-panel',
+    title: 'Review activity records',
+    description: 'Compare timestamp, actor, action, resource, and outcome to investigate what changed and when.',
+  },
+  {
+    target: '#audit-log-export-button',
+    title: 'Export the current view',
+    description: 'Download the currently visible result page as CSV for reporting, handover, or compliance review.',
+  },
+];
 
 function formatDate(value) {
   if (!value) return '—';
@@ -92,6 +131,15 @@ export function AuditLogPage({ token, onUnauthorized }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedEntry, setSelectedEntry] = useState(null);
+  const [guideOpen, setGuideOpen] = useState(
+    () => window.localStorage.getItem(AUDIT_LOG_GUIDE_KEY) !== 'true',
+  );
+  const [guideDismissed, setGuideDismissed] = useState(
+    () => window.localStorage.getItem(AUDIT_LOG_GUIDE_KEY) === 'true',
+  );
+  const [guideStep, setGuideStep] = useState(0);
+  const [spotlightRect, setSpotlightRect] = useState(null);
+  const guideTriggerRef = useRef(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -179,6 +227,84 @@ export function AuditLogPage({ token, onUnauthorized }) {
     setPage(0);
   }
 
+  useLayoutEffect(() => {
+    if (!guideOpen || loading) return undefined;
+
+    const step = AUDIT_LOG_GUIDE_STEPS[guideStep];
+    const target = document.querySelector(step.target)
+      ?? (step.fallback ? document.querySelector(step.fallback) : null);
+    if (!target) return undefined;
+
+    if (typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ block: 'center', inline: 'nearest' });
+    }
+
+    const updateSpotlight = () => {
+      const bounds = target.getBoundingClientRect();
+      const left = Math.min(Math.max(8, bounds.left - 7), window.innerWidth - 16);
+      const top = Math.min(Math.max(8, bounds.top - 7), window.innerHeight - 16);
+      const right = Math.max(left + 1, Math.min(window.innerWidth - 8, bounds.right + 7));
+      const bottom = Math.max(top + 1, Math.min(window.innerHeight - 8, bounds.bottom + 7));
+      const popoverWidth = Math.max(1, Math.min(380, window.innerWidth - 32));
+      const popoverHeight = 230;
+      const popoverTop = bottom + popoverHeight + 16 <= window.innerHeight
+        ? bottom + 16
+        : Math.max(16, top - popoverHeight - 16);
+      const popoverLeft = Math.min(
+        Math.max(16, left),
+        Math.max(16, window.innerWidth - popoverWidth - 16),
+      );
+      setSpotlightRect({
+        left,
+        top,
+        right,
+        bottom,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        popoverLeft,
+        popoverTop,
+        popoverWidth,
+      });
+    };
+
+    updateSpotlight();
+    window.addEventListener('resize', updateSpotlight);
+    document.addEventListener('scroll', updateSpotlight, true);
+    return () => {
+      window.removeEventListener('resize', updateSpotlight);
+      document.removeEventListener('scroll', updateSpotlight, true);
+    };
+  }, [guideOpen, guideStep, loading]);
+
+  useEffect(() => {
+    if (guideOpen && spotlightRect) {
+      document.querySelector('.page-guide__next')?.focus();
+    }
+  }, [guideOpen, guideStep, spotlightRect]);
+
+  function closeGuide() {
+    window.localStorage.setItem(AUDIT_LOG_GUIDE_KEY, 'true');
+    setGuideDismissed(true);
+    setGuideOpen(false);
+    setSpotlightRect(null);
+    guideTriggerRef.current?.focus();
+  }
+
+  function openGuide() {
+    setGuideStep(0);
+    setGuideOpen(true);
+  }
+
+  function moveGuide(direction) {
+    const nextStep = guideStep + direction;
+    if (nextStep < 0) return;
+    if (nextStep >= AUDIT_LOG_GUIDE_STEPS.length) {
+      closeGuide();
+      return;
+    }
+    setGuideStep(nextStep);
+  }
+
   return (
     <div className="live-page page-enter audit-log-page">
       <div className="live-page-heading">
@@ -187,21 +313,49 @@ export function AuditLogPage({ token, onUnauthorized }) {
           <h1>Audit Log</h1>
           <p>Trace account, configuration, submission, and access activity across UniPod.</p>
         </div>
-        <button
-          className="btn btn-outline"
-          type="button"
-          title="Exports the current page of results"
-          disabled={loading || items.length === 0}
-          onClick={exportCsv}
-        >
-          <Download size={15} />Export CSV
-        </button>
+        <div className="audit-log-heading-actions">
+          <TooltipProvider delayDuration={0}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  ref={guideTriggerRef}
+                  type="button"
+                  aria-label="How to use this page"
+                  className={`btn btn-outline audit-log-guide-trigger${guideDismissed ? ' is-compact' : ''}`}
+                  onClick={openGuide}
+                >
+                  <CircleHelp size={15} aria-hidden="true" />
+                  <span className="guide-trigger-label">How to use this page</span>
+                </button>
+              </TooltipTrigger>
+              <TooltipContent
+                className="page-guide-trigger-tooltip"
+                side="bottom"
+                align="start"
+                sideOffset={8}
+                collisionPadding={12}
+              >
+                Open a walkthrough for filtering, reviewing, and exporting audit activity.
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+          <button
+            id="audit-log-export-button"
+            className="btn btn-outline"
+            type="button"
+            title="Exports the current page of results"
+            disabled={loading || items.length === 0}
+            onClick={exportCsv}
+          >
+            <Download size={15} />Export CSV
+          </button>
+        </div>
       </div>
 
       {error && <div className="api-error api-error-banner" role="alert"><CircleAlert size={17} />{error}</div>}
 
       <section className="live-panel audit-log-panel">
-        <form className="audit-log-filters" onSubmit={submitSearch}>
+        <form id="audit-log-search-panel" className="audit-log-filters" onSubmit={submitSearch}>
           <div className="audit-log-filter-main">
             <label className="audit-log-search">
               <Search size={16} aria-hidden="true" />
@@ -322,7 +476,7 @@ export function AuditLogPage({ token, onUnauthorized }) {
         </form>
 
         {activeFilters.length > 0 && (
-          <div className="audit-log-active-filters" role="group" aria-label="Active filters">
+          <div id="audit-log-active-filters" className="audit-log-active-filters" role="group" aria-label="Active filters">
             <span className="audit-log-active-label">Filtered by</span>
             {activeFilters.map((filter) => (
               <button
@@ -346,7 +500,7 @@ export function AuditLogPage({ token, onUnauthorized }) {
               {[0, 1, 2, 3].map((row) => <i key={row} />)}
             </div>
           )
-          : <div className="audit-log-results" aria-busy={loading}>
+          : <div id="audit-log-results-panel" className="audit-log-results" aria-busy={loading}>
             {loading && <div className="audit-log-updating" role="status">Updating results…</div>}
             <div className="audit-log-table-heading">
               <div className="audit-log-table-title">
@@ -534,6 +688,117 @@ export function AuditLogPage({ token, onUnauthorized }) {
           </DialogContent>
         </Dialog>
       </section>
+
+      {guideOpen && spotlightRect && createPortal(
+        <div className="page-guide" aria-label="Audit log guide">
+          <div
+            className="page-guide__shade"
+            style={{ top: 0, left: 0, width: spotlightRect.viewportWidth, height: spotlightRect.top }}
+            aria-hidden="true"
+          />
+          <div
+            className="page-guide__shade"
+            style={{
+              top: spotlightRect.top,
+              left: 0,
+              width: spotlightRect.left,
+              height: spotlightRect.bottom - spotlightRect.top,
+            }}
+            aria-hidden="true"
+          />
+          <div
+            className="page-guide__shade"
+            style={{
+              top: spotlightRect.top,
+              left: spotlightRect.right,
+              width: spotlightRect.viewportWidth - spotlightRect.right,
+              height: spotlightRect.bottom - spotlightRect.top,
+            }}
+            aria-hidden="true"
+          />
+          <div
+            className="page-guide__shade"
+            style={{
+              top: spotlightRect.bottom,
+              left: 0,
+              width: spotlightRect.viewportWidth,
+              height: spotlightRect.viewportHeight - spotlightRect.bottom,
+            }}
+            aria-hidden="true"
+          />
+          <div
+            className="page-guide__spotlight"
+            style={{
+              top: spotlightRect.top,
+              left: spotlightRect.left,
+              width: spotlightRect.right - spotlightRect.left,
+              height: spotlightRect.bottom - spotlightRect.top,
+            }}
+            aria-hidden="true"
+          />
+          <section
+            className="page-guide__card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="audit-log-tour-title"
+            aria-describedby="audit-log-tour-description"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                closeGuide();
+                return;
+              }
+              if (event.key !== 'Tab') return;
+
+              const controls = Array.from(
+                event.currentTarget.querySelectorAll('button:not(:disabled)'),
+              );
+              const first = controls[0];
+              const last = controls[controls.length - 1];
+              if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+              } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+              }
+            }}
+            style={{
+              top: spotlightRect.popoverTop,
+              left: spotlightRect.popoverLeft,
+              width: spotlightRect.popoverWidth,
+            }}
+          >
+            <header className="page-guide__header">
+              <span>AUDIT LOG GUIDE · {guideStep + 1} OF {AUDIT_LOG_GUIDE_STEPS.length}</span>
+              <button type="button" onClick={closeGuide} aria-label="Close audit log guide">
+                <X size={16} aria-hidden="true" />
+              </button>
+            </header>
+            <h2 id="audit-log-tour-title">{AUDIT_LOG_GUIDE_STEPS[guideStep].title}</h2>
+            <p id="audit-log-tour-description">{AUDIT_LOG_GUIDE_STEPS[guideStep].description}</p>
+            <footer>
+              <button type="button" className="page-guide__skip" onClick={closeGuide}>
+                Skip guide
+              </button>
+              <div>
+                <button
+                  type="button"
+                  className="page-guide__back"
+                  onClick={() => moveGuide(-1)}
+                  disabled={guideStep === 0}
+                >
+                  <ArrowLeft size={14} aria-hidden="true" />Back
+                </button>
+                <button type="button" className="page-guide__next" onClick={() => moveGuide(1)}>
+                  {guideStep === AUDIT_LOG_GUIDE_STEPS.length - 1 ? 'Finish' : 'Next'}
+                  {guideStep < AUDIT_LOG_GUIDE_STEPS.length - 1 && <ArrowRight size={14} aria-hidden="true" />}
+                </button>
+              </div>
+            </footer>
+          </section>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }
