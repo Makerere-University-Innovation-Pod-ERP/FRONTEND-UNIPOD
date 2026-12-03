@@ -11,6 +11,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
@@ -25,6 +26,15 @@ function renderPage() {
 }
 
 describe('RulesManagerPage', () => {
+  it('shows table-shaped skeleton placeholders while rules are loading', () => {
+    vi.spyOn(rulesApi, 'list').mockReturnValue(new Promise(() => {}));
+    const { container } = renderPage();
+
+    expect(screen.getByRole('status', { name: 'Loading department rules' }))
+      .toHaveAttribute('aria-busy', 'true');
+    expect(container.querySelectorAll('.rules-manager-table-skeleton__row')).toHaveLength(5);
+  });
+
   it('lists the seeded rules with their scope and published state', async () => {
     renderPage();
 

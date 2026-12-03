@@ -410,6 +410,86 @@
   font-size: 11px;
 }
 
+.rules-manager-page .rules-manager-loading-cell {
+  padding: 0 !important;
+}
+
+.rules-manager-table-skeleton {
+  display: grid;
+  min-width: 820px;
+  padding: 6px 14px 8px;
+}
+
+.rules-manager-table-skeleton__row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, .9fr) repeat(3, minmax(0, .75fr)) minmax(0, 1.45fr);
+  min-height: 56px;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.rules-manager-table-skeleton__row:last-child {
+  border-bottom: 0;
+}
+
+.rules-manager-table-skeleton__head {
+  min-height: 38px;
+}
+
+.rules-manager-table-skeleton__head .ui-skeleton {
+  height: 8px;
+  max-width: 72px;
+}
+
+.rules-manager-table-skeleton__title {
+  display: grid;
+  gap: 7px;
+}
+
+.rules-manager-table-skeleton__title .ui-skeleton:first-child {
+  width: 78%;
+  height: 11px;
+}
+
+.rules-manager-table-skeleton__title .ui-skeleton:last-child {
+  width: 45%;
+  height: 7px;
+}
+
+.rules-manager-table-skeleton__row > .ui-skeleton {
+  width: 66%;
+  height: 9px;
+}
+
+.rules-manager-table-skeleton__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.rules-manager-table-skeleton__actions .ui-skeleton {
+  width: 47px;
+  height: 27px;
+  border-radius: 8px;
+}
+
+.rules-manager-page .rules-manager-table-skeleton .ui-skeleton {
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--mak-red-tint) 48%, var(--surface-raised)) 0%,
+    color-mix(in srgb, var(--mak-gold-tint) 42%, var(--surface)) 50%,
+    color-mix(in srgb, var(--mak-red-tint) 48%, var(--surface-raised)) 100%
+  );
+  background-size: 220% 100%;
+  animation: rules-table-shimmer 1.35s ease-in-out infinite;
+}
+
+@keyframes rules-table-shimmer {
+  to { background-position: -220% 0; }
+}
+
 /* ---- Error banner -------------------------------------------------- */
 .rules-manager-page .api-error-banner {
   margin: 0 0 16px;
@@ -986,6 +1066,10 @@ body .rules-preview-dialog {
     min-width: 720px;
   }
 
+  .rules-manager-table-skeleton {
+    min-width: 720px;
+  }
+
   body .rules-preview-dialog {
     max-height: 90vh;
     gap: 16px;
@@ -1002,6 +1086,10 @@ body .rules-preview-dialog {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .rules-manager-page .rules-manager-table-skeleton .ui-skeleton {
+    animation: none;
+  }
+
   .rules-preview-dialog,
   .rules-editor-dialog {
     animation: none;

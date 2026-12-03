@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Skeleton } from '@/components/ui/skeleton';
 import { CircleAlert, Eye, Pencil, Plus, Radio } from 'lucide-react';
 import { backendApi } from '@/services/backend-api';
 import { useCreateRule, useRetireRule, useRules, useUpdateRule } from '@/hooks/useRules';
@@ -220,7 +221,34 @@ export function RulesManagerPage({ token }) {
                   </td>
                 </tr>
               ))}
-              {rulesQuery.isLoading && <tr><td colSpan={6} className="live-empty">Loading rules…</td></tr>}
+              {rulesQuery.isLoading && (
+                <tr>
+                  <td colSpan={6} className="rules-manager-loading-cell">
+                    <div className="rules-manager-table-skeleton" role="status" aria-label="Loading department rules" aria-busy="true">
+                      <div className="rules-manager-table-skeleton__row rules-manager-table-skeleton__head" aria-hidden="true">
+                        {[0, 1, 2, 3, 4, 5].map((column) => <Skeleton key={column} />)}
+                      </div>
+                      {Array.from({ length: 4 }, (_, row) => (
+                        <div className="rules-manager-table-skeleton__row" key={row} aria-hidden="true">
+                          <div className="rules-manager-table-skeleton__title">
+                            <Skeleton />
+                            <Skeleton />
+                          </div>
+                          <Skeleton />
+                          <Skeleton />
+                          <Skeleton />
+                          <Skeleton />
+                          <div className="rules-manager-table-skeleton__actions">
+                            <Skeleton />
+                            <Skeleton />
+                            <Skeleton />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </td>
+                </tr>
+              )}
               {rulesQuery.isSuccess && rules.length === 0 && (
                 <tr><td colSpan={6} className="live-empty">No rules created yet.</td></tr>
               )}
