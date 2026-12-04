@@ -25,7 +25,11 @@ import { LoadingSkeleton } from '@/components/LoadingSkeleton';
  */
 function greetingWithFullName(greeting, fullName) {
   const name = fullName.trim();
-  if (!name) return greeting;
+  if (!name) {
+    const comma = greeting.indexOf(',');
+    const greetingName = comma === -1 ? '' : greeting.slice(comma + 1).trim();
+    return greetingName.includes('@') ? `${greeting.slice(0, comma).trim()}.` : greeting;
+  }
   const comma = greeting.indexOf(',');
   if (comma === -1) return `${greeting.replace(/[.\s]+$/, '')}, ${name}.`;
   return `${greeting.slice(0, comma + 1)} ${name}.`;

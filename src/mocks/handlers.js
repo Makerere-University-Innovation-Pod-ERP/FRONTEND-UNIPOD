@@ -58,6 +58,21 @@ const mockUsers = {
 let trainingSessions = [...initialTrainingSessions];
 let mentorshipFollowUps = [...initialMentorshipFollowUps];
 
+function decodeMockToken(request) {
+  const token = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+  try {
+    const part = token.split('.')[1];
+    if (!part) return null;
+    const bytes = Uint8Array.from(
+      atob(part.replace(/-/g, '+').replace(/_/g, '/')),
+      (character) => character.charCodeAt(0),
+    );
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return null;
+  }
+}
+
 function trainingProblem(status, detail) {
   return HttpResponse.json({ status, detail }, { status });
 }
@@ -432,6 +447,31 @@ export const handlers = [
       tokenType: 'Bearer',
       accessToken: makeMockToken(account.roles, account.subject, rawEmail),
       expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 8).toISOString(),
+    });
+  }),
+
+  http.get(`${API_BASE_URL}/me`, ({ request }) => {
+    const payload = decodeMockToken(request);
+    const name = typeof payload?.name === 'string' ? payload.name.trim() : '';
+    const email = payload?.email || 'signed-in@unipod.test';
+    const role = String(payload?.roles?.[0] ?? 'ROLE_ADMINISTRATOR').replace(/^ROLE_/, '');
+    return HttpResponse.json({
+      id: 'mock-current-user',
+      email,
+      role,
+      mustChangePassword: false,
+      homeScreen: role === 'SUBMITTER' ? 'MY_SUBMISSIONS' : 'STAFF_HOME',
+      departmentIds: [],
+      profile: name && !name.includes('@')
+        ? {
+          accountKind: 'PUBLIC',
+          fullName: name,
+          displayFirstName: name.split(/\s+/)[0],
+          phone: '',
+          rulesVersion: '1',
+        }
+        : null,
+      capabilities: [],
     });
   }),
 

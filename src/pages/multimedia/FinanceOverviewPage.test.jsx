@@ -7,7 +7,7 @@ import { backendApi } from '@/services/backend-api';
 import { initialFinanceOverview } from '@/mocks/fixtures/overview';
 import { FinanceOverviewPage } from './FinanceOverviewPage';
 
-function renderPage() {
+function renderPage(props = {}) {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: { retry: false },
@@ -17,13 +17,17 @@ function renderPage() {
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <FinanceOverviewPage token="mock-token" />
+        <FinanceOverviewPage token="mock-token" {...props} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
 }
 
 describe('FinanceOverviewPage', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('renders page eyebrow, greeting, and subtitle matching the design', async () => {
     renderPage();
 
@@ -43,6 +47,20 @@ describe('FinanceOverviewPage', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: /good morning, daniel kato\./i }),
     ).toBeInTheDocument();
+  });
+
+  it('omits an email address from the greeting when no profile name is available', async () => {
+    vi.spyOn(backendApi, 'me').mockResolvedValue({});
+    vi.spyOn(financeOverviewApi, 'getOverview').mockResolvedValue({
+      ...initialFinanceOverview,
+      greeting: 'Good afternoon, user@example.test.',
+    });
+    renderPage();
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Good afternoon.' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/@/)).not.toBeInTheDocument();
   });
 
   it('renders all 5 KPI metric cards with correct values and subtexts', async () => {
