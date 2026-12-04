@@ -3,6 +3,9 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
+import { http, HttpResponse } from 'msw';
+import { API_BASE_URL } from '@/services/api-client';
+import { server } from '@/mocks/server';
 import { MediaServicesPage } from './MediaServicesPage';
 
 function renderPage() {
@@ -46,7 +49,7 @@ describe('MediaServicesPage', () => {
 
     // Column 1: REQUESTED
     expect(await screen.findByText('Podcast — Innovation Spotlight Ep.12')).toBeInTheDocument();
-    expect(screen.getByText('Grace Namuli')).toBeInTheDocument();
+    expect(screen.getAllByText('Grace Namuli').length).toBe(2);
 
     // Column 2: SCHEDULED
     expect(screen.getByText('Product photography — Harvesting Kit')).toBeInTheDocument();
@@ -86,6 +89,24 @@ describe('MediaServicesPage', () => {
 
     const dialog = screen.getByRole('dialog');
     await waitFor(() => expect(within(dialog).getByText(/in production/i)).toBeInTheDocument());
+  });
+
+  it('shows a loading state instead of silently rendering fake data', () => {
+    server.use(http.get(`${API_BASE_URL}/operations/media/overview`, async () => {
+      await new Promise(() => {}); // never resolves within this test
+    }));
+    renderPage();
+
+    expect(screen.getByText(/loading media requests/i)).toBeInTheDocument();
+    expect(screen.queryByText('Podcast — Innovation Spotlight Ep.12')).not.toBeInTheDocument();
+  });
+
+  it('shows an error banner instead of silently rendering fake data', async () => {
+    server.use(http.get(`${API_BASE_URL}/operations/media/overview`, () => new HttpResponse(null, { status: 500 })));
+    renderPage();
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText('Podcast — Innovation Spotlight Ep.12')).not.toBeInTheDocument();
   });
 });
 
