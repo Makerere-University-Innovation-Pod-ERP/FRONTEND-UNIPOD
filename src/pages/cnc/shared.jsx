@@ -1,6 +1,7 @@
-import { StatusDot } from '../multimedia/shared';
+import { StatusDot } from '@/components/StatusDot';
 
-export { ErrorBanner, Loading, StatusDot } from '../multimedia/shared';
+export { ErrorBanner, Loading } from '../multimedia/shared';
+export { StatusDot };
 
 export const STAGE_LABELS = {
   NEW: 'New',
