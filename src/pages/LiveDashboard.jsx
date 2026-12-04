@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ArrowRight, Calendar, ChevronRight, CircleAlert, ClipboardCheck, FileText, Folder, Wrench } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Skeleton } from '@/components/ui/skeleton';
+import { accountFullName, useMe } from '@/hooks/useMe';
 import { ApiError, backendApi } from '@/services/backend-api';
 
 function DashboardSkeleton() {
@@ -110,10 +111,10 @@ export function LiveDashboard({
   const [overview, setOverview] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const { data: me } = useMe(token);
   const pipelineAtAGlance = overview?.pipelineAtAGlance ?? overview?.byStage ?? {};
-  const adminName = subject && !subject.includes('@')
-    ? subject.split(' ')[0]
-    : 'Alice';
+  const adminName = accountFullName(me)
+    || (subject && !subject.includes('@') ? subject : '');
 
   const load = useCallback(async (signal) => {
     try {
@@ -162,7 +163,7 @@ export function LiveDashboard({
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '24px', marginBottom: '24px' }}>
         <div>
           <h1 style={{ fontFamily: 'var(--mak-font-display)', fontSize: '34px', fontWeight: 400, color: 'var(--dashboard-ink)', letterSpacing: '-0.02em', margin: '0 0 6px', lineHeight: 1.15 }}>
-            Good morning, {adminName}.
+            Good morning{adminName ? `, ${adminName}` : ''}.
           </h1>
           <p style={{ color: 'var(--dashboard-muted)', fontSize: '13px', margin: 0 }}>Here's what's moving across the innovation pipeline and UniPod operations today.</p>
         </div>

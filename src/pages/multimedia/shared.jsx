@@ -2,6 +2,9 @@ import { CircleAlert } from 'lucide-react';
 import { ApiError } from '@/services/api-client';
 import { EQUIPMENT_STATE_LABELS } from '@/lib/equipment';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
+import { StatusDot } from '@/components/StatusDot';
+
+export { StatusDot };
 
 export function ErrorBanner({ error, fallback }) {
   if (!error || (error instanceof ApiError && error.status === 401)) return null;
@@ -25,15 +28,6 @@ const EQUIPMENT_TONE = {
   UNDER_MAINTENANCE: 'danger',
   FAULTY: 'danger',
 };
-
-export function StatusDot({ tone, children }) {
-  return (
-    <span className={`tx-status tx-${tone}`}>
-      <i aria-hidden="true" />
-      {children}
-    </span>
-  );
-}
 
 export function EquipmentStateBadge({ state }) {
   return <StatusDot tone={EQUIPMENT_TONE[state] ?? 'neutral'}>{EQUIPMENT_STATE_LABELS[state] ?? state}</StatusDot>;
