@@ -28,6 +28,7 @@ describe('DepartmentResponsePage', () => {
     renderPage(forwarded.id);
 
     await screen.findByRole('heading', { name: forwarded.title });
+    expect(screen.getByRole('region', { name: forwarded.title })).toHaveClass('inbox-hero', 'fact-finding-hero');
     await user.click(screen.getByRole('button', { name: /^decline$/i }));
     expect(await screen.findByText(/reason is required/i)).toBeInTheDocument();
     expect(screen.queryByText(/response sent/i)).not.toBeInTheDocument();

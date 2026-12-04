@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, Check, CircleAlert, CircleHelp, LoaderCircle, Undo2, X } from 'lucide-react';
+import { ArrowLeft, Check, CircleAlert, CircleHelp, ClipboardCheck, LoaderCircle, Undo2, X } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { PageGuide, usePageGuide } from '@/components/PageGuide';
+import { PageHeroBanner } from '@/components/PageHeroBanner';
 import { ApiError, backendApi } from '@/services/backend-api';
 import { formatDate, formatStage } from '@/lib/presentation';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
@@ -97,50 +98,69 @@ export function DepartmentResponsePage({ token, onUnauthorized }) {
   if (responded) {
     return (
       <div className="live-page page-enter">
-        <Link to="/fact-finding/department" className="back-link"><ArrowLeft size={15} />Back to department queue</Link>
-        <section className="live-panel">
-          <p className="eyebrow">RESPONSE RECORDED</p>
-          <h1>Response sent.</h1>
-          <p>{submission.title} has been updated and removed from the department queue.</p>
-        </section>
+        <PageHeroBanner
+          id="department-response-sent-title"
+          className="fact-finding-hero"
+          eyebrow="RESPONSE RECORDED"
+          title={<em>Response sent.</em>}
+          description={`${submission.title} has been updated and removed from the department queue.`}
+          metaPrimary="Updated"
+          metaSecondary="Department queue refreshed"
+          icon={Check}
+          statValue="Done"
+          statLabel="response recorded"
+          actions={(
+            <Link to="/fact-finding/department" className="btn btn-outline"><ArrowLeft size={15} />Back to department queue</Link>
+          )}
+        />
       </div>
     );
   }
 
   return (
     <div className="live-page page-enter">
-      <Link to="/fact-finding/department" className="back-link"><ArrowLeft size={15} />Back to department queue</Link>
-      <div className="live-page-heading detail-heading">
-        <div><p className="eyebrow">DEPARTMENT RESPONSE · {submission.code || 'UNCODED'}</p><h1>{submission.title}</h1><p>{submission.category === 'student' ? 'Student project' : 'General innovation'} · Forwarded {submission.forwardedAt ? formatDate(submission.forwardedAt) : 'recently'}</p></div>
-        <div className="heading-actions">
-          <TooltipProvider delayDuration={0}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  ref={guide.triggerRef}
-                  type="button"
-                  aria-label="How to use this page"
-                  className={`btn btn-outline fact-finding-guide-trigger${guide.dismissed ? ' is-compact' : ''}`}
-                  onClick={guide.openGuide}
+      <PageHeroBanner
+        id="department-response-title"
+        className="fact-finding-hero"
+        eyebrow={`DEPARTMENT RESPONSE · ${submission.code || 'UNCODED'}`}
+        title={submission.title}
+        description={`${submission.category === 'student' ? 'Student project' : 'General innovation'} · Forwarded ${submission.forwardedAt ? formatDate(submission.forwardedAt) : 'recently'}`}
+        metaPrimary={`Status: ${formatStage(submission.stage)}`}
+        metaSecondary="Accept into review or return with a reason"
+        icon={ClipboardCheck}
+        statValue={caseFile.documents?.length ?? 0}
+        statLabel="documents"
+        actions={(
+          <>
+            <TooltipProvider delayDuration={0}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    ref={guide.triggerRef}
+                    type="button"
+                    aria-label="How to use this page"
+                    className={`btn btn-outline inbox-hero-guide-trigger${guide.dismissed ? ' is-compact' : ''}`}
+                    onClick={guide.openGuide}
+                  >
+                    <CircleHelp size={15} aria-hidden="true" />
+                    <span className="guide-trigger-label">How to use this page</span>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent
+                  className="page-guide-trigger-tooltip"
+                  side="bottom"
+                  align="end"
+                  sideOffset={8}
+                  collisionPadding={12}
                 >
-                  <CircleHelp size={15} aria-hidden="true" />
-                  <span className="guide-trigger-label">How to use this page</span>
-                </button>
-              </TooltipTrigger>
-              <TooltipContent
-                className="page-guide-trigger-tooltip"
-                side="bottom"
-                align="end"
-                sideOffset={8}
-                collisionPadding={12}
-              >
-                Open a guided walkthrough of reviewing and responding to a forwarded case.
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-          <span className={`stage-pill stage-${submission.stage.toLowerCase()}`}>{formatStage(submission.stage)}</span>
-        </div>
-      </div>
+                  Open a guided walkthrough of reviewing and responding to a forwarded case.
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+            <Link to="/fact-finding/department" className="btn btn-outline"><ArrowLeft size={15} />Back to department queue</Link>
+          </>
+        )}
+      />
       {error && <div className="api-error api-error-banner" role="alert"><CircleAlert size={17} />{error}</div>}
       <div className="detail-grid">
         <section id="department-response-summary" className="live-panel case-summary">

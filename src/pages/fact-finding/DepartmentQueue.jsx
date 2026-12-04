@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { CircleAlert, CircleHelp } from 'lucide-react';
+import { Building2, CircleAlert, CircleHelp } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { PageGuide, usePageGuide } from '@/components/PageGuide';
+import { PageHeroBanner } from '@/components/PageHeroBanner';
 import { ApiError, backendApi } from '@/services/backend-api';
 import { formatDate } from '@/lib/presentation';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
@@ -49,9 +50,18 @@ export function DepartmentQueue({ token, onUnauthorized }) {
 
   return (
     <div className="live-page page-enter">
-      <div className="live-page-heading">
-        <div><p className="eyebrow">FACT-FINDING OFFICER · DEPARTMENT QUEUE</p><h1>Briefs sent to my department.</h1><p>Cases forwarded here are awaiting an accept, decline, or send-back response.</p></div>
-        <div className="heading-actions">
+      <PageHeroBanner
+        id="department-queue-title"
+        className="fact-finding-hero"
+        eyebrow="FACT-FINDING OFFICER · DEPARTMENT QUEUE"
+        title={<>Briefs sent to <em>my department.</em></>}
+        description="Cases forwarded here are awaiting an accept, decline, or send-back response."
+        metaPrimary={loading ? 'Loading queue' : `${result?.totalElements ?? 0} forwarded cases`}
+        metaSecondary="Accept into review or return with a written reason"
+        icon={Building2}
+        statValue={loading ? '—' : (result?.totalElements ?? 0)}
+        statLabel="awaiting response"
+        actions={(
           <TooltipProvider delayDuration={0}>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -59,7 +69,7 @@ export function DepartmentQueue({ token, onUnauthorized }) {
                   ref={guide.triggerRef}
                   type="button"
                   aria-label="How to use this page"
-                  className={`btn btn-outline fact-finding-guide-trigger${guide.dismissed ? ' is-compact' : ''}`}
+                  className={`btn btn-outline inbox-hero-guide-trigger${guide.dismissed ? ' is-compact' : ''}`}
                   onClick={guide.openGuide}
                 >
                   <CircleHelp size={15} aria-hidden="true" />
@@ -77,8 +87,8 @@ export function DepartmentQueue({ token, onUnauthorized }) {
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
-        </div>
-      </div>
+        )}
+      />
       {error && <div className="api-error api-error-banner" role="alert"><CircleAlert size={17} />{error}</div>}
       <section className="live-panel">
         {loading

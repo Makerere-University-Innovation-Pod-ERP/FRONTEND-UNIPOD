@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, CircleAlert, CircleHelp } from 'lucide-react';
+import { ArrowLeft, CircleAlert, CircleHelp, FileText } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { PageGuide, usePageGuide } from '@/components/PageGuide';
+import { PageHeroBanner } from '@/components/PageHeroBanner';
 import { useFactFindingCase } from '@/hooks/useFactFinding';
 import { ApiError } from '@/services/api-client';
 import { formatStage } from '@/lib/presentation';
@@ -56,38 +57,48 @@ export function FactFindingCaseFile({ token, onUnauthorized }) {
 
   return (
     <div className="live-page page-enter">
-      <Link to="/fact-finding/queue" className="back-link"><ArrowLeft size={15} />Back to fact-finding</Link>
-      <div className="live-page-heading detail-heading">
-        <div><p className="eyebrow">CASE FILE · {submission.code || 'UNCODED'}</p><h1>{submission.title}</h1><p>{submission.category === 'student' ? 'Student project' : 'General innovation'}</p></div>
-        <div className="heading-actions">
-          <TooltipProvider delayDuration={0}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  ref={guide.triggerRef}
-                  type="button"
-                  aria-label="How to use this page"
-                  className={`btn btn-outline fact-finding-guide-trigger${guide.dismissed ? ' is-compact' : ''}`}
-                  onClick={guide.openGuide}
+      <PageHeroBanner
+        id="fact-finding-case-title"
+        className="fact-finding-hero"
+        eyebrow={`CASE FILE · ${submission.code || 'UNCODED'}`}
+        title={submission.title}
+        description={submission.category === 'student' ? 'Student project' : 'General innovation'}
+        metaPrimary={`Status: ${formatStage(submission.stage)}`}
+        metaSecondary={`${documents.length} documents · ${stageHistory.length} stage updates`}
+        icon={FileText}
+        statValue={documents.length}
+        statLabel="documents"
+        actions={(
+          <>
+            <TooltipProvider delayDuration={0}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    ref={guide.triggerRef}
+                    type="button"
+                    aria-label="How to use this page"
+                    className={`btn btn-outline inbox-hero-guide-trigger${guide.dismissed ? ' is-compact' : ''}`}
+                    onClick={guide.openGuide}
+                  >
+                    <CircleHelp size={15} aria-hidden="true" />
+                    <span className="guide-trigger-label">How to use this page</span>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent
+                  className="page-guide-trigger-tooltip"
+                  side="bottom"
+                  align="end"
+                  sideOffset={8}
+                  collisionPadding={12}
                 >
-                  <CircleHelp size={15} aria-hidden="true" />
-                  <span className="guide-trigger-label">How to use this page</span>
-                </button>
-              </TooltipTrigger>
-              <TooltipContent
-                className="page-guide-trigger-tooltip"
-                side="bottom"
-                align="end"
-                sideOffset={8}
-                collisionPadding={12}
-              >
-                Open a guided walkthrough of the case file summary, history, and documents.
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-          <span className={`stage-pill stage-${submission.stage.toLowerCase()}`}>{formatStage(submission.stage)}</span>
-        </div>
-      </div>
+                  Open a guided walkthrough of the case file summary, history, and documents.
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+            <Link to="/fact-finding/queue" className="btn btn-outline"><ArrowLeft size={15} />Back to fact-finding</Link>
+          </>
+        )}
+      />
       <div className="detail-grid">
         <section id="fact-finding-case-summary" className="live-panel case-summary">
           <div className="live-panel-heading"><div><p className="eyebrow">SUBMISSION</p><h2>Project summary</h2></div></div>

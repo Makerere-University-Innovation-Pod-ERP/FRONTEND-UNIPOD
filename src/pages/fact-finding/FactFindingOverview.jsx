@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, CircleAlert, CircleHelp, ClipboardList } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { PageGuide, usePageGuide } from '@/components/PageGuide';
+import { PageHeroBanner } from '@/components/PageHeroBanner';
 import { useFactFindingQueue } from '@/hooks/useFactFinding';
 import { ApiError } from '@/services/api-client';
 import { formatStage } from '@/lib/presentation';
@@ -44,37 +45,48 @@ export function FactFindingOverview({ token, onUnauthorized }) {
 
   return (
     <div className="live-page page-enter">
-      <div className="live-page-heading">
-        <div><p className="eyebrow">FACT-FINDING OFFICER · OVERVIEW</p><h1>Fact-finding queue.</h1><p>Completeness and relevance assessments waiting on your review.</p></div>
-        <div className="heading-actions">
-          <TooltipProvider delayDuration={0}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  ref={guide.triggerRef}
-                  type="button"
-                  aria-label="How to use this page"
-                  className={`btn btn-outline fact-finding-guide-trigger${guide.dismissed ? ' is-compact' : ''}`}
-                  onClick={guide.openGuide}
+      <PageHeroBanner
+        id="fact-finding-overview-title"
+        className="fact-finding-hero"
+        eyebrow="FACT-FINDING OFFICER · OVERVIEW"
+        title={<>Fact-finding <em>queue.</em></>}
+        description="Completeness and relevance assessments waiting on your review."
+        metaPrimary={isLoading ? 'Loading queue' : `${queue?.length ?? 0} cases awaiting assessment`}
+        metaSecondary={`${forwarded} newly forwarded · ${inFactFinding} in progress`}
+        icon={ClipboardList}
+        statValue={isLoading ? '—' : (queue?.length ?? 0)}
+        statLabel="cases waiting"
+        actions={(
+          <>
+            <TooltipProvider delayDuration={0}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    ref={guide.triggerRef}
+                    type="button"
+                    aria-label="How to use this page"
+                    className={`btn btn-outline inbox-hero-guide-trigger${guide.dismissed ? ' is-compact' : ''}`}
+                    onClick={guide.openGuide}
+                  >
+                    <CircleHelp size={15} aria-hidden="true" />
+                    <span className="guide-trigger-label">How to use this page</span>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent
+                  className="page-guide-trigger-tooltip"
+                  side="bottom"
+                  align="start"
+                  sideOffset={8}
+                  collisionPadding={12}
                 >
-                  <CircleHelp size={15} aria-hidden="true" />
-                  <span className="guide-trigger-label">How to use this page</span>
-                </button>
-              </TooltipTrigger>
-              <TooltipContent
-                className="page-guide-trigger-tooltip"
-                side="bottom"
-                align="start"
-                sideOffset={8}
-                collisionPadding={12}
-              >
-                Open a guided walkthrough of the fact-finding queue and workspace.
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-          <Link id="fact-finding-overview-workspace" className="btn btn-primary" to="/fact-finding/queue"><ClipboardList size={16} />Open fact-finding<ArrowRight size={15} /></Link>
-        </div>
-      </div>
+                  Open a guided walkthrough of the fact-finding queue and workspace.
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+            <Link id="fact-finding-overview-workspace" className="btn btn-primary" to="/fact-finding/queue"><ClipboardList size={16} />Open fact-finding<ArrowRight size={15} /></Link>
+          </>
+        )}
+      />
       {error && !(error instanceof ApiError && error.status === 401) && (
         <div className="api-error api-error-banner" role="alert"><CircleAlert size={17} />{error instanceof Error ? error.message : 'Could not load the fact-finding queue.'}</div>
       )}
