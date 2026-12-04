@@ -99,17 +99,38 @@ describe('UserManagementPage', () => {
     expect(adminRolesRequested).toBe(true);
   });
 
-  it('deactivates an account and preserves it in the directory', async () => {
+  it('asks for confirmation before deactivating an account, and preserves it in the directory', async () => {
     const user = userEvent.setup();
     renderPage();
 
     const row = await screen.findByRole('row', { name: /martha\.akello@unipod\.test/i });
     await user.click(within(row).getByRole('button', { name: 'Deactivate' }));
 
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText(/martha\.akello@unipod\.test will immediately lose access/i)).toBeInTheDocument();
+    expect(lastStatusBody).toBeNull();
+
+    await user.click(within(dialog).getByRole('button', { name: /confirm deactivation/i }));
+
     expect(await screen.findByRole('status')).toHaveTextContent('martha.akello@unipod.test is now deactivated.');
     expect(within(row).getByText('Deactivated')).toBeInTheDocument();
     expect(lastStatusBody).toEqual({ active: false, version: 1 });
     expect(lastStatusBody).not.toHaveProperty('departmentId');
+  });
+
+  it('keeps the account active when deactivation is cancelled', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const row = await screen.findByRole('row', { name: /martha\.akello@unipod\.test/i });
+    await user.click(within(row).getByRole('button', { name: 'Deactivate' }));
+
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(within(dialog).getByRole('button', { name: /keep account active/i }));
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(lastStatusBody).toBeNull();
+    expect(within(row).getByText('Active')).toBeInTheDocument();
   });
 
   it('creates a staff account with its initial role and department', async () => {
