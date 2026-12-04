@@ -2,12 +2,16 @@ import { CircleAlert } from 'lucide-react';
 import { ApiError } from '@/services/api-client';
 import { errorMessage } from './helpers';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
+import { StatusDot } from '@/components/StatusDot';
+import { PageHeading } from '@/components/PageHeading';
 import {
   EQUIPMENT_STATE_LABELS,
   LOAN_STATUS_LABELS,
   PAYMENT_STATUS_LABELS,
   REQUEST_STATUS_LABELS,
 } from '@/lib/telecoms';
+
+export { StatusDot, PageHeading };
 
 export function ErrorBanner({ error, fallback }) {
   if (!error || (error instanceof ApiError && error.status === 401)) return null;
@@ -21,19 +25,6 @@ export function ErrorBanner({ error, fallback }) {
 
 export function Loading({ label, variant = 'list', columns }) {
   return <LoadingSkeleton label={label} variant={variant} columns={columns} />;
-}
-
-export function PageHeading({ eyebrow, title, intro, children }) {
-  return (
-    <div className="live-page-heading">
-      <div>
-        <p className="eyebrow">{eyebrow}</p>
-        <h1>{title}</h1>
-        {intro && <p>{intro}</p>}
-      </div>
-      {children && <div className="heading-actions">{children}</div>}
-    </div>
-  );
 }
 
 const REQUEST_TONE = {
@@ -71,15 +62,6 @@ const LOAN_TONE = {
   RETURNED: 'neutral',
   OVERDUE: 'danger',
 };
-
-export function StatusDot({ tone, children }) {
-  return (
-    <span className={`tx-status tx-${tone}`}>
-      <i aria-hidden="true" />
-      {children}
-    </span>
-  );
-}
 
 export function RequestStatus({ status }) {
   return <StatusDot tone={REQUEST_TONE[status] ?? 'neutral'}>{REQUEST_STATUS_LABELS[status] ?? status}</StatusDot>;
