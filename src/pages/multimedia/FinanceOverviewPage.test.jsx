@@ -32,7 +32,10 @@ describe('FinanceOverviewPage', () => {
     renderPage();
 
     expect(await screen.findByText('FINANCE OFFICER')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: /good morning, daniel\./i })).toBeInTheDocument();
+    const heading = screen.getByRole('heading', { level: 1, name: /good morning, daniel\./i });
+    expect(heading.closest('.finance-overview-hero')).toBeInTheDocument();
+    expect(heading.closest('.finance-overview-hero').querySelector('.finance-overview-hero-art'))
+      .toHaveAttribute('aria-hidden', 'true');
     expect(
       screen.getByText(/here's what's moving across the innovation pipeline and unipod operations today\./i),
     ).toBeInTheDocument();

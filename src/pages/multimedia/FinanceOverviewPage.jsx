@@ -141,38 +141,46 @@ export function FinanceOverviewPage({ token, onUnauthorized }) {
 
   return (
     <div style={{ maxWidth: '1440px', margin: '0 auto', paddingBottom: '32px' }}>
-      {/* Page Header */}
-      <div style={{ marginBottom: '24px' }}>
-        <p
-          className="eyebrow"
-          style={{
-            color: 'var(--green)',
-            fontSize: '11px',
-            fontWeight: 700,
-            letterSpacing: '0.08em',
-            textTransform: 'uppercase',
-            marginBottom: '6px',
-          }}
-        >
-          {eyebrow}
-        </p>
-        <h1
-          style={{
-            fontFamily: 'Newsreader, Georgia, serif',
-            fontSize: '34px',
-            fontWeight: 400,
-            color: 'var(--ink)',
-            letterSpacing: '-0.02em',
-            margin: '0 0 6px 0',
-            lineHeight: 1.15,
-          }}
-        >
-          {greetingText}
-        </h1>
-        <p style={{ color: 'var(--muted)', fontSize: '13px', margin: 0, fontWeight: 400 }}>
-          {subtitle}
-        </p>
-      </div>
+      <header className="finance-overview-hero">
+        <div className="finance-overview-hero-copy">
+          <p className="finance-overview-hero-eyebrow">
+            <span className="finance-overview-hero-mark" aria-hidden="true" />
+            <span>{eyebrow}</span>
+            <span className="finance-overview-hero-divider" aria-hidden="true" />
+            <span className="finance-overview-hero-context">DAILY OPERATIONS</span>
+          </p>
+          <h1>{greetingText}</h1>
+          <p className="finance-overview-hero-subtitle">{subtitle}</p>
+          <div className="finance-overview-hero-caption">
+            <span className="finance-overview-hero-caption-icon"><CheckCircle size={14} /></span>
+            <span>Finance overview</span>
+            <span className="finance-overview-hero-caption-separator" aria-hidden="true">·</span>
+            <span>UniPod operations</span>
+          </div>
+        </div>
+
+        <div className="finance-overview-hero-art" aria-hidden="true">
+          <div className="finance-overview-hero-art-header">
+            <span>FINANCE · OVERVIEW</span>
+            <span className="finance-overview-hero-art-icon"><TrendingUp size={17} /></span>
+          </div>
+          <div className="finance-overview-hero-art-chart">
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
+            <svg viewBox="0 0 260 74" preserveAspectRatio="none">
+              <path d="M2 62 C28 56 36 42 61 48 S97 64 122 42 S158 36 177 27 S218 35 258 8" />
+            </svg>
+          </div>
+          <div className="finance-overview-hero-art-footer">
+            <span>Operations, in focus</span>
+            <span className="finance-overview-hero-art-dot" />
+          </div>
+        </div>
+      </header>
 
       {/* Row 1: 5 KPI Metric Cards */}
       <section aria-label="Key Performance Indicators" className="overview-metric-grid">
