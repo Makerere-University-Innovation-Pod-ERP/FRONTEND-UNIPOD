@@ -23,6 +23,7 @@ import {
 import { initialCncPrices } from './fixtures/cnc';
 import { initialContracts } from './fixtures/contracts';
 import { initialPartners } from './fixtures/partners';
+import { initialFinanceOverview } from './fixtures/overview';
 import {
   initialInvoices,
   initialPriceList,
@@ -1828,6 +1829,10 @@ export const handlers = [
     const result = findSubmitterInvoice(request, params.id);
     if (!result.invoice?.receipt) return new HttpResponse(null, { status: result.status === 200 ? 404 : result.status });
     return new HttpResponse(new Blob([`Mock receipt PDF for ${result.invoice.receipt.receiptNumber}`], { type: 'application/pdf' }));
+  }),
+
+  http.get(`${API_BASE_URL}/finance/overview`, () => {
+    return HttpResponse.json(initialFinanceOverview);
   }),
 
   http.get(`${API_BASE_URL}/finance/summary`, () => {
