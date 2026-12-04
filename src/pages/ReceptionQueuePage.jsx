@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { ApiError, backendApi } from '@/services/backend-api';
 import { formatDate } from '@/lib/presentation';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
+import { ReceptionHero } from '@/pages/reception/shared';
 import './ReceptionQueuePage.css';
 
 export function ReceptionQueuePage({
@@ -37,12 +38,22 @@ export function ReceptionQueuePage({
 
   return (
     <div className="live-page page-enter reception-queue-page">
-      <div className="live-page-heading">
-        <div><p className="eyebrow">WORKSPACE · INTAKE</p><h1>Reception queue</h1><p>Draft submissions awaiting intake review.</p></div>
-        <button className="btn btn-outline reception-queue-refresh" type="button" disabled={loading} onClick={() => { setLoading(true); void load(); }}>
-          <RefreshCw size={15} className={loading ? 'spin' : ''} />Refresh
-        </button>
-      </div>
+      <ReceptionHero
+        id="reception-queue-title"
+        eyebrow="WORKSPACE · INTAKE"
+        title={<>Reception <em>queue</em></>}
+        description="Draft submissions awaiting intake review."
+        metaPrimary={queue ? `${queue.totalElements} draft submissions` : 'Intake queue'}
+        metaSecondary="Review and open incoming case drafts"
+        icon={Inbox}
+        statValue={queue?.totalElements ?? '—'}
+        statLabel="drafts in queue"
+        actions={(
+          <button className="btn btn-outline reception-queue-refresh" type="button" disabled={loading} onClick={() => { setLoading(true); void load(); }}>
+            <RefreshCw size={15} className={loading ? 'spin' : ''} />Refresh
+          </button>
+        )}
+      />
       {queue && <section className="live-metrics reception-queue-metrics" aria-label="Reception queue summary">
         <Metric label="In queue" value={queue.inQueueCount} icon={Inbox} tone="green" />
         <Metric label="Awaiting action" value={queue.awaitingActionCount} icon={Clock3} tone="gold" />

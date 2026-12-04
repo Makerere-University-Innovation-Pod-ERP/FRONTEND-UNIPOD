@@ -1,7 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
+import { http, HttpResponse } from 'msw';
+import { API_BASE_URL } from '@/services/api-client';
+import { server } from '@/mocks/server';
 import { financeOverviewApi } from '@/services/overview';
 import { backendApi } from '@/services/backend-api';
 import { initialFinanceOverview } from '@/mocks/fixtures/overview';
@@ -24,6 +27,10 @@ function renderPage(props = {}) {
 }
 
 describe('FinanceOverviewPage', () => {
+  beforeEach(() => {
+    server.use(
+      http.get(`${API_BASE_URL}/finance/overview`, () => HttpResponse.json(initialFinanceOverview)),
+    );
   afterEach(() => {
     vi.restoreAllMocks();
   });
