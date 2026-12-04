@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CircleHelp,
+  ClipboardList,
   FileWarning,
   RefreshCw,
   Search,
@@ -13,7 +14,7 @@ import {
 } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useReceptionHome } from '@/hooks/useReception';
-import { BriefTable, Counter, ErrorBanner, Loading } from './shared';
+import { BriefTable, Counter, ErrorBanner, Loading, ReceptionHero } from './shared';
 import { useSignOutOn401 } from './helpers';
 import '../../components/PageGuide.css';
 
@@ -136,45 +137,51 @@ export function ReceptionHomePage({ token, onUnauthorized }) {
 
   return (
     <div className="live-page page-enter">
-      <div className="live-page-heading">
-        <div>
-          <p className="eyebrow">RECEPTION · HOME</p>
-          <h1>Reception home</h1>
-          <p>New briefs waiting to be checked and forwarded.</p>
-        </div>
-        <div className="action-row">
-          <TooltipProvider delayDuration={0}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  ref={guideTriggerRef}
-                  type="button"
-                  aria-label="How to use this page"
-                  className={`btn btn-outline reception-guide-trigger${guideDismissed ? ' is-compact' : ''}`}
-                  onClick={openGuide}
+      <ReceptionHero
+        id="reception-home-title"
+        eyebrow="RECEPTION · HOME"
+        title={<>Reception <em>home</em></>}
+        description="New briefs waiting to be checked and forwarded."
+        metaPrimary={data ? `${data.counters.waiting} awaiting check` : 'Intake desk'}
+        metaSecondary="Verify details, documents, and route briefs"
+        icon={ClipboardList}
+        statValue={data?.counters.waiting ?? '—'}
+        statLabel="briefs waiting"
+        actions={(
+          <>
+            <TooltipProvider delayDuration={0}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    ref={guideTriggerRef}
+                    type="button"
+                    aria-label="How to use this page"
+                    className={`btn btn-outline inbox-hero-guide-trigger${guideDismissed ? ' is-compact' : ''}`}
+                    onClick={openGuide}
+                  >
+                    <CircleHelp size={15} aria-hidden="true" />
+                    <span className="guide-trigger-label">How to use this page</span>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent
+                  className="page-guide-trigger-tooltip"
+                  side="bottom"
+                  align="start"
+                  sideOffset={8}
+                  collisionPadding={12}
                 >
-                  <CircleHelp size={15} aria-hidden="true" />
-                  <span className="guide-trigger-label">How to use this page</span>
-                </button>
-              </TooltipTrigger>
-              <TooltipContent
-                className="page-guide-trigger-tooltip"
-                side="bottom"
-                align="start"
-                sideOffset={8}
-                collisionPadding={12}
-              >
-                Open a guided walkthrough of walk-ins, missing documents, search, and the brief queue.
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-          <Link id="reception-walk-in" className="btn btn-primary" to="/reception/walk-in"><UserPlus size={15} />Walk-in submission</Link>
-          <Link id="reception-missing-documents" className="btn btn-outline" to="/reception/missing-documents"><FileWarning size={15} />Missing documents</Link>
-          <button type="button" className="btn btn-outline" disabled={isFetching} onClick={() => void refetch()}>
-            <RefreshCw size={15} className={isFetching ? 'spin' : ''} />Refresh
-          </button>
-        </div>
-      </div>
+                  Open a guided walkthrough of walk-ins, missing documents, search, and the brief queue.
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+            <Link id="reception-walk-in" className="btn btn-primary" to="/reception/walk-in"><UserPlus size={15} />Walk-in submission</Link>
+            <Link id="reception-missing-documents" className="btn btn-outline" to="/reception/missing-documents"><FileWarning size={15} />Missing documents</Link>
+            <button type="button" className="btn btn-outline" disabled={isFetching} onClick={() => void refetch()}>
+              <RefreshCw size={15} className={isFetching ? 'spin' : ''} />Refresh
+            </button>
+          </>
+        )}
+      />
 
       {data && (
         <section className="live-metrics" aria-label="Reception work queue">

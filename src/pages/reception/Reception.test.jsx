@@ -7,6 +7,7 @@ import { makeMockToken } from '@/mocks/jwt';
 import { ReceptionHomePage } from './ReceptionHomePage';
 import { BriefCheckPage } from './BriefCheckPage';
 import { MissingDocumentsPage } from './MissingDocumentsPage';
+import { ReceptionQueuePage } from '@/pages/ReceptionQueuePage';
 
 const token = makeMockToken(['ROLE_RECEPTIONIST'], 'Reception Desk');
 const GUIDE_DISMISSED_KEY = 'reception-home-guide-dismissed';
@@ -22,6 +23,7 @@ function renderAt(path) {
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
+          <Route path="/reception" element={<ReceptionQueuePage token={token} onUnauthorized={vi.fn()} />} />
           <Route path="/reception/home" element={<ReceptionHomePage token={token} onUnauthorized={vi.fn()} />} />
           <Route path="/reception/briefs/:id" element={<BriefCheckPage token={token} onUnauthorized={vi.fn()} />} />
           <Route path="/reception/missing-documents" element={<MissingDocumentsPage token={token} onUnauthorized={vi.fn()} />} />
@@ -36,6 +38,7 @@ describe('Reception home', () => {
     const user = userEvent.setup();
     renderAt('/reception/home');
     const counters = await screen.findByRole('region', { name: 'Reception work queue' });
+    expect(screen.getByRole('region', { name: 'Reception home' })).toHaveClass('inbox-hero', 'reception-hero');
     expect(within(counters).getByText('Waiting')).toBeInTheDocument();
     expect(within(counters).getByText('Missing documents')).toBeInTheDocument();
     expect(within(counters).getByText('Updated recently')).toBeInTheDocument();
@@ -102,6 +105,15 @@ describe('Brief check and forward', () => {
 describe('Missing documents list', () => {
   it('lists briefs waiting on the submitter', async () => {
     renderAt('/reception/missing-documents');
+    expect(screen.getByRole('region', { name: 'Missing documents' })).toHaveClass('inbox-hero', 'reception-hero');
     expect(await screen.findByText('Low-cost Signal Booster')).toBeInTheDocument();
+  });
+});
+
+describe('Reception queue', () => {
+  it('renders the green reception hero banner', async () => {
+    renderAt('/reception');
+    expect(screen.getByRole('region', { name: 'Reception queue' })).toHaveClass('inbox-hero', 'reception-hero');
+    expect(await screen.findByText('Drafts awaiting review')).toBeInTheDocument();
   });
 });

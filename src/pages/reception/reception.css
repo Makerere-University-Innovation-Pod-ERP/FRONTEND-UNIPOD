@@ -1,10 +1,77 @@
 /*
- * Reception (Assignment 3) - small layout fixes only; colours come from the shared tokens.
+ * Reception (Assignment 3) - layout fixes and hero banner action styles;
+ * colours come from the shared tokens.
  *
  * The shared `.api-form input { width: 100% }` rule in api.css also stretches radio
  * buttons and tick-boxes, which pushes their label text out of the card.
  * `.reception-choice` keeps them at their normal size, next to their text.
  */
+.reception-hero .inbox-hero-actions > .btn:not(.inbox-hero-guide-trigger) {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 750;
+  transition: border-color .16s ease, color .16s ease, transform .16s ease, box-shadow .16s ease, filter .16s ease;
+}
+
+.reception-hero .inbox-hero-actions > .btn-primary {
+  padding: 0 18px;
+  border: 0;
+  background: linear-gradient(135deg, var(--mak-red-600), var(--mak-red-700));
+  color: #fff;
+  box-shadow: 0 7px 18px color-mix(in srgb, var(--mak-red-600) 22%, transparent);
+}
+
+.reception-hero .inbox-hero-actions > .btn-primary:hover:not(:disabled) {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--mak-red-600) 30%, transparent);
+}
+
+.reception-hero .inbox-hero-actions > .btn-outline:not(.inbox-hero-guide-trigger) {
+  border-color: color-mix(in srgb, var(--ink) 22%, var(--border));
+  background: var(--surface);
+  color: var(--ink-soft);
+  box-shadow: 0 4px 14px rgba(25, 27, 24, .06);
+}
+
+.reception-hero .inbox-hero-actions > .btn-outline:not(.inbox-hero-guide-trigger):hover:not(:disabled) {
+  border-color: var(--mak-red-600);
+  background: var(--surface);
+  color: var(--mak-red-600);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--mak-red-600) 14%, transparent);
+}
+
+.reception-hero .inbox-hero-actions > .inbox-hero-guide-trigger {
+  border-color: #ffffff70;
+  background: transparent;
+  color: #fff;
+}
+
+.reception-hero .inbox-hero-actions > .inbox-hero-guide-trigger:hover:not(:disabled) {
+  border-color: #fff;
+  background: #ffffff18;
+  color: #fff;
+  transform: none;
+  box-shadow: none;
+}
+
+.reception-hero-fallback-back {
+  margin-bottom: 16px;
+}
+
+@media (max-width: 720px) {
+  .reception-hero .inbox-hero-actions {
+    width: 100%;
+  }
+
+  .reception-hero .inbox-hero-actions > .btn:not(.inbox-hero-guide-trigger) {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
 .reception-choice input[type='radio'],
 .reception-choice input[type='checkbox'] {
   width: auto;

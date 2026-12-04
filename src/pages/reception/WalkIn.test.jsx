@@ -34,6 +34,7 @@ describe('Walk-in submission', () => {
   it('asks for the name and a valid email before continuing', async () => {
     const user = userEvent.setup();
     renderWalkIn();
+    expect(screen.getByRole('region', { name: /help a walk-in/i })).toHaveClass('inbox-hero', 'reception-hero');
     await user.click(screen.getByRole('button', { name: /continue to the brief form/i }));
     expect(await screen.findByText("Enter the person's full name.")).toBeInTheDocument();
     expect(screen.getByText('Enter a valid email address.')).toBeInTheDocument();
