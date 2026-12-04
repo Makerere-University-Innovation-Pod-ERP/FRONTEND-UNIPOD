@@ -11,7 +11,10 @@ const STATUS_OPTIONS = [
 ];
 const STATUS_LABEL = Object.fromEntries(STATUS_OPTIONS.map((option) => [option.value, option.label]));
 const PRIORITY_LABEL = { NORMAL: 'Normal', HIGH: 'High', URGENT: 'Urgent' };
-const NEW_FOLLOW_UP_DEFAULTS = { title: '', mentee: '', mentor: '', scheduledDate: '', focus: '', priority: 'NORMAL', notes: '' };
+const NEW_FOLLOW_UP_DEFAULTS = {
+  title: '', mentee: '', mentor: '', scheduledDate: '', focus: '', priority: 'NORMAL', notes: '',
+  programName: '', cohort: '', outcome: '', nextSteps: '', progressPercent: '0',
+};
 
 function formatDate(value) {
   if (!value) return '—';
@@ -31,6 +34,9 @@ export function StudentsFollowedUpPage({ token }) {
   const createFollowUp = useCreateFollowUp(token);
   const [selectedId, setSelectedId] = useState(null);
   const [notesDraft, setNotesDraft] = useState('');
+  const [outcomeDraft, setOutcomeDraft] = useState('');
+  const [nextStepsDraft, setNextStepsDraft] = useState('');
+  const [progressDraft, setProgressDraft] = useState('0');
   const [dialogError, setDialogError] = useState('');
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [newFollowUp, setNewFollowUp] = useState(NEW_FOLLOW_UP_DEFAULTS);
@@ -44,6 +50,9 @@ export function StudentsFollowedUpPage({ token }) {
   function openFollowUp(item) {
     setSelectedId(item.id);
     setNotesDraft(item.notes ?? '');
+    setOutcomeDraft(item.outcome ?? '');
+    setNextStepsDraft(item.nextSteps ?? '');
+    setProgressDraft(String(item.progressPercent ?? 0));
     setDialogError('');
   }
 
@@ -51,7 +60,15 @@ export function StudentsFollowedUpPage({ token }) {
     if (!selected) return;
     setDialogError('');
     try {
-      await updateFollowUp.mutateAsync({ id: selected.id, status, notes: notesDraft, version: selected.version });
+      await updateFollowUp.mutateAsync({
+        id: selected.id,
+        status,
+        notes: notesDraft,
+        outcome: outcomeDraft,
+        nextSteps: nextStepsDraft,
+        progressPercent: Number(progressDraft),
+        version: selected.version,
+      });
     } catch (reason) {
       setDialogError(reason instanceof Error ? reason.message : 'Could not save the follow-up.');
     }
@@ -64,7 +81,7 @@ export function StudentsFollowedUpPage({ token }) {
   async function submitNewFollowUp(event) {
     event.preventDefault();
     setCreateError('');
-    const { title, mentee, mentor, scheduledDate, focus } = newFollowUp;
+    const { title, mentee, mentor, scheduledDate, focus, programName, cohort } = newFollowUp;
     if (![title, mentee, mentor, scheduledDate, focus].every((value) => value.trim())) {
       setCreateError('Title, mentee, mentor, follow-up date and focus are all required.');
       return;
@@ -78,6 +95,11 @@ export function StudentsFollowedUpPage({ token }) {
         focus: focus.trim(),
         priority: newFollowUp.priority,
         ...(newFollowUp.notes.trim() ? { notes: newFollowUp.notes.trim() } : {}),
+        programName: programName.trim(),
+        cohort: cohort.trim(),
+        outcome: newFollowUp.outcome.trim(),
+        nextSteps: newFollowUp.nextSteps.trim(),
+        progressPercent: Number(newFollowUp.progressPercent) || 0,
       });
       setNewFollowUp(NEW_FOLLOW_UP_DEFAULTS);
       setShowCreateForm(false);
@@ -118,26 +140,30 @@ export function StudentsFollowedUpPage({ token }) {
               <thead>
                 <tr>
                   <th>MENTEE</th>
+                  <th>PROGRAM / COHORT</th>
                   <th>MENTOR</th>
                   <th>FOCUS</th>
                   <th>NEXT FOLLOW-UP</th>
                   <th>STATUS</th>
                   <th>PRIORITY</th>
+                  <th>PROGRESS</th>
                 </tr>
               </thead>
               <tbody>
                 {followUps.map((item) => (
                   <tr key={item.id} data-testid={`followup-row-${item.id}`} onClick={() => openFollowUp(item)}>
                     <td><b className="tx-strong">{item.mentee}</b></td>
+                    <td>{item.programName || '—'}{item.cohort ? <small className="tx-muted">{item.cohort}</small> : null}</td>
                     <td>{item.mentor}</td>
                     <td>{item.focus}</td>
                     <td className="tx-mono">{formatDate(item.scheduledDate)}</td>
                     <td><span className={`tx-status ${statusTone(item.status)}`}><i aria-hidden="true" />{STATUS_LABEL[item.status]}</span></td>
                     <td>{PRIORITY_LABEL[item.priority]}</td>
+                    <td><progress value={item.progressPercent} max="100" aria-label={`${item.progressPercent}% progress`} /> {item.progressPercent}%</td>
                   </tr>
                 ))}
                 {followUps.length === 0 && !followUpsQuery.error && (
-                  <tr><td colSpan={6} className="live-empty">No mentorship follow-ups recorded yet.</td></tr>
+                  <tr><td colSpan={8} className="live-empty">No mentorship follow-ups recorded yet.</td></tr>
                 )}
               </tbody>
             </table>
@@ -162,6 +188,7 @@ export function StudentsFollowedUpPage({ token }) {
               <div className="ops-modal-fact"><User size={14} color="var(--muted)" /><span><strong>Mentee:</strong> {selected.mentee}</span></div>
               <div className="ops-modal-fact"><User size={14} color="var(--muted)" /><span><strong>Mentor:</strong> {selected.mentor}</span></div>
               <div className="ops-modal-fact"><Calendar size={14} color="var(--muted)" /><span><strong>Next follow-up:</strong> {formatDate(selected.scheduledDate)}</span></div>
+              {selected.programName && <div className="ops-modal-fact"><Activity size={14} color="var(--muted)" /><span><strong>Programme:</strong> {selected.programName}{selected.cohort ? ` · ${selected.cohort}` : ''}</span></div>}
             </div>
 
             <p className="ops-modal-desc">{selected.focus}</p>
@@ -187,6 +214,18 @@ export function StudentsFollowedUpPage({ token }) {
             <div className="tx-field form-field">
               <label className="tx-label" htmlFor="follow-up-notes">Notes</label>
               <textarea id="follow-up-notes" rows={3} value={notesDraft} onChange={(event) => setNotesDraft(event.target.value)} />
+            </div>
+            <div className="tx-field form-field">
+              <label className="tx-label" htmlFor="follow-up-outcome">Outcome / progress evidence</label>
+              <textarea id="follow-up-outcome" rows={3} value={outcomeDraft} onChange={(event) => setOutcomeDraft(event.target.value)} />
+            </div>
+            <div className="tx-field form-field">
+              <label className="tx-label" htmlFor="follow-up-next-steps">Next steps</label>
+              <textarea id="follow-up-next-steps" rows={2} value={nextStepsDraft} onChange={(event) => setNextStepsDraft(event.target.value)} />
+            </div>
+            <div className="tx-field form-field">
+              <label className="tx-label" htmlFor="follow-up-progress">Progress (%)</label>
+              <input id="follow-up-progress" type="number" min="0" max="100" value={progressDraft} onChange={(event) => setProgressDraft(event.target.value)} />
             </div>
 
             {dialogError && <p className="tx-field-error" role="alert">{dialogError}</p>}
@@ -233,6 +272,14 @@ export function StudentsFollowedUpPage({ token }) {
               <div className="tx-field form-field">
                 <label className="tx-label" htmlFor="new-followup-focus">Focus</label>
                 <input id="new-followup-focus" value={newFollowUp.focus} onChange={setNewField('focus')} />
+              </div>
+              <div className="tx-field form-field">
+                <label className="tx-label" htmlFor="new-followup-program">Programme</label>
+                <input id="new-followup-program" value={newFollowUp.programName} onChange={setNewField('programName')} placeholder="Startup readiness, business motivation…" />
+              </div>
+              <div className="tx-field form-field">
+                <label className="tx-label" htmlFor="new-followup-cohort">Cohort</label>
+                <input id="new-followup-cohort" value={newFollowUp.cohort} onChange={setNewField('cohort')} />
               </div>
               <div className="tx-field form-field">
                 <label className="tx-label" htmlFor="new-followup-priority">Priority</label>

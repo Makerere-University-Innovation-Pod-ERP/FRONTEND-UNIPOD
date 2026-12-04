@@ -1,22 +1,49 @@
 import { useState } from 'react';
 import { Activity, Calendar, CheckCircle2, ChevronRight, GraduationCap, MapPin, Plus, ShieldCheck, User, Users, Wallet, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useRules } from '@/hooks/useRules';
+import { allMustAcceptAccepted, computeAcceptedRulesVersion, RulesAcceptance } from '@/components/RulesAcceptance';
+import { useFacilities } from '@/hooks/useBookings';
 import {
-  useConfirmPayment,
   useCreateSession,
+  useCreateInstructorAvailability,
+  useDeleteInstructorAvailability,
   useMarkAttendance,
   useMarkPassed,
   useRegisterParticipant,
   useTrainingDepartments,
+  useTrainingInstructorAvailability,
   useTrainingOverview,
 } from '@/hooks/useTraining';
 import { ErrorBanner, Loading } from './shared';
 
 const NEW_SESSION_DEFAULTS = {
-  title: '', facilitator: '', date: '', endsAt: '', venue: '', capacity: '', departmentId: '', fee: '', safetyCourse: false,
+  title: '', facilitator: '', date: '', endsAt: '', venue: '', capacity: '', departmentId: '',
+  facilityId: '', fee: '', studentFee: '', publicFee: '', track: 'OTHER', modules: '', certificateTitle: '', safetyCourse: false,
 };
-const NEW_PARTICIPANT_DEFAULTS = { name: '', regNumber: '', department: '', contactEmail: '' };
-const TRAINING_MANAGER_ROLES = ['ROLE_ADMINISTRATOR', 'ROLE_DEPARTMENT_COORDINATOR'];
+const NEW_PARTICIPANT_DEFAULTS = { name: '', regNumber: '', department: '', contactEmail: '', participantType: 'STUDENT' };
+const AVAILABILITY_DEFAULTS = {
+  facilitator: '',
+  dayOfWeek: 'MONDAY',
+  startsAt: '09:00',
+  endsAt: '17:00',
+  effectiveFrom: new Date().toISOString().slice(0, 10),
+  effectiveTo: '',
+};
+const DAYS_OF_WEEK = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
+const TRAINING_MANAGER_ROLES = ['ROLE_ADMINISTRATOR', 'ROLE_DEPARTMENT_COORDINATOR', 'ROLE_MULTIMEDIA_OFFICER'];
+const TRACK_OPTIONS = [
+  ['PHOTOGRAPHY', 'Photography'],
+  ['VIDEOGRAPHY', 'Videography'],
+  ['CAMERA_OPERATIONS', 'Camera operations'],
+  ['PODCAST_PRODUCTION', 'Podcast production'],
+  ['CONTENT_CREATION', 'Content creation'],
+  ['MARKETING_BRANDING', 'Marketing & branding'],
+  ['MUSIC_PRODUCTION', 'Music production'],
+  ['SOUND_MIXING', 'Sound mixing'],
+  ['BUSINESS_MENTORSHIP', 'Business mentorship'],
+  ['OTHER', 'Other'],
+];
 
 const ATTENDANCE_OPTIONS = [
   { value: 'UNMARKED', label: 'Unmarked' },
@@ -37,14 +64,25 @@ function errorMessage(reason, fallback) {
   return reason instanceof Error ? reason.message : fallback;
 }
 
+function formatSessionFee(session, safety) {
+  if (safety) return session.fee > 0 ? `UGX ${session.fee.toLocaleString()}` : 'Free';
+  return `Student ${session.studentFee > 0 ? `UGX ${session.studentFee.toLocaleString()}` : 'free'} · Public ${session.publicFee > 0 ? `UGX ${session.publicFee.toLocaleString()}` : 'free'}`;
+}
+
 export function TrainingMentorshipPage({ token, roles = [], variant = 'training', bookingReturn = null }) {
+  const safety = variant === 'safety';
+  const canManage = roles.some((role) => TRAINING_MANAGER_ROLES.includes(role));
   const overviewQuery = useTrainingOverview(token);
   const departmentsQuery = useTrainingDepartments(token);
+  const facilitiesQuery = useFacilities(token);
+  const rulesQuery = useRules(token);
   const createSessionMutation = useCreateSession(token);
   const registerMutation = useRegisterParticipant(token);
   const markAttendanceMutation = useMarkAttendance(token);
-  const confirmPaymentMutation = useConfirmPayment(token);
   const markPassedMutation = useMarkPassed(token);
+  const instructorAvailabilityQuery = useTrainingInstructorAvailability(token, canManage && !safety);
+  const createInstructorAvailabilityMutation = useCreateInstructorAvailability(token);
+  const deleteInstructorAvailabilityMutation = useDeleteInstructorAvailability(token);
 
   const [selectedSessionId, setSelectedSessionId] = useState(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -52,19 +90,35 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
   const [createError, setCreateError] = useState('');
   const [newParticipant, setNewParticipant] = useState(NEW_PARTICIPANT_DEFAULTS);
   const [rosterError, setRosterError] = useState('');
+  const [acceptedRuleIds, setAcceptedRuleIds] = useState([]);
+  const [availabilityForm, setAvailabilityForm] = useState(AVAILABILITY_DEFAULTS);
+  const [availabilityError, setAvailabilityError] = useState('');
 
-  const safety = variant === 'safety';
-  const canManage = roles.some((role) => TRAINING_MANAGER_ROLES.includes(role));
   const canBookMachine = roles.includes('ROLE_CNC_DOMAIN_OWNER') || roles.includes('ROLE_ADMINISTRATOR');
   const overview = overviewQuery.data;
   const departments = departmentsQuery.data ?? [];
+  const facilities = facilitiesQuery.data ?? [];
+  const multimediaFacilities = facilities.filter((facility) => facility.department?.toLowerCase() === 'multimedia'
+    && facility.status !== 'MAINTENANCE');
+  const selectableDepartments = roles.includes('ROLE_MULTIMEDIA_OFFICER')
+    ? departments.filter((department) => /multimedia|media/i.test(department.name))
+    : departments;
   const cncDepartmentId = departments.find((department) => /cnc|carpentry/i.test(department.name))?.id ?? '';
   const sessions = (overview?.sessions ?? []).filter((session) => !safety || session.safetyCourse);
+  const multimediaDepartment = departments.find((department) => /multimedia|media/i.test(department.name));
+  const isMultimediaSession = newSession.departmentId === multimediaDepartment?.id;
+  const instructorAvailability = instructorAvailabilityQuery.data ?? [];
+  const availableFacilitators = [...new Set(instructorAvailability.map((window) => window.facilitator))];
   const passedCount = sessions.reduce((total, session) => total + session.participants.filter((p) => p.passed).length, 0);
   const seatsFilled = sessions.reduce((total, session) => total + session.enrolledCount, 0);
   const totalSeats = sessions.reduce((total, session) => total + session.capacity, 0);
   const upcomingCount = sessions.filter((session) => session.status === 'UPCOMING' || session.status === 'IN_PROGRESS').length;
   const selectedSession = sessions.find((session) => session.id === selectedSessionId) ?? null;
+  const registrationRules = (rulesQuery.data ?? []).filter((rule) => rule.published
+    && (rule.scope === 'GENERAL'
+      || (rule.scope === 'SECTOR' && rule.scopeId === selectedSession?.departmentId)));
+  const registrationRulesAccepted = rulesQuery.isSuccess
+    && allMustAcceptAccepted(registrationRules, acceptedRuleIds);
 
   function setSessionField(field) {
     return (event) => {
@@ -77,6 +131,7 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
     setSelectedSessionId(session.id);
     setNewParticipant(NEW_PARTICIPANT_DEFAULTS);
     setRosterError('');
+    setAcceptedRuleIds([]);
   }
 
   async function submitNewSession(event) {
@@ -88,6 +143,7 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
       setCreateError('Title, facilitator, date, venue and department are all required.');
       return;
     }
+
     if (!Number.isInteger(capacity) || capacity < 1) {
       setCreateError('Capacity must be at least 1 seat.');
       return;
@@ -105,7 +161,13 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
         venue: newSession.venue.trim(),
         capacity,
         departmentId: newSession.departmentId,
+        ...(roles.includes('ROLE_MULTIMEDIA_OFFICER') ? { facilityId: newSession.facilityId } : {}),
         fee: Number(newSession.fee) || 0,
+        studentFee: Number(newSession.studentFee) || 0,
+        publicFee: Number(newSession.publicFee) || 0,
+        track: newSession.track,
+        modules: newSession.modules.trim(),
+        ...(newSession.certificateTitle.trim() ? { certificateTitle: newSession.certificateTitle.trim() } : {}),
         safetyCourse: newSession.safetyCourse,
         publish: true,
       });
@@ -125,13 +187,48 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
     }
   }
 
+  async function submitAvailability(event) {
+    event.preventDefault();
+    setAvailabilityError('');
+    try {
+      await createInstructorAvailabilityMutation.mutateAsync({
+        ...availabilityForm,
+        effectiveTo: availabilityForm.effectiveTo || null,
+      });
+      setAvailabilityForm((current) => ({ ...AVAILABILITY_DEFAULTS, effectiveFrom: current.effectiveFrom }));
+    } catch (reason) {
+      setAvailabilityError(errorMessage(reason, 'Could not save instructor availability.'));
+    }
+  }
+
+  async function removeAvailability(id) {
+    setAvailabilityError('');
+    try {
+      await deleteInstructorAvailabilityMutation.mutateAsync(id);
+    } catch (reason) {
+      setAvailabilityError(errorMessage(reason, 'Could not remove instructor availability.'));
+    }
+  }
+
   async function submitParticipant(event) {
     event.preventDefault();
     if (!newParticipant.name.trim() || !newParticipant.regNumber.trim() || !newParticipant.department.trim()) {
       setRosterError('Name, registration number and department are required to sign someone up.');
       return;
     }
+    const fee = newParticipant.participantType === 'STUDENT' ? selectedSession.studentFee : selectedSession.publicFee;
+    if (fee > 0 && !newParticipant.contactEmail.trim()) {
+      setRosterError('An email address is required so the participant can receive the payment invoice.');
+      return;
+    }
+    if (!rulesQuery.isSuccess || !registrationRulesAccepted) {
+      setRosterError(rulesQuery.isError
+        ? 'Published department rules could not be loaded. Try again before registering.'
+        : 'Confirm that the participant has accepted all required published rules.');
+      return;
+    }
     await runRosterAction(async () => {
+      const acceptedRulesVersion = await computeAcceptedRulesVersion(registrationRules);
       await registerMutation.mutateAsync({
         sessionId: selectedSession.id,
         participant: {
@@ -139,6 +236,8 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
           regNumber: newParticipant.regNumber.trim(),
           department: newParticipant.department.trim(),
           ...(newParticipant.contactEmail.trim() ? { contactEmail: newParticipant.contactEmail.trim() } : {}),
+          participantType: newParticipant.participantType,
+          ...(acceptedRulesVersion ? { acceptedRulesVersion } : {}),
         },
       });
       setNewParticipant(NEW_PARTICIPANT_DEFAULTS);
@@ -205,6 +304,119 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
       </div>
 
       <ErrorBanner error={overviewQuery.error} fallback="Could not load training sessions." />
+      {canManage && !safety && (
+        <section className="live-panel" aria-label="Recurring instructor availability">
+          <div className="ops-modal-head">
+            <div>
+              <span className="ops-modal-eyebrow">MULTIMEDIA · SCHEDULING</span>
+              <h2>Instructor availability</h2>
+              <p>Set recurring weekly hours before scheduling a Multimedia course. Sessions outside these windows are rejected.</p>
+            </div>
+          </div>
+          <form className="tx-form" onSubmit={submitAvailability}>
+            <div className="form-grid">
+              <div className="form-field">
+                <label htmlFor="availability-facilitator">Instructor</label>
+                <input
+                  id="availability-facilitator"
+                  required
+                  maxLength={200}
+                  value={availabilityForm.facilitator}
+                  onChange={(event) => setAvailabilityForm((current) => ({ ...current, facilitator: event.target.value }))}
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor="availability-day">Day of week</label>
+                <select
+                  id="availability-day"
+                  value={availabilityForm.dayOfWeek}
+                  onChange={(event) => setAvailabilityForm((current) => ({ ...current, dayOfWeek: event.target.value }))}
+                >
+                  {DAYS_OF_WEEK.map((day) => <option key={day} value={day}>{day}</option>)}
+                </select>
+              </div>
+              <div className="form-field">
+                <label htmlFor="availability-start">Available from</label>
+                <input
+                  id="availability-start"
+                  type="time"
+                  required
+                  value={availabilityForm.startsAt}
+                  onChange={(event) => setAvailabilityForm((current) => ({ ...current, startsAt: event.target.value }))}
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor="availability-end">Available until</label>
+                <input
+                  id="availability-end"
+                  type="time"
+                  required
+                  value={availabilityForm.endsAt}
+                  onChange={(event) => setAvailabilityForm((current) => ({ ...current, endsAt: event.target.value }))}
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor="availability-from-date">Effective from</label>
+                <input
+                  id="availability-from-date"
+                  type="date"
+                  required
+                  value={availabilityForm.effectiveFrom}
+                  onChange={(event) => setAvailabilityForm((current) => ({ ...current, effectiveFrom: event.target.value }))}
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor="availability-to-date">Effective to (optional)</label>
+                <input
+                  id="availability-to-date"
+                  type="date"
+                  min={availabilityForm.effectiveFrom}
+                  value={availabilityForm.effectiveTo}
+                  onChange={(event) => setAvailabilityForm((current) => ({ ...current, effectiveTo: event.target.value }))}
+                />
+              </div>
+            </div>
+            <button type="submit" className="btn btn-primary" disabled={createInstructorAvailabilityMutation.isPending}>
+              {createInstructorAvailabilityMutation.isPending ? 'Saving…' : 'Add availability'}
+            </button>
+          </form>
+          {availabilityError && <p className="tx-field-error" role="alert">{availabilityError}</p>}
+          {instructorAvailabilityQuery.isPending ? (
+            <Loading label="Loading instructor schedules…" variant="table" />
+          ) : instructorAvailabilityQuery.error ? (
+            <p className="tx-field-error" role="alert">Could not load availability: {instructorAvailabilityQuery.error.message}</p>
+          ) : (
+            <div className="live-table-wrap">
+              <table className="live-table">
+                <thead><tr><th>INSTRUCTOR</th><th>RECURRING WINDOW</th><th>EFFECTIVE</th><th /></tr></thead>
+                <tbody>
+                  {instructorAvailability.map((window) => (
+                    <tr key={window.id}>
+                      <td>{window.facilitator}</td>
+                      <td>{window.dayOfWeek} · {window.startsAt}–{window.endsAt}</td>
+                      <td>{window.effectiveFrom}–{window.effectiveTo || 'ongoing'}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn btn-outline"
+                          onClick={() => removeAvailability(window.id)}
+                          disabled={deleteInstructorAvailabilityMutation.isPending}
+                          aria-label={`Remove ${window.facilitator} ${window.dayOfWeek} availability`}
+                        >
+                          Remove
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                  {instructorAvailability.length === 0 && (
+                    <tr><td colSpan={4} className="live-empty">No instructor availability is configured. Add a recurring window before creating Multimedia sessions.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
       {safety && !canManage && !bookingReturn && (
         <div className="cnc-safety-booking-return" role="note">
           Safety-session registration and pass recording are handled by an administrator or department coordinator. Select a session to view its details.
@@ -282,7 +494,7 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
                   <th>SESSION</th>
                   <th>FACILITATOR</th>
                   <th>DATE</th>
-                  <th>FEE</th>
+                  <th>{safety ? 'FEE' : 'STUDENT / PUBLIC FEE'}</th>
                   <th>ENROLLED</th>
                 </tr>
               </thead>
@@ -292,7 +504,7 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
                     <td><b className="tx-strong">{session.title}</b></td>
                     <td>{session.facilitator}</td>
                     <td className="tx-mono">{formatDateTime(session.date)}</td>
-                    <td>{session.fee > 0 ? `UGX ${session.fee.toLocaleString()}` : 'Free'}</td>
+                    <td>{formatSessionFee(session, safety)}</td>
                     <td>{session.enrolledCount}/{session.capacity}</td>
                   </tr>
                 ))}
@@ -323,10 +535,18 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
               <div className="ops-modal-fact"><Calendar size={14} color="var(--muted)" /><span><strong>Date & Time:</strong> {formatDateTime(selectedSession.date)}{selectedSession.endsAt ? ` – ${formatDateTime(selectedSession.endsAt)}` : ''}</span></div>
               <div className="ops-modal-fact"><MapPin size={14} color="var(--muted)" /><span><strong>Venue:</strong> {selectedSession.venue}</span></div>
               <div className="ops-modal-fact"><Users size={14} color="var(--muted)" /><span><strong>Enrolled:</strong> {selectedSession.enrolledCount} of {selectedSession.capacity} seats filled</span></div>
-              <div className="ops-modal-fact"><Wallet size={14} color="var(--muted)" /><span><strong>Fee:</strong> {selectedSession.fee > 0 ? `UGX ${selectedSession.fee.toLocaleString()} — seats stay pending until payment is confirmed` : 'Free — seats are confirmed on sign-up'}</span></div>
+              <div className="ops-modal-fact"><Wallet size={14} color="var(--muted)" /><span><strong>Student fee:</strong> {selectedSession.studentFee > 0 ? `UGX ${selectedSession.studentFee.toLocaleString()}` : 'Free'}</span></div>
+              <div className="ops-modal-fact"><Wallet size={14} color="var(--muted)" /><span><strong>Public fee:</strong> {selectedSession.publicFee > 0 ? `UGX ${selectedSession.publicFee.toLocaleString()}` : 'Free'}</span></div>
             </div>
 
             {selectedSession.description && <p className="ops-modal-desc">{selectedSession.description}</p>}
+            {selectedSession.modules && (
+              <section className="live-panel" aria-label="Course modules">
+                <h4>Course modules</h4>
+                <ul>{selectedSession.modules.split(/\r?\n/).filter(Boolean).map((module) => <li key={module}>{module}</li>)}</ul>
+              </section>
+            )}
+            {selectedSession.certificateTitle && <p className="live-note">Certificate awarded: {selectedSession.certificateTitle}</p>}
 
             {rosterError && <p className="tx-field-error" role="alert">{rosterError}</p>}
 
@@ -342,22 +562,18 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
                       <div key={participant.id} className="ops-roster-row" style={{ gap: 8, flexWrap: 'wrap' }} data-testid={`participant-${participant.id}`}>
                         <div style={{ flex: '1 1 160px', minWidth: 0 }}>
                           <strong>{participant.name}</strong>
-                          <small>{participant.regNumber} · {participant.department}</small>
+                          <small>
+                            {participant.regNumber} · {participant.department} · {participant.participantType}
+                            {participant.fee > 0 ? ` · UGX ${participant.fee.toLocaleString()}` : ' · Free'}
+                          </small>
                         </div>
                         <span className={`partner-status ${confirmed ? 'active' : 'renewal-due'}`} style={{ whiteSpace: 'nowrap' }}>
                           {REGISTRATION_LABEL[participant.status]}
                         </span>
                         {canManage && participant.status === 'PENDING_PAYMENT' && (
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline"
-                            disabled={confirmPaymentMutation.isPending}
-                            onClick={() => runRosterAction(() => confirmPaymentMutation.mutateAsync({
-                              sessionId: selectedSession.id, participantId: participant.id,
-                            }))}
-                          >
-                            Confirm payment
-                          </button>
+                          <span className="partner-status renewal-due" title="The seat is confirmed automatically after Finance verifies the uploaded proof.">
+                            Awaiting Finance verification
+                          </span>
                         )}
                         {canManage && participant.passed ? (
                           <span
@@ -423,8 +639,38 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
                 <input id="participant-department" value={newParticipant.department} onChange={(event) => setNewParticipant((prev) => ({ ...prev, department: event.target.value }))} />
               </div>
               <div className="tx-field form-field">
-                <label className="tx-label" htmlFor="participant-email">Email (optional)</label>
+                <label className="tx-label" htmlFor="participant-type">Participant type</label>
+                <select id="participant-type" value={newParticipant.participantType} onChange={(event) => setNewParticipant((prev) => ({ ...prev, participantType: event.target.value }))}>
+                  <option value="STUDENT">Student</option>
+                  <option value="PUBLIC">Member of the public</option>
+                  <option value="ORGANISATION">Organisation</option>
+                </select>
+              </div>
+              <div className="tx-field form-field">
+                <label className="tx-label" htmlFor="participant-email">
+                  Email{(newParticipant.participantType === 'STUDENT' ? selectedSession.studentFee : selectedSession.publicFee) > 0 ? '*' : ' (optional)'}
+                </label>
                 <input id="participant-email" type="email" value={newParticipant.contactEmail} onChange={(event) => setNewParticipant((prev) => ({ ...prev, contactEmail: event.target.value }))} />
+              </div>
+              <p className="live-note">
+                {((newParticipant.participantType === 'STUDENT' ? selectedSession.studentFee : selectedSession.publicFee) > 0)
+                  ? `UGX ${(newParticipant.participantType === 'STUDENT' ? selectedSession.studentFee : selectedSession.publicFee).toLocaleString()} invoice will be issued. Finance must verify bank-payment proof before the seat is confirmed.`
+                  : 'This participant type is free; the seat is confirmed after sign-up.'}
+              </p>
+              <div className="tx-field form-field">
+                <span className="tx-label">Published department rules</span>
+                {rulesQuery.isPending ? (
+                  <Loading label="Loading rules…" />
+                ) : rulesQuery.error ? (
+                  <p className="tx-field-error" role="alert">Could not load current rules: {rulesQuery.error.message}</p>
+                ) : (
+                  <RulesAcceptance
+                    rules={registrationRules}
+                    value={acceptedRuleIds}
+                    onChange={setAcceptedRuleIds}
+                    acceptanceLabel="The participant has read and accepted this rule."
+                  />
+                )}
               </div>
               <div className="ops-modal-actions">
                 <button type="button" className="btn btn-outline" onClick={() => setSelectedSessionId(null)}>Done</button>
@@ -462,7 +708,17 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
               </div>
               <div className="tx-field form-field">
                 <label className="tx-label" htmlFor="new-session-facilitator">Facilitator</label>
-                <input id="new-session-facilitator" value={newSession.facilitator} onChange={setSessionField('facilitator')} />
+                {isMultimediaSession ? (
+                  <select id="new-session-facilitator" value={newSession.facilitator} onChange={setSessionField('facilitator')}>
+                    <option value="">Choose an available instructor</option>
+                    {availableFacilitators.map((name) => <option key={name} value={name}>{name}</option>)}
+                  </select>
+                ) : (
+                  <input id="new-session-facilitator" value={newSession.facilitator} onChange={setSessionField('facilitator')} />
+                )}
+                {isMultimediaSession && !instructorAvailabilityQuery.isPending && availableFacilitators.length === 0 && (
+                  <small className="tx-field-error">Configure recurring availability before creating a Multimedia session.</small>
+                )}
               </div>
               <div className="tx-field form-field">
                 <label className="tx-label" htmlFor="new-session-date">Date & time</label>
@@ -472,15 +728,45 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
                 <label className="tx-label" htmlFor="new-session-ends">Ends at (optional)</label>
                 <input id="new-session-ends" type="datetime-local" value={newSession.endsAt} min={newSession.date || undefined} onChange={setSessionField('endsAt')} />
               </div>
-              <div className="tx-field form-field">
-                <label className="tx-label" htmlFor="new-session-venue">Venue</label>
-                <input id="new-session-venue" value={newSession.venue} onChange={setSessionField('venue')} />
-              </div>
+              {roles.includes('ROLE_MULTIMEDIA_OFFICER') ? (
+                <div className="tx-field form-field">
+                  <label className="tx-label" htmlFor="new-session-facility">Multimedia facility</label>
+                  <select
+                    id="new-session-facility"
+                    value={newSession.facilityId}
+                    disabled={facilitiesQuery.isPending || multimediaFacilities.length === 0}
+                    onChange={(event) => {
+                      const facility = multimediaFacilities.find((item) => item.id === event.target.value);
+                      setNewSession((prev) => ({
+                        ...prev,
+                        facilityId: event.target.value,
+                        venue: facility?.name ?? '',
+                      }));
+                    }}
+                  >
+                    <option value="">
+                      {facilitiesQuery.isPending ? 'Loading facilities…' : 'Choose a Multimedia facility'}
+                    </option>
+                    {multimediaFacilities.map((facility) => (
+                      <option key={facility.id} value={facility.id}>{facility.name}</option>
+                    ))}
+                  </select>
+                  {facilitiesQuery.error && <small className="tx-field-error">Could not load facilities: {facilitiesQuery.error.message}</small>}
+                  {!facilitiesQuery.isPending && !facilitiesQuery.error && multimediaFacilities.length === 0 && (
+                    <small className="tx-field-error">No available Multimedia facilities are configured yet.</small>
+                  )}
+                </div>
+              ) : (
+                <div className="tx-field form-field">
+                  <label className="tx-label" htmlFor="new-session-venue">Venue</label>
+                  <input id="new-session-venue" value={newSession.venue} onChange={setSessionField('venue')} />
+                </div>
+              )}
               <div className="tx-field form-field">
                 <label className="tx-label" htmlFor="new-session-department">Department</label>
                 <select id="new-session-department" value={newSession.departmentId} onChange={setSessionField('departmentId')} disabled={departmentsQuery.isPending}>
                   <option value="">{departmentsQuery.isPending ? 'Loading departments…' : 'Choose a department'}</option>
-                  {departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
+                  {selectableDepartments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
                 </select>
                 {departmentsQuery.error && <small className="tx-field-error">Could not load departments: {departmentsQuery.error.message}</small>}
               </div>
@@ -488,8 +774,37 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
                 <label className="tx-label" htmlFor="new-session-capacity">Capacity</label>
                 <input id="new-session-capacity" type="number" min="1" value={newSession.capacity} onChange={setSessionField('capacity')} />
               </div>
+              {!safety && (
+                <>
+                  <div className="tx-field form-field">
+                    <label className="tx-label" htmlFor="new-session-track">Training track</label>
+                    <select id="new-session-track" value={newSession.track} onChange={setSessionField('track')}>
+                      {TRACK_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    </select>
+                  </div>
+                  <div className="tx-field form-field">
+                    <label className="tx-label" htmlFor="new-session-modules">Course modules (one per line)</label>
+                    <textarea id="new-session-modules" maxLength={2000} rows={4} value={newSession.modules} onChange={setSessionField('modules')} placeholder={'Camera basics\nLighting and composition\nEditing and delivery'} />
+                  </div>
+                  <div className="tx-field form-field">
+                    <label className="tx-label" htmlFor="new-session-certificate">Certificate title (optional)</label>
+                    <input id="new-session-certificate" maxLength={200} value={newSession.certificateTitle} onChange={setSessionField('certificateTitle')} />
+                  </div>
+                  <div className="form-grid">
+                    <div className="tx-field form-field">
+                      <label className="tx-label" htmlFor="new-session-student-fee">Student fee (UGX; 0 = free)</label>
+                      <input id="new-session-student-fee" type="number" min="0" value={newSession.studentFee} onChange={setSessionField('studentFee')} />
+                    </div>
+                    <div className="tx-field form-field">
+                      <label className="tx-label" htmlFor="new-session-public-fee">Public fee (UGX; 0 = free)</label>
+                      <input id="new-session-public-fee" type="number" min="0" value={newSession.publicFee} onChange={setSessionField('publicFee')} />
+                    </div>
+                  </div>
+                  <p className="live-note">Paid registrations generate an invoice. Seats stay pending until Finance confirms the uploaded payment proof.</p>
+                </>
+              )}
               <div className="tx-field form-field">
-                <label className="tx-label" htmlFor="new-session-fee">Fee per seat (UGX, 0 for free)</label>
+                <label className="tx-label" htmlFor="new-session-fee">Standard fee for other departments (UGX)</label>
                 <input id="new-session-fee" type="number" min="0" value={newSession.fee} onChange={setSessionField('fee')} />
               </div>
               <label className="tx-check">

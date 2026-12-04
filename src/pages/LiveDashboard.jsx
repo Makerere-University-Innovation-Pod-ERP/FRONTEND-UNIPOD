@@ -1,8 +1,50 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowRight, Calendar, ChevronRight, CircleAlert, ClipboardCheck, FileText, Folder, Wrench } from 'lucide-react';
+import {
+  ArrowRight,
+  Calendar,
+  ChevronRight,
+  CircleAlert,
+  CircleCheck,
+  ClipboardCheck,
+  FileText,
+  Folder,
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError, backendApi } from '@/services/backend-api';
+import { BLOCKING_BOOKING_STATUSES, bookingsApi } from '@/services/bookings';
+import { reportsApi } from '@/services/reports';
+
+const ugxFormatter = new Intl.NumberFormat('en-US');
+
+function formatUgx(value) {
+  return `UGX ${ugxFormatter.format(Math.round(value))}`;
+}
+
+function formatActivityTime(value) {
+  if (!value) return '';
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return parsed.toLocaleString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function todayIsoDate() {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+}
+
+function isAbortError(reason) {
+  return reason instanceof DOMException && reason.name === 'AbortError';
+}
+
+function isUnauthorizedError(reason) {
+  return reason instanceof ApiError && reason.status === 401;
+}
 
 function DashboardSkeleton() {
   return (
@@ -103,28 +145,41 @@ function DashboardSkeleton() {
 
 export function LiveDashboard({
   token,
-  roles,
   subject,
   onUnauthorized,
 }) {
   const [overview, setOverview] = useState(null);
+  const [split, setSplit] = useState(null);
+  const [income, setIncome] = useState(null);
+  const [facilities, setFacilities] = useState([]);
+  const [bookings, setBookings] = useState([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const pipelineAtAGlance = overview?.pipelineAtAGlance ?? overview?.byStage ?? {};
   const adminName = subject && !subject.includes('@')
     ? subject.split(' ')[0]
     : 'Alice';
 
   const load = useCallback(async (signal) => {
     try {
-      const [data] = await Promise.all([
-        backendApi.dashboard(token, signal),
-        backendApi.submissions(token, { size: 6 }, signal),
-      ]);
+      const data = await backendApi.dashboard(token, signal);
       setOverview(data);
+      const [splitResult, incomeResult, facilitiesResult, bookingsResult] = await Promise.allSettled([
+        reportsApi.studentVsPublic(token, signal),
+        reportsApi.incomeTrend(token, signal),
+        bookingsApi.facilities(token, signal),
+        bookingsApi.list({ date: todayIsoDate(), size: 100 }, token, signal),
+      ]);
+      if (splitResult.status === 'fulfilled') setSplit(splitResult.value);
+      else if (isUnauthorizedError(splitResult.reason)) onUnauthorized?.();
+      if (incomeResult.status === 'fulfilled') setIncome(incomeResult.value);
+      else if (isUnauthorizedError(incomeResult.reason)) onUnauthorized?.();
+      if (facilitiesResult.status === 'fulfilled') setFacilities(facilitiesResult.value);
+      else if (isUnauthorizedError(facilitiesResult.reason)) onUnauthorized?.();
+      if (bookingsResult.status === 'fulfilled') setBookings(bookingsResult.value.items);
+      else if (isUnauthorizedError(bookingsResult.reason)) onUnauthorized?.();
     } catch (reason) {
-      if (reason instanceof ApiError && reason.status === 401) onUnauthorized();
-      else if (!(reason instanceof DOMException && reason.name === 'AbortError')) {
+      if (isUnauthorizedError(reason)) onUnauthorized?.();
+      else if (!isAbortError(reason)) {
         setError(reason instanceof Error ? reason.message : 'Could not load the dashboard.');
       }
     } finally {
@@ -139,22 +194,71 @@ export function LiveDashboard({
   }, [load]);
 
   const pipelineStages = [
-    ['SUBMITTED', 'Submitted'],
-    ['IN_FACT_FINDING', 'Fact-finding'],
-    ['READY_FOR_REVIEW', 'Ready for review'],
-    ['IN_REVIEW', 'In review'],
-    ['IMPROVEMENT_REQUESTED', 'Improvement requested'],
+    ['INTAKE', 'Intake'],
+    ['FACT_FINDING', 'Fact-finding'],
+    ['UNDER_REVIEW', 'Under review'],
+    ['REFINEMENT_REQUESTED', 'Refinement requested'],
+    ['FURTHER_HANDLING', 'Further handling'],
     ['COMPLETED', 'Completed'],
   ];
-  const operations = overview?.operations;
-  const finance = overview?.finance;
+  const pipeline = overview?.pipeline ?? {};
   const needsAttention = overview?.needsAttention ?? [];
+  const activity = overview?.recentActivity;
+  const activityItems = activity?.items ?? [];
+  const equipmentReturns = overview?.overdueEquipmentReturns;
+  const splitData = split ?? { student: 0, general: 0, serviceRequests: 0, total: 0 };
+  const activeBookings = bookings.filter((booking) => BLOCKING_BOOKING_STATUSES.includes(booking.status));
+  const bookingsByFacility = activeBookings.reduce((counts, booking) => {
+    counts.set(booking.facilityId, (counts.get(booking.facilityId) ?? 0) + 1);
+    return counts;
+  }, new Map());
+  const facilityRows = facilities
+    .map((facility) => ({
+      id: facility.id,
+      name: facility.name,
+      count: bookingsByFacility.get(facility.id) ?? 0,
+    }))
+    .sort((first, second) => second.count - first.count)
+    .slice(0, 4);
+  const maxFacilityBookings = Math.max(1, ...facilityRows.map((facility) => facility.count));
+  const incomeSeries = income?.series ?? [];
+  const maxIncome = Math.max(1, ...incomeSeries.map((week) => week.incomeUgx));
   const metrics = overview ? [
-    { label: 'Total submissions', value: overview.totalSubmissions ?? 0, note: `${overview.studentSubmissions ?? 0} student · ${overview.generalSubmissions ?? 0} public`, variant: 'default', icon: Folder },
-    { label: 'Awaiting review', value: overview.awaitingReviewCount ?? overview.awaitingActionCount ?? 0, note: 'Fact-finding + forwarded', variant: 'default', icon: FileText },
-    { label: 'Improvement requested', value: pipelineAtAGlance.IMPROVEMENT_REQUESTED ?? 2, note: 'Constructive next steps open', variant: 'forest', icon: ClipboardCheck },
-    { label: 'Equipment under repair', value: operations?.equipmentUnderRepair ?? 2, note: 'Needs maintenance follow-up', variant: 'burgundy', icon: Wrench },
-    { label: 'Bookings today', value: operations?.bookingsToday ?? 2, note: `${operations?.facilitiesFreeNow ?? 3} facilities free now`, variant: 'default', icon: Calendar },
+    {
+      label: 'Total submissions',
+      value: overview.totalBriefs ?? 0,
+      note: `${splitData.student} student · ${splitData.general} public`,
+      variant: 'default',
+      icon: Folder,
+    },
+    {
+      label: 'Awaiting review',
+      value: overview.waitingForReview ?? 0,
+      note: 'Ready, in review or resubmitted',
+      variant: 'default',
+      icon: FileText,
+    },
+    {
+      label: 'Improvement requested',
+      value: overview.needingImprovement ?? 0,
+      note: 'Updated information requested',
+      variant: 'forest',
+      icon: ClipboardCheck,
+    },
+    {
+      label: 'Completed this month',
+      value: overview.completedThisMonth ?? 0,
+      note: 'Entered completion this month',
+      variant: 'default',
+      icon: CircleCheck,
+    },
+    {
+      label: 'Bookings today',
+      value: bookings.length,
+      note: `${facilities.length} facilities on record`,
+      variant: 'default',
+      icon: Calendar,
+    },
   ] : [];
 
   return (
@@ -164,7 +268,9 @@ export function LiveDashboard({
           <h1 style={{ fontFamily: 'var(--mak-font-display)', fontSize: '34px', fontWeight: 400, color: 'var(--dashboard-ink)', letterSpacing: '-0.02em', margin: '0 0 6px', lineHeight: 1.15 }}>
             Good morning, {adminName}.
           </h1>
-          <p style={{ color: 'var(--dashboard-muted)', fontSize: '13px', margin: 0 }}>Here's what's moving across the innovation pipeline and UniPod operations today.</p>
+          <p style={{ color: 'var(--dashboard-muted)', fontSize: '13px', margin: 0 }}>
+            Here&apos;s what&apos;s moving across the innovation pipeline and UniPod operations today.
+          </p>
         </div>
       </div>
       {error && <div className="api-error api-error-banner" role="alert"><CircleAlert size={17} />{error}</div>}
@@ -202,7 +308,7 @@ export function LiveDashboard({
                     <span className="pipeline-stage-index">{String(index + 1).padStart(2, '0')}</span>
                     <span className="pipeline-stage-label">{label}</span>
                     <div className="pipeline-stage-value">
-                      <b>{String(pipelineAtAGlance[key] ?? 0)}</b>
+                      <b>{String(pipeline[key] ?? 0)}</b>
                       <span className="pipeline-stage-track"><i /></span>
                     </div>
                   </div>
@@ -210,8 +316,8 @@ export function LiveDashboard({
               </div>
               <div className="pipeline-panel-footer">
                 <div className="pipeline-legend" aria-label="Project types">
-                  <span><i className="pipeline-legend-blue" />7 student projects</span>
-                  <span><i className="pipeline-legend-gold" />5 general innovations</span>
+                  <span><i className="pipeline-legend-blue" />{splitData.student} student projects</span>
+                  <span><i className="pipeline-legend-gold" />{splitData.general} general innovations</span>
                 </div>
                 <Link to="/submissions" className="pipeline-configure-link">
                   Configure pathway <ArrowRight size={13} />
@@ -219,57 +325,101 @@ export function LiveDashboard({
               </div>
             </div>
             <div className="overview-panel-card">
-              <div style={{ marginBottom: '14px' }}><h2 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--dashboard-ink)', margin: '0 0 3px' }}>Needs attention</h2><p style={{ fontSize: '12px', color: 'var(--dashboard-muted)', margin: 0 }}>{needsAttention.length || 5} items with an open next step</p></div>
+              <div style={{ marginBottom: '14px' }}>
+                <h2 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--dashboard-ink)', margin: '0 0 3px' }}>Needs attention</h2>
+                <p style={{ fontSize: '12px', color: 'var(--dashboard-muted)', margin: 0 }}>
+                  {needsAttention.length
+                    ? `${needsAttention.length} items with an open next step`
+                    : 'No stale items right now'}
+                </p>
+              </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                {(needsAttention.length ? needsAttention : [
-                  { id: '1', title: 'Community Waste-to-Energy Initiative', reason: 'Assessment in progress' },
-                  { id: '2', title: 'Maternal Health Follow-up Platform', reason: 'Updated information requested' },
-                  { id: '3', title: 'Solar-Powered Cold Storage', reason: 'Awaiting sector response' },
-                  { id: '4', title: 'Accessible Market Price Bulletin', reason: 'Assessment in progress' },
-                  { id: '5', title: 'Inclusive Learning Audio Notes', reason: 'Updated information requested' },
-                ]).slice(0, 5).map((item, index) => (
-                  <Link to={item.id?.startsWith?.('na-') ? '/submissions' : item.id ? `/submissions/${item.id}` : '/submissions'} key={item.id} style={{ display: 'flex', alignItems: 'center', width: '100%', padding: '9px 10px', borderRadius: '10px', textDecoration: 'none', color: 'inherit' }}>
+                {needsAttention.length ? needsAttention.slice(0, 5).map((item, index) => (
+                  <Link to={`/submissions/${item.id}`} key={item.id} style={{ display: 'flex', alignItems: 'center', width: '100%', padding: '9px 10px', borderRadius: '10px', textDecoration: 'none', color: 'inherit' }}>
                     <span style={{ width: '26px', height: '26px', borderRadius: '50%', background: 'var(--dashboard-positive-bg)', color: 'var(--dashboard-positive)', fontSize: '11px', fontWeight: 700, display: 'grid', placeItems: 'center', flexShrink: 0, marginRight: '12px' }}>{String(index + 1).padStart(2, '0')}</span>
-                    <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: 'block', fontSize: '13px', color: 'var(--dashboard-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.title}</b><small style={{ display: 'block', fontSize: '11px', color: 'var(--dashboard-muted)', marginTop: '2px' }}>{item.subtext || item.reason}</small></span>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <b style={{ display: 'block', fontSize: '13px', color: 'var(--dashboard-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.title}</b>
+                      <small style={{ display: 'block', fontSize: '11px', color: 'var(--dashboard-muted)', marginTop: '2px' }}>{item.reason}</small>
+                    </span>
                     <ChevronRight size={15} style={{ color: 'var(--dashboard-muted)', flexShrink: 0 }} />
                   </Link>
-                ))}
+                )) : (
+                  <p style={{ fontSize: '12px', color: 'var(--dashboard-muted)', margin: 0 }}>
+                    Cases left untouched for more than 14 days will appear here.
+                  </p>
+                )}
               </div>
             </div>
           </section>
           <section className="overview-bottom-grid" aria-label="Financials, facilities, and activity">
             <div className="overview-panel-card">
-              <h2 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--dashboard-ink)', margin: '0 0 18px' }}>Income (month to date)</h2>
-              <div style={{ fontFamily: 'var(--mak-font-display)', fontSize: '26px', fontWeight: 700, color: 'var(--dashboard-ink)', marginBottom: '18px' }}>{finance?.incomeMonthToDate ?? 'UGX 1.62M'}</div>
-              <div style={{ display: 'flex', alignItems: 'flex-end', gap: '5px', height: '48px' }}>{[35,55,45,75,95,70,85].map((height, index) => <div key={index} style={{ flex: 1, height: `${height}%`, background: index === 6 ? 'var(--mak-gold-500)' : 'var(--dashboard-positive)', borderRadius: '4px' }} />)}</div>
-              <p style={{ fontSize: '12px', color: 'var(--dashboard-muted)', margin: '14px 0 0' }}>4 invoices verified, 1 awaiting bank evidence</p>
+              <h2 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--dashboard-ink)', margin: '0 0 18px' }}>Confirmed income (12 weeks)</h2>
+              <div style={{ fontFamily: 'var(--mak-font-display)', fontSize: '26px', fontWeight: 700, color: 'var(--dashboard-ink)', marginBottom: '18px' }}>
+                {income ? formatUgx(income.totalUgx) : 'Unavailable'}
+              </div>
+              <div style={{ display: 'flex', alignItems: 'flex-end', gap: '5px', height: '48px' }}>
+                {incomeSeries.map((week) => (
+                  <div
+                    key={week.weekStart}
+                    title={`Week of ${week.weekStart}: ${formatUgx(week.incomeUgx)}`}
+                    style={{
+                      flex: 1,
+                      height: `${Math.max(2, (week.incomeUgx / maxIncome) * 100)}%`,
+                      background: week.incomeUgx ? 'var(--dashboard-positive)' : 'var(--dashboard-border)',
+                      borderRadius: '4px',
+                    }}
+                  />
+                ))}
+              </div>
+              <p style={{ fontSize: '12px', color: 'var(--dashboard-muted)', margin: '14px 0 0' }}>
+                {income ? `${income.weeks} weeks of verified payments` : 'Income trend is unavailable.'}
+              </p>
             </div>
             <div className="overview-panel-card">
               <h2 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--dashboard-ink)', margin: '0 0 14px' }}>Facilities right now</h2>
-              {[
-                ['Textile Workshop', 2, 50],
-                ['Telecoms Lab', 3, 75],
-                ['CNC & Carpentry Bay', 1, 25],
-                ['Multimedia Studio A', 0, 0],
-              ].map(([name, count, percent]) => (
-                <div key={name} style={{ marginBottom: '12px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '5px' }}><b style={{ color: 'var(--dashboard-ink)' }}>{name}</b><span style={{ color: 'var(--dashboard-muted)' }}>{count} {count === 1 ? 'booking' : 'bookings'}</span></div>
-                  <div style={{ height: '5px', borderRadius: '999px', background: 'var(--dashboard-border)', overflow: 'hidden' }}><div style={{ height: '100%', width: `${percent}%`, background: percent ? 'var(--dashboard-positive)' : 'transparent', borderRadius: '999px' }} /></div>
+              {facilityRows.length ? facilityRows.map((facility) => (
+                <div key={facility.id} style={{ marginBottom: '12px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '5px' }}>
+                    <b style={{ color: 'var(--dashboard-ink)' }}>{facility.name}</b>
+                    <span style={{ color: 'var(--dashboard-muted)' }}>{facility.count} {facility.count === 1 ? 'booking' : 'bookings'}</span>
+                  </div>
+                  <div style={{ height: '5px', borderRadius: '999px', background: 'var(--dashboard-border)', overflow: 'hidden' }}>
+                    <div style={{ height: '100%', width: `${(facility.count / maxFacilityBookings) * 100}%`, background: facility.count ? 'var(--dashboard-positive)' : 'transparent', borderRadius: '999px' }} />
+                  </div>
                 </div>
-              ))}
+              )) : (
+                <p style={{ fontSize: '12px', color: 'var(--dashboard-muted)', margin: 0 }}>No facilities configured.</p>
+              )}
             </div>
             <div className="overview-panel-card">
               <h2 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--dashboard-ink)', margin: '0 0 14px' }}>Recent activity</h2>
-              {[
-                ['Dr. Miriam Nsubuga', 'recorded a review for', 'Smart Irrigation Monitoring System', '27 Oct · 16:40'],
-                ['Martha Akello', 'forwarded', 'Solar-Powered Cold Storage', '27 Oct · 11:05'],
-                ['Amina Ssemanda', 'set', 'Smart Irrigation Monitoring System', '26 Oct · 14:15'],
-              ].map(([actor, action, target, time]) => (
-                <div key={`${actor}-${target}`} style={{ display: 'flex', gap: '10px', marginBottom: '12px' }}>
+              {activity?.availability === 'AVAILABLE' && activityItems.length ? activityItems.slice(0, 5).map((item) => (
+                <div key={`${item.occurredAt}-${item.actor}-${item.summary}`} style={{ display: 'flex', gap: '10px', marginBottom: '12px' }}>
                   <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--dashboard-positive)', marginTop: '5px', flexShrink: 0 }} />
-                  <div style={{ fontSize: '12px', lineHeight: 1.45 }}><b style={{ color: 'var(--dashboard-ink)' }}>{actor}</b> <span style={{ color: 'var(--dashboard-ink)' }}>{action}</span> <b style={{ color: 'var(--dashboard-ink)' }}>{target}</b><div style={{ fontSize: '11px', color: 'var(--dashboard-muted)', marginTop: '2px' }}>{time}</div></div>
+                  <div style={{ fontSize: '12px', lineHeight: 1.45 }}>
+                    <b style={{ color: 'var(--dashboard-ink)' }}>{item.actor}</b>{' '}
+                    <span style={{ color: 'var(--dashboard-ink)' }}>{item.action}</span>{' '}
+                    <b style={{ color: 'var(--dashboard-ink)' }}>{item.summary}</b>
+                    <div style={{ fontSize: '11px', color: 'var(--dashboard-muted)', marginTop: '2px' }}>{formatActivityTime(item.occurredAt)}</div>
+                  </div>
                 </div>
-              ))}
+              )) : (
+                <p style={{ fontSize: '12px', color: 'var(--dashboard-muted)', margin: 0 }}>
+                  {activity?.availability === 'AVAILABLE'
+                    ? 'No recent activity.'
+                    : activity?.reason ?? 'Recent activity is unavailable.'}
+                </p>
+              )}
+              {equipmentReturns && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', marginTop: '16px', paddingTop: '12px', borderTop: '1px solid var(--dashboard-border)', fontSize: '12px' }}>
+                  <span style={{ color: 'var(--dashboard-muted)' }}>Overdue equipment returns</span>
+                  <b style={{ color: 'var(--dashboard-ink)' }}>
+                    {equipmentReturns.availability === 'AVAILABLE'
+                      ? equipmentReturns.overdueCount ?? 0
+                      : 'Not configured'}
+                  </b>
+                </div>
+              )}
             </div>
           </section>
         </>

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { API_BASE_URL } from '@/services/api-client';
@@ -100,17 +100,48 @@ describe('AdminManagementPage', () => {
     renderPage();
 
     await screen.findByRole('heading', { name: 'Manage departments' });
+    expect(screen.queryByLabelText('Choose a department to edit')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit existing' })).toBeEnabled());
     await user.type(screen.getByLabelText('Department name'), 'Community Health');
     await user.type(screen.getByLabelText('Department notification email'), 'community@unipod.test');
     await user.click(screen.getByRole('button', { name: 'Create department' }));
 
     expect(await screen.findByRole('status')).toHaveTextContent('Department created.');
-    expect(screen.getAllByRole('option', { name: 'Community Health' }).length).toBeGreaterThan(0);
     expect(lastDepartmentBody).toMatchObject({
       name: 'Community Health',
       notificationEmail: 'community@unipod.test',
       active: true,
     });
+    expect(screen.getByLabelText('Department name')).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: 'Edit existing' }));
+    expect(await screen.findByRole('option', { name: 'Community Health' })).toBeInTheDocument();
+  }, 15_000);
+
+  it('requires a department selection to edit and keeps creation as a separate mode', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByRole('heading', { name: 'Manage departments' });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit existing' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'Edit existing' }));
+
+    const departmentSelect = screen.getByLabelText('Choose a department to edit');
+    expect(screen.queryByLabelText('Department name')).not.toBeInTheDocument();
+    expect(screen.getByText('Select a department above to load its current settings.')).toBeInTheDocument();
+    await user.selectOptions(departmentSelect, 'dept-1');
+
+    expect(screen.getByLabelText('Department name')).toHaveValue('Research');
+    await user.clear(screen.getByLabelText('Department name'));
+    await user.type(screen.getByLabelText('Department name'), 'Updated Research');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Department settings saved.');
+    expect(lastDepartmentBody).toMatchObject({ name: 'Updated Research', version: 1 });
+
+    await user.click(screen.getByRole('button', { name: 'Add department' }));
+    expect(screen.queryByLabelText('Choose a department to edit')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Department name')).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Create department' })).toBeInTheDocument();
   }, 15_000);
 
   it('saves permission changes for configurable roles', async () => {
@@ -140,7 +171,9 @@ describe('AdminManagementPage', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent('Sector created.');
     expect(await within(assignmentPanel).findByText('New Textile Sector')).toBeInTheDocument();
-    expect(within(screen.getByLabelText('Existing department')).queryByRole('option', { name: 'New Textile Sector' }))
+    await user.click(screen.getByRole('button', { name: 'Edit existing' }));
+    const departmentSelect = await screen.findByLabelText('Choose a department to edit');
+    expect(within(departmentSelect).queryByRole('option', { name: 'New Textile Sector' }))
       .not.toBeInTheDocument();
   }, 15_000);
 });

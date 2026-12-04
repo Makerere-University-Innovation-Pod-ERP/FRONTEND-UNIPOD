@@ -18,6 +18,21 @@ export const equipmentItemSchema = z.object({
   updatedAt: z.string(),
 });
 
+export const equipmentFaultSchema = z.object({
+  id: z.string(),
+  equipmentId: z.string(),
+  description: z.string(),
+  reportedBy: z.string(),
+  reportedAt: z.string(),
+  repairStatus: z.enum(['OPEN', 'IN_REPAIR', 'RESOLVED']),
+  assignedTo: z.string().nullable(),
+  repairDueAt: z.string().nullable(),
+  repairCostUgx: z.number().nullable(),
+  resolvedAt: z.string().nullable(),
+  resolutionNote: z.string().nullable(),
+  slaBreached: z.boolean(),
+});
+
 export const equipmentApi = {
   async list(token, signal) {
     const data = await request('/operations/equipment', { token, signal });
@@ -42,5 +57,20 @@ export const equipmentApi = {
       signal,
     });
     return equipmentItemSchema.parse(data);
+  },
+
+  async faultHistory(id, token, signal) {
+    const data = await request(`/operations/equipment/${encodeURIComponent(id)}/faults`, { token, signal });
+    return z.array(equipmentFaultSchema).parse(data);
+  },
+
+  async updateRepair(faultId, body, token, signal) {
+    const data = await request(`/operations/equipment/faults/${encodeURIComponent(faultId)}`, {
+      method: 'PATCH',
+      body,
+      token,
+      signal,
+    });
+    return equipmentFaultSchema.parse(data);
   },
 };

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { telecomsApi } from '@/services/telecoms';
 import { backendApi } from '@/services/backend-api';
+import { ApiError } from '@/services/api-client';
 import { useRules } from '@/hooks/useRules';
 
 // Matches every alias the backend's DepartmentSectorNames accepts for this
@@ -278,11 +279,17 @@ export function usePublishedTelecomsRules(token) {
     queryFn: ({ signal }) => backendApi.sectors(token, signal),
     enabled: Boolean(token),
     staleTime: 5 * 60_000,
+    retry: (failureCount, error) =>
+      !(error instanceof ApiError && [401, 403].includes(error.status)) && failureCount < 2,
   });
   const sectorList = Array.isArray(sectors.data) ? sectors.data : sectors.data?.items ?? [];
   const telecomsSectorIds = sectorList.filter((sector) => TELECOMS_SECTOR_NAME.test(sector.name ?? '')).map((sector) => sector.id);
   const published = (rules.data ?? []).filter(
     (rule) => rule.published && rule.scope === 'SECTOR' && telecomsSectorIds.includes(rule.scopeId),
   );
-  return { isLoading: rules.isLoading || sectors.isLoading, rules: published };
+  return {
+    isLoading: rules.isLoading || sectors.isLoading,
+    error: rules.error || sectors.error,
+    rules: published,
+  };
 }

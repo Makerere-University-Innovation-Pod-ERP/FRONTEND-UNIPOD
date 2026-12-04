@@ -1,13 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { rulesApi } from '@/services/rules';
+import { ApiError } from '@/services/api-client';
 
 const RULES_KEY = ['rules', 'list'];
+const shouldRetryRulesQuery = (failureCount, error) =>
+  !(error instanceof ApiError && [401, 403].includes(error.status)) && failureCount < 2;
 
 export function useRules(token) {
   return useQuery({
     queryKey: RULES_KEY,
     queryFn: () => rulesApi.list(token),
     enabled: Boolean(token),
+    retry: shouldRetryRulesQuery,
   });
 }
 

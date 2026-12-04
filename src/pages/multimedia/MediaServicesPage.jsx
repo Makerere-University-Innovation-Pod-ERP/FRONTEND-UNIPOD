@@ -1,8 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { X, Calendar, MapPin, User, FileText, ArrowRight, Lock } from 'lucide-react';
-import { useMediaOverview, useUpdateMediaStatus } from '@/hooks/useMedia';
+import {
+  useMediaOverview,
+  useMediaQuoteOptions,
+  useQuoteMediaRequest,
+  useUpdateMediaStatus,
+} from '@/hooks/useMedia';
 import { nextMediaStep } from '@/lib/media';
+import { ErrorBanner, Loading } from './shared';
 
 const COLUMNS = [
   { key: 'REQUESTED', label: 'REQUESTED' },
@@ -10,68 +16,39 @@ const COLUMNS = [
   { key: 'IN_PRODUCTION', label: 'IN PRODUCTION' },
   { key: 'DELIVERED', label: 'DELIVERED' },
 ];
+const PAYMENT_LABEL = {
+  NOT_REQUESTED: 'No invoice issued',
+  AWAITING_PROOF: 'Awaiting payment proof',
+  PROOF_SUBMITTED: 'Awaiting Finance review',
+  CONFIRMED: 'Finance verified',
+  REJECTED: 'Payment proof rejected',
+  FREE: 'Free service',
+};
 
-const FALLBACK_REQUESTS = [
-  {
-    id: 'media-req-1',
-    title: 'Podcast — Innovation Spotlight Ep.12',
-    studio: '—',
-    assignee: 'Grace Namuli',
-    status: 'REQUESTED',
-    date: '31 Oct · 11:00',
-    description: 'Weekly spotlight conversation covering student and general innovations under review.',
-    payment: { status: 'AWAITING_PROOF' },
-  },
-  {
-    id: 'media-req-2',
-    title: 'Product photography — Harvesting Kit',
-    studio: 'Multimedia Studio A',
-    assignee: 'Katia Birungi',
-    status: 'SCHEDULED',
-    date: '2 Nov · 14:00',
-    description: 'High-resolution still photography for refined agricultural harvesting kit prototypes.',
-    payment: { status: 'CONFIRMED' },
-  },
-  {
-    id: 'media-req-3',
-    title: 'Promo filming — UNIPOD Open Day',
-    studio: 'Multimedia Studio B',
-    assignee: 'Katia Birungi',
-    status: 'IN_PRODUCTION',
-    date: '30 Oct · 10:30',
-    description: 'B-roll footage and promotional trailers for Makerere UNIPOD annual open day.',
-    payment: { status: 'CONFIRMED' },
-  },
-  {
-    id: 'media-req-4',
-    title: 'Docuseries — Heritage Project ep.2',
-    studio: 'Multimedia Studio B',
-    assignee: 'Daniel Kato',
-    status: 'IN_PRODUCTION',
-    date: '1 Nov · 15:00',
-    description: 'Documentary production documenting indigenous innovation archives and cultural heritage.',
-    payment: { status: 'CONFIRMED' },
-  },
-  {
-    id: 'media-req-5',
-    title: 'Partner MOU signing coverage',
-    studio: 'Multimedia Studio A',
-    assignee: 'Katia Birungi',
-    status: 'DELIVERED',
-    date: '28 Oct · 16:00',
-    description: 'Official video and photo coverage of multilateral UNDP partnership agreement.',
-    payment: { status: 'CONFIRMED' },
-  },
-];
+function formatSchedule(value) {
+  if (!value) return '';
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return parsed.toLocaleString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
 
 export function MediaServicesPage({ token }) {
-  const { data: overview } = useMediaOverview(token);
+  const { data: overview, isLoading, error } = useMediaOverview(token);
   const [searchParams] = useSearchParams();
   const updateStatus = useUpdateMediaStatus(token);
+  const quoteRequest = useQuoteMediaRequest(token);
   const [selectedRequest, setSelectedRequest] = useState(null);
+  const [showQuoteForm, setShowQuoteForm] = useState(false);
+  const [selectedPriceItemId, setSelectedPriceItemId] = useState('');
   const linkedRequestId = searchParams.get('request');
+  const quoteOptions = useMediaQuoteOptions(token, showQuoteForm);
 
-  const allRequests = overview?.requests ?? FALLBACK_REQUESTS;
+  const allRequests = overview?.requests ?? [];
   useEffect(() => {
     if (!linkedRequestId || !overview) return;
     const request = overview.requests.find((item) => item.id === linkedRequestId);
@@ -92,6 +69,38 @@ export function MediaServicesPage({ token }) {
     );
   };
 
+  const selectedStep = selectedRequest ? nextMediaStep(selectedRequest) : null;
+  const selectedSchedule = selectedRequest ? formatSchedule(selectedRequest.date) : '';
+
+  const handleQuote = () => {
+    if (!selectedRequest || !selectedPriceItemId) return;
+    quoteRequest.mutate(
+      { id: selectedRequest.id, priceListItemId: selectedPriceItemId },
+      {
+        onSuccess: (result) => {
+          setSelectedRequest((prev) => (prev ? {
+            ...prev,
+            quotedPriceUgx: result.request.quotedPriceUgx,
+            paymentExempt: result.request.paymentExempt,
+            payment: { status: result.paymentStatus },
+          } : null));
+          setShowQuoteForm(false);
+        },
+      },
+    );
+  };
+
+  const openRequest = (request) => {
+    setSelectedRequest(request);
+    setShowQuoteForm(false);
+    setSelectedPriceItemId('');
+  };
+  const closeRequest = () => {
+    setSelectedRequest(null);
+    setShowQuoteForm(false);
+    setSelectedPriceItemId('');
+  };
+
   return (
     <div className="live-page page-enter">
       <div className="live-page-heading">
@@ -102,79 +111,142 @@ export function MediaServicesPage({ token }) {
         </div>
       </div>
 
-      <section className="ops-board" aria-label="Media Services Kanban board">
-        {COLUMNS.map((column) => {
-          const items = allRequests.filter((item) => item.status === column.key);
-          return (
-            <div key={column.key} className="ops-column">
-              <div className="ops-column-head">
-                <b>{column.label}</b>
-                <span>{items.length}</span>
+      <ErrorBanner error={error} fallback="Could not load media requests." />
+
+      {isLoading ? (
+        <Loading label="Loading media requests…" variant="board" />
+      ) : !error && (
+        <section className="ops-board" aria-label="Media Services Kanban board">
+          {COLUMNS.map((column) => {
+            const items = allRequests.filter((item) => item.status === column.key);
+            return (
+              <div key={column.key} className="ops-column">
+                <div className="ops-column-head">
+                  <b>{column.label}</b>
+                  <span>{items.length}</span>
+                </div>
+                {items.length === 0 && <p className="ops-column-empty">Nothing here.</p>}
+                {items.map((item) => (
+                  <article
+                    key={item.id}
+                    data-testid={`media-card-${item.id}`}
+                    onClick={() => openRequest(item)}
+                    className="ops-card"
+                  >
+                    <h2>{item.title}</h2>
+                    <p>{item.studio && item.studio.trim() ? item.studio : 'Not set'}</p>
+                    <p>{item.assignee || 'Unassigned'}</p>
+                  </article>
+                ))}
               </div>
-              {items.length === 0 && <p className="ops-column-empty">Nothing here.</p>}
-              {items.map((item) => (
-                <article
-                  key={item.id}
-                  data-testid={`media-card-${item.id}`}
-                  onClick={() => setSelectedRequest(item)}
-                  className="ops-card"
-                >
-                  <h2>{item.title}</h2>
-                  <p>{item.studio && item.studio.trim() ? item.studio : '—'}</p>
-                  <p>{item.assignee}</p>
-                </article>
-              ))}
-            </div>
-          );
-        })}
-      </section>
+            );
+          })}
+        </section>
+      )}
 
       {selectedRequest && (
-        <div role="dialog" aria-modal="true" className="ops-modal-overlay" onClick={() => setSelectedRequest(null)}>
+        <div role="dialog" aria-modal="true" className="ops-modal-overlay" onClick={closeRequest}>
           <div className="ops-modal" onClick={(event) => event.stopPropagation()}>
             <div className="ops-modal-head">
               <div>
                 <span className="ops-modal-eyebrow">Media Request</span>
                 <h3>{selectedRequest.title}</h3>
               </div>
-              <button type="button" onClick={() => setSelectedRequest(null)} className="ops-modal-close" aria-label="Close">
+              <button type="button" onClick={closeRequest} className="ops-modal-close" aria-label="Close">
                 <X size={16} />
               </button>
             </div>
 
             <div className="ops-modal-facts">
-              <div className="ops-modal-fact"><User size={14} color="var(--muted)" /><span><strong>Assignee:</strong> {selectedRequest.assignee}</span></div>
-              <div className="ops-modal-fact"><MapPin size={14} color="var(--muted)" /><span><strong>Studio / Venue:</strong> {selectedRequest.studio || '—'}</span></div>
-              {selectedRequest.date && (
-                <div className="ops-modal-fact"><Calendar size={14} color="var(--muted)" /><span><strong>Scheduled Slot:</strong> {selectedRequest.date}</span></div>
+              <div className="ops-modal-fact">
+                <User size={14} color="var(--muted)" />
+                <span><strong>Assignee:</strong> {selectedRequest.assignee || 'Unassigned'}</span>
+              </div>
+              <div className="ops-modal-fact">
+                <MapPin size={14} color="var(--muted)" />
+                <span><strong>Studio / Venue:</strong> {selectedRequest.studio || 'Not set'}</span>
+              </div>
+              {selectedSchedule && (
+                <div className="ops-modal-fact">
+                  <Calendar size={14} color="var(--muted)" />
+                  <span><strong>Scheduled Slot:</strong> {selectedSchedule}</span>
+                </div>
               )}
-              <div className="ops-modal-fact"><FileText size={14} color="var(--muted)" /><span><strong>Stage:</strong> {selectedRequest.status.replace('_', ' ')}</span></div>
+              <div className="ops-modal-fact">
+                <FileText size={14} color="var(--muted)" />
+                <span><strong>Stage:</strong> {selectedRequest.status.replace('_', ' ')}</span>
+              </div>
+              <div className="ops-modal-fact">
+                <Lock size={14} color="var(--muted)" />
+                <span><strong>Payment:</strong> {PAYMENT_LABEL[selectedRequest.payment?.status] ?? PAYMENT_LABEL.NOT_REQUESTED}</span>
+              </div>
+              {selectedRequest.quotedPriceUgx != null && (
+                <div className="ops-modal-fact">
+                  <FileText size={14} color="var(--muted)" />
+                  <span><strong>Quote:</strong> UGX {selectedRequest.quotedPriceUgx.toLocaleString()}</span>
+                </div>
+              )}
             </div>
 
             {selectedRequest.description && <p className="ops-modal-desc">{selectedRequest.description}</p>}
 
-            {(() => {
-              const step = nextMediaStep(selectedRequest);
-              return (
-                <div className="ops-modal-actions">
-                  <button type="button" className="btn btn-outline" onClick={() => setSelectedRequest(null)}>Close</button>
-                  {step && (
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      disabled={Boolean(step.blockedReason)}
-                      title={step.blockedReason ?? undefined}
-                      onClick={() => handleAdvanceStatus(selectedRequest)}
-                    >
-                      {step.blockedReason ? <Lock size={14} /> : <ArrowRight size={14} />}
-                      {step.label}
-                    </button>
+            <div className="ops-modal-actions">
+              <button type="button" className="btn btn-outline" onClick={closeRequest}>Close</button>
+              {selectedRequest.quotedPriceUgx == null && !showQuoteForm && (
+                <button type="button" className="btn btn-outline" onClick={() => setShowQuoteForm(true)}>
+                  Create quote
+                </button>
+              )}
+              {selectedStep && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={Boolean(selectedStep.blockedReason) || updateStatus.isPending}
+                  title={selectedStep.blockedReason ?? undefined}
+                  onClick={() => handleAdvanceStatus(selectedRequest)}
+                >
+                  {selectedStep.blockedReason ? <Lock size={14} /> : <ArrowRight size={14} />}
+                  {selectedStep.label}
+                </button>
+              )}
+            </div>
+            {showQuoteForm && (
+              <div className="form-field" style={{ marginTop: 16 }}>
+                <label htmlFor="media-quote-item">Configured Multimedia rate</label>
+                <select
+                  id="media-quote-item"
+                  value={selectedPriceItemId}
+                  onChange={(event) => setSelectedPriceItemId(event.target.value)}
+                  disabled={quoteOptions.isPending}
+                >
+                  <option value="">Select a configured rate</option>
+                  {(quoteOptions.data ?? []).map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.service} — UGX {item.priceUgx.toLocaleString()} {item.priceUgx === 0 ? '(Free)' : ''}
+                    </option>
+                  ))}
+                  {quoteOptions.isSuccess && quoteOptions.data.length === 0 && (
+                    <option value="" disabled>No active Multimedia rates are configured</option>
                   )}
-                </div>
-              );
-            })()}
-            {nextMediaStep(selectedRequest)?.blockedReason && (
-              <p className="live-note" style={{ marginTop: 8 }}>{nextMediaStep(selectedRequest).blockedReason}</p>
+                </select>
+                <p className="live-note">Rates are configured by Finance. A zero rate is explicitly free; paid quotes create an invoice for the submitter.</p>
+                {quoteOptions.error && <p role="alert">{quoteOptions.error.message}</p>}
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={!selectedPriceItemId || quoteRequest.isPending}
+                  onClick={handleQuote}
+                >
+                  {quoteRequest.isPending ? 'Creating…' : 'Issue quote'}
+                </button>
+                {quoteRequest.error && <p role="alert">{quoteRequest.error.message}</p>}
+              </div>
+            )}
+            {selectedStep?.blockedReason && (
+              <p className="live-note" style={{ marginTop: 8 }}>{selectedStep.blockedReason}</p>
+            )}
+            {updateStatus.error && (
+              <p className="live-note" style={{ marginTop: 8 }} role="alert">{updateStatus.error.message}</p>
             )}
           </div>
         </div>
@@ -182,4 +254,3 @@ export function MediaServicesPage({ token }) {
     </div>
   );
 }
-

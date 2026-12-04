@@ -123,6 +123,34 @@
   border-bottom:1px solid var(--border-soft);
 }
 .management-page .management-panel-title{display:flex;align-items:center;gap:14px;min-width:0}
+.management-page .management-department-heading{align-items:center}
+.management-page .management-department-actions{
+  display:flex;
+  flex:none;
+  align-items:center;
+  gap:8px;
+}
+.management-page .management-department-actions .btn{
+  min-height:40px;
+  padding:0 14px;
+  border-radius:10px;
+  font-size:10px;
+}
+.management-page .management-department-select{
+  max-width:560px;
+  margin-bottom:16px;
+}
+.management-page .management-department-prompt{
+  max-width:700px;
+  margin:0;
+  padding:12px 14px;
+  border:1px dashed var(--border);
+  border-radius:11px;
+  background:var(--surface-raised);
+  color:var(--muted);
+  font-size:11px;
+  line-height:1.55;
+}
 .management-page .management-panel-icon{
   display:grid;
   place-items:center;
@@ -936,6 +964,9 @@
 @media(max-width:720px){
   .management-page .management-panel{padding:20px 16px;border-radius:14px}
   .management-page .management-panel::before{width:3px}
+  .management-page .management-department-heading{align-items:stretch;flex-direction:column}
+  .management-page .management-department-actions{width:100%}
+  .management-page .management-department-actions .btn{flex:1;justify-content:center}
   .management-page .management-panel .management-table{min-width:880px}
   .management-page .management-directory-toolbar{align-items:stretch;flex-direction:column}
   .management-page .management-directory-toolbar .management-search{max-width:none}

@@ -1,11 +1,90 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
+import { mediaApi, mediaRequestSchema } from '@/services/media';
 import { MediaServicesPage } from './MediaServicesPage';
 
-function renderPage() {
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+const requests = [
+  {
+    id: 'media-req-1',
+    title: 'Podcast – Innovation Spotlight Ep.12',
+    studio: null,
+    assignee: 'Grace Namuli',
+    status: 'REQUESTED',
+    date: '2026-10-31T11:00:00+03:00',
+    description: 'Weekly spotlight conversation covering student and general innovations under review.',
+    payment: { status: 'AWAITING_PROOF' },
+  },
+  {
+    id: 'media-req-2',
+    title: 'Product photography – Harvesting Kit',
+    studio: 'Multimedia Studio A',
+    assignee: 'Katia Birungi',
+    status: 'SCHEDULED',
+    date: '2026-11-02T14:00:00+03:00',
+    description: 'High-resolution still photography for refined agricultural harvesting kit prototypes.',
+    payment: { status: 'CONFIRMED' },
+  },
+  {
+    id: 'media-req-3',
+    title: 'Promo filming – UNIPOD Open Day',
+    studio: 'Multimedia Studio B',
+    assignee: 'Katia Birungi',
+    status: 'IN_PRODUCTION',
+    date: '2026-10-30T10:30:00+03:00',
+    description: 'B-roll footage and promotional trailers for Makerere UNIPOD annual open day.',
+    payment: { status: 'CONFIRMED' },
+  },
+  {
+    id: 'media-req-4',
+    title: 'Docuseries – Heritage Project ep.2',
+    studio: 'Multimedia Studio B',
+    assignee: 'Daniel Kato',
+    status: 'IN_PRODUCTION',
+    date: '2026-11-01T15:00:00+03:00',
+    description: 'Documentary production documenting indigenous innovation archives and cultural heritage.',
+    payment: { status: 'CONFIRMED' },
+  },
+  {
+    id: 'media-req-5',
+    title: 'Partner MOU signing coverage',
+    studio: 'Multimedia Studio A',
+    assignee: 'Katia Birungi',
+    status: 'DELIVERED',
+    date: '2026-10-28T16:00:00+03:00',
+    description: 'Official video and photo coverage of multilateral UNDP partnership agreement.',
+    payment: { status: 'CONFIRMED' },
+  },
+];
+
+const REQUEST_SHAPE = {
+  id: 'media-request-shape',
+  title: 'Media request shape',
+  studio: null,
+  assignee: '',
+  status: 'REQUESTED',
+  payment: { status: 'FREE' },
+};
+
+function overviewOf(items) {
+  return {
+    requestedCount: items.filter((item) => item.status === 'REQUESTED').length,
+    scheduledCount: items.filter((item) => item.status === 'SCHEDULED').length,
+    inProductionCount: items.filter((item) => item.status === 'IN_PRODUCTION').length,
+    deliveredCount: items.filter((item) => item.status === 'DELIVERED').length,
+    requests: items,
+  };
+}
+
+function renderPage(items = requests) {
+  vi.spyOn(mediaApi, 'getOverview').mockResolvedValue(overviewOf(items));
+  vi.spyOn(mediaApi, 'updateRequestStatus').mockResolvedValue({});
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: { retry: false },
@@ -22,6 +101,10 @@ function renderPage() {
 }
 
 describe('MediaServicesPage', () => {
+  it('accepts the media board request shape including derived payment status', () => {
+    expect(mediaRequestSchema.parse(REQUEST_SHAPE)).toEqual(REQUEST_SHAPE);
+  });
+
   it('renders page heading, eyebrow and subtitle matching the design', async () => {
     renderPage();
 
@@ -41,24 +124,20 @@ describe('MediaServicesPage', () => {
     expect(screen.getByText('DELIVERED')).toBeInTheDocument();
   });
 
-  it('renders all media request cards exactly matching the screenshot', async () => {
+  it('renders media request cards from the backend board', async () => {
     renderPage();
 
-    // Column 1: REQUESTED
-    expect(await screen.findByText('Podcast — Innovation Spotlight Ep.12')).toBeInTheDocument();
+    expect(await screen.findByText('Podcast – Innovation Spotlight Ep.12')).toBeInTheDocument();
     expect(screen.getByText('Grace Namuli')).toBeInTheDocument();
 
-    // Column 2: SCHEDULED
-    expect(screen.getByText('Product photography — Harvesting Kit')).toBeInTheDocument();
+    expect(screen.getByText('Product photography – Harvesting Kit')).toBeInTheDocument();
     expect(screen.getAllByText('Multimedia Studio A').length).toBeGreaterThanOrEqual(1);
 
-    // Column 3: IN PRODUCTION
-    expect(screen.getByText('Promo filming — UNIPOD Open Day')).toBeInTheDocument();
-    expect(screen.getByText('Docuseries — Heritage Project ep.2')).toBeInTheDocument();
+    expect(screen.getByText('Promo filming – UNIPOD Open Day')).toBeInTheDocument();
+    expect(screen.getByText('Docuseries – Heritage Project ep.2')).toBeInTheDocument();
     expect(screen.getAllByText('Multimedia Studio B').length).toBe(2);
     expect(screen.getByText('Daniel Kato')).toBeInTheDocument();
 
-    // Column 4: DELIVERED
     expect(screen.getByText('Partner MOU signing coverage')).toBeInTheDocument();
     expect(screen.getAllByText('Katia Birungi').length).toBe(3);
   });
@@ -68,6 +147,27 @@ describe('MediaServicesPage', () => {
     renderPage();
 
     await user.click(await screen.findByTestId('media-card-media-req-1'));
+    const advance = await screen.findByRole('button', { name: /move to scheduled/i });
+
+    expect(advance).toBeDisabled();
+    expect(screen.getByText('A request can only be scheduled once Finance confirms payment.')).toBeInTheDocument();
+  });
+
+  it('blocks scheduling when the backend omits payment data', async () => {
+    const user = userEvent.setup();
+    renderPage([
+      ...requests,
+      {
+        id: 'media-req-6',
+        title: 'Studio tour',
+        studio: 'Multimedia Studio A',
+        assignee: 'Grace Namuli',
+        status: 'REQUESTED',
+        description: 'Behind-the-scenes tour of the multimedia studio.',
+      },
+    ]);
+
+    await user.click(await screen.findByTestId('media-card-media-req-6'));
     const advance = await screen.findByRole('button', { name: /move to scheduled/i });
 
     expect(advance).toBeDisabled();
@@ -87,5 +187,24 @@ describe('MediaServicesPage', () => {
     const dialog = screen.getByRole('dialog');
     await waitFor(() => expect(within(dialog).getByText(/in production/i)).toBeInTheDocument());
   });
-});
 
+  it('lets staff issue a configured zero-rate quote and schedule the explicitly free request', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(mediaApi, 'getQuoteOptions').mockResolvedValue([
+      { id: '00000000-0000-4000-8000-000000000001', service: 'Student photography', unit: 'PER_SESSION', priceUgx: 0, status: 'ACTIVE' },
+    ]);
+    vi.spyOn(mediaApi, 'quoteRequest').mockResolvedValue({
+      request: { quotedPriceUgx: 0, paymentExempt: true },
+      paymentStatus: 'FREE',
+    });
+    renderPage();
+
+    await user.click(await screen.findByTestId('media-card-media-req-1'));
+    await user.click(screen.getByRole('button', { name: /create quote/i }));
+    await user.selectOptions(await screen.findByLabelText(/configured multimedia rate/i), '00000000-0000-4000-8000-000000000001');
+    await user.click(screen.getByRole('button', { name: /issue quote/i }));
+
+    expect(await screen.findByText('Free service')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /move to scheduled/i })).toBeEnabled();
+  });
+});

@@ -10,7 +10,7 @@ function renderPage() {
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <EquipmentListPage token="mock-token" />
+        <EquipmentListPage token="mock-token" roles={['ROLE_MULTIMEDIA_OFFICER']} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -38,14 +38,27 @@ describe('EquipmentListPage', () => {
     expect(await screen.findByRole('link', { name: /take equipment out/i })).toHaveAttribute('href', '/multimedia/equipment/lending');
   });
 
-  it('marks a faulty item working through the mock API', async () => {
+  it('tracks assignment and resolves a fault through its repair history', async () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(await screen.findByRole('button', { name: /mark working/i }));
-
     const equipmentRow = await screen.findByRole('row', { name: /aputure 120d ii led light kit/i });
-    expect(within(equipmentRow).getByText('Available')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /mark working/i })).not.toBeInTheDocument();
-  });
+    await user.click(within(equipmentRow).getByRole('button', { name: /repair history/i }));
+    const history = await screen.findByRole('region', { name: /equipment repair history/i });
+    expect(await within(history).findByText('Ballast flickers intermittently.')).toBeInTheDocument();
+
+    await user.selectOptions(within(history).getByLabelText(/repair status/i), 'IN_REPAIR');
+    await user.type(within(history).getByLabelText(/assigned technician/i), 'Jamie Repair');
+    await user.click(within(history).getByRole('button', { name: /update repair/i }));
+    expect(await within(history).findByText('IN REPAIR')).toBeInTheDocument();
+    expect(within(history).getByText('Jamie Repair')).toBeInTheDocument();
+
+    await user.selectOptions(within(history).getByLabelText(/repair status/i), 'RESOLVED');
+    await user.type(within(history).getByLabelText(/resolution note/i), 'Replaced ballast.');
+    await user.click(within(history).getByRole('button', { name: /update repair/i }));
+
+    expect(await within(history).findByText('RESOLVED')).toBeInTheDocument();
+    expect(await within(equipmentRow).findByText('Available')).toBeInTheDocument();
+    expect(within(history).getByText('Replaced ballast.')).toBeInTheDocument();
+  }, 15000);
 });

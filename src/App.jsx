@@ -173,7 +173,7 @@ function AuthenticatedApp({
   const canMultimedia = isMultimediaOfficer(session.roles);
   const isAdministrator = session.roles.includes('ROLE_ADMINISTRATOR');
   const canManageEquipment = isAdministrator || session.roles.includes('ROLE_DEPARTMENT_COORDINATOR');
-  const canReadTraining = session.roles.some((role) => TRAINING_READ_ROLES.has(role));
+  const canReadTraining = canMultimedia || session.roles.some((role) => TRAINING_READ_ROLES.has(role));
   const canReadPartners = session.roles.some((role) => [
     'ROLE_ADMINISTRATOR',
     'ROLE_DEPARTMENT_COORDINATOR',
@@ -228,7 +228,7 @@ function AuthenticatedApp({
     ? <Page token={session.accessToken} onUnauthorized={onLogout} />
     : <AccessRestricted label="Equipment management access is required." />);
   const multimediaEquipment = (Page) => (canMultimedia || canManageEquipment
-    ? <Page token={session.accessToken} onUnauthorized={onLogout} />
+    ? <Page token={session.accessToken} roles={session.roles} onUnauthorized={onLogout} />
     : <AccessRestricted label="Equipment management access is required." />);
   const textileEquipment = (Page) => (canTextile || canManageEquipment
     ? <Page token={session.accessToken} onUnauthorized={onLogout} />

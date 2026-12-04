@@ -19,6 +19,30 @@ export function useTrainingDepartments(token) {
   });
 }
 
+export function useTrainingInstructorAvailability(token, enabled) {
+  return useQuery({
+    queryKey: ['training', 'instructor-availability'],
+    queryFn: ({ signal }) => trainingApi.instructorAvailability(token, signal),
+    enabled,
+  });
+}
+
+export function useCreateInstructorAvailability(token) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body) => trainingApi.createInstructorAvailability(body, token),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['training', 'instructor-availability'] }),
+  });
+}
+
+export function useDeleteInstructorAvailability(token) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id) => trainingApi.deleteInstructorAvailability(id, token),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['training', 'instructor-availability'] }),
+  });
+}
+
 function useSessionUpdater() {
   const queryClient = useQueryClient();
   return (updatedSession) => {

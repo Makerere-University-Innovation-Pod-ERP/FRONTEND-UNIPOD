@@ -17,6 +17,26 @@ export function useMediaRequests(token) {
   });
 }
 
+export function useMediaQuoteOptions(token, enabled) {
+  return useQuery({
+    queryKey: ['media', 'quote-options'],
+    queryFn: ({ signal }) => mediaApi.getQuoteOptions(token, signal),
+    enabled,
+  });
+}
+
+export function useQuoteMediaRequest(token) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, priceListItemId }) => mediaApi.quoteRequest(id, priceListItemId, token),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: MEDIA_OVERVIEW_KEY });
+      queryClient.invalidateQueries({ queryKey: ['media', 'requests'] });
+    },
+  });
+}
+
 export function useUpdateMediaStatus(token) {
   const queryClient = useQueryClient();
 

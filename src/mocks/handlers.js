@@ -13,7 +13,7 @@ import { coordinatorHandlers, coordinatorMockUsers } from './coordinator-handler
 import { initialMentorshipFollowUps, initialTrainingSessions } from './fixtures/training';
 import { initialMediaRequests } from './fixtures/media';
 import { transitionError as mediaTransitionError } from '@/lib/media';
-import { initialEquipment } from './fixtures/equipment';
+import { initialEquipment, initialEquipmentFaults } from './fixtures/equipment';
 import {
   initialBookings,
   initialFacilities,
@@ -57,6 +57,15 @@ const mockUsers = {
 
 let trainingSessions = [...initialTrainingSessions];
 let mentorshipFollowUps = [...initialMentorshipFollowUps];
+let instructorAvailability = [{
+  id: 'availability-katia-thursday',
+  facilitator: 'Katia Birungi',
+  dayOfWeek: 'THURSDAY',
+  startsAt: '09:00',
+  endsAt: '17:00',
+  effectiveFrom: '2026-01-01',
+  effectiveTo: null,
+}];
 
 function trainingProblem(status, detail) {
   return HttpResponse.json({ status, detail }, { status });
@@ -88,6 +97,7 @@ function updateTrainingParticipant(sessionId, participantId, change) {
 }
 let mediaRequests = [...initialMediaRequests];
 let multimediaEquipment = [...initialEquipment];
+let multimediaEquipmentFaults = [...initialEquipmentFaults];
 let facilities = [...initialFacilities];
 const CNC_STAGES = ['NEW', 'QUOTED', 'PAYMENT_GATE', 'SCHEDULED', 'IN_PRODUCTION', 'READY', 'COLLECTED'];
 let bookings = [...initialBookings];
@@ -1111,6 +1121,24 @@ export const handlers = [
     });
   }),
 
+  http.get(`${API_BASE_URL}/operations/training/instructor-availability`, () =>
+    HttpResponse.json(instructorAvailability)),
+
+  http.post(`${API_BASE_URL}/operations/training/instructor-availability`, async ({ request }) => {
+    const body = await request.json();
+    if (!body.facilitator || !body.dayOfWeek || !body.startsAt || !body.endsAt || !body.effectiveFrom) {
+      return trainingProblem(400, 'Instructor availability details are required.');
+    }
+    const created = { id: `availability-${Date.now()}`, ...body };
+    instructorAvailability = [...instructorAvailability, created];
+    return HttpResponse.json(created, { status: 201 });
+  }),
+
+  http.delete(`${API_BASE_URL}/operations/training/instructor-availability/:id`, ({ params }) => {
+    instructorAvailability = instructorAvailability.filter((item) => item.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
   http.get(`${API_BASE_URL}/operations/training/sessions/:id`, ({ params }) => {
     const session = trainingSessions.find((s) => s.id === params.id);
     return session ? HttpResponse.json(session) : trainingProblem(404, 'Training session not found.');
@@ -1122,6 +1150,7 @@ export const handlers = [
       return trainingProblem(400, 'The session request is invalid.');
     }
     const starts = new Date(body.date);
+    const fee = body.fee ?? 0;
     const newSession = {
       id: `ts-${Date.now()}`,
       title: body.title,
@@ -1135,7 +1164,12 @@ export const handlers = [
       description: body.description ?? null,
       participants: [],
       departmentId: body.departmentId,
-      fee: body.fee ?? 0,
+      fee,
+      studentFee: body.studentFee ?? fee,
+      publicFee: body.publicFee ?? fee,
+      track: body.track ?? 'OTHER',
+      modules: body.modules ?? '',
+      certificateTitle: body.certificateTitle ?? null,
       safetyCourse: Boolean(body.safetyCourse),
       published: body.publish !== false,
     };
@@ -1149,6 +1183,10 @@ export const handlers = [
       const active = session.participants.filter((p) => p.status !== 'CANCELLED');
       if (active.length >= session.capacity) return { error: 'This session is full.' };
       if (active.some((p) => p.regNumber === body.regNumber)) return { error: 'This registration number is already signed up.' };
+      const participantType = body.participantType ?? 'STUDENT';
+      const fee = participantType === 'STUDENT'
+        ? (session.studentFee ?? session.fee ?? 0)
+        : (session.publicFee ?? session.fee ?? 0);
       const added = {
         id: `p-${Date.now()}`,
         name: body.name,
@@ -1156,7 +1194,9 @@ export const handlers = [
         department: body.department,
         contactEmail: body.contactEmail ?? null,
         userId: null,
-        status: session.fee > 0 ? 'PENDING_PAYMENT' : 'CONFIRMED',
+        participantType,
+        fee,
+        status: fee > 0 ? 'PENDING_PAYMENT' : 'CONFIRMED',
         attendance: 'UNMARKED',
         passed: false,
         passedAt: null,
@@ -1237,6 +1277,56 @@ export const handlers = [
     return HttpResponse.json(multimediaEquipment);
   }),
 
+  http.get(`${API_BASE_URL}/operations/equipment/:id/faults`, ({ params }) => {
+    if (!multimediaEquipment.some((item) => item.id === params.id)) return new HttpResponse(null, { status: 404 });
+    return HttpResponse.json(multimediaEquipmentFaults
+      .filter((fault) => fault.equipmentId === params.id)
+      .sort((a, b) => b.reportedAt.localeCompare(a.reportedAt)));
+  }),
+
+  http.patch(`${API_BASE_URL}/operations/equipment/faults/:faultId`, async ({ params, request }) => {
+    const body = await request.json();
+    const faultIndex = multimediaEquipmentFaults.findIndex((fault) => fault.id === params.faultId);
+    if (faultIndex === -1) return new HttpResponse(null, { status: 404 });
+    const current = multimediaEquipmentFaults[faultIndex];
+    if (current.repairStatus === 'RESOLVED') {
+      return HttpResponse.json({ message: 'A resolved fault report cannot be changed.' }, { status: 409 });
+    }
+    if (body.status === 'IN_REPAIR' && !String(body.assignedTo ?? current.assignedTo ?? '').trim()) {
+      return HttpResponse.json({ message: 'Assign a technician before starting the repair.' }, { status: 400 });
+    }
+    if (body.status === 'RESOLVED' && !String(body.resolutionNote ?? '').trim()) {
+      return HttpResponse.json({ message: 'A resolution note is required to close the repair.' }, { status: 400 });
+    }
+    const resolved = body.status === 'RESOLVED';
+    const updated = {
+      ...current,
+      repairStatus: body.status,
+      assignedTo: body.assignedTo ?? current.assignedTo,
+      repairDueAt: body.repairDueAt ?? current.repairDueAt,
+      repairCostUgx: body.repairCostUgx ?? current.repairCostUgx,
+      resolvedAt: resolved ? new Date().toISOString() : current.resolvedAt,
+      resolutionNote: resolved ? body.resolutionNote.trim() : current.resolutionNote,
+      slaBreached: !resolved && Boolean(body.repairDueAt ?? current.repairDueAt)
+        && new Date(body.repairDueAt ?? current.repairDueAt) < new Date(),
+    };
+    multimediaEquipmentFaults[faultIndex] = updated;
+    if (resolved && !multimediaEquipmentFaults.some((fault) => (
+      fault.equipmentId === current.equipmentId && fault.repairStatus !== 'RESOLVED'
+    ))) {
+      const equipmentIndex = multimediaEquipment.findIndex((item) => item.id === current.equipmentId);
+      if (equipmentIndex !== -1) {
+        multimediaEquipment[equipmentIndex] = {
+          ...multimediaEquipment[equipmentIndex],
+          state: 'AVAILABLE',
+          note: updated.resolutionNote,
+          updatedAt: new Date().toISOString().slice(0, 10),
+        };
+      }
+    }
+    return HttpResponse.json(updated);
+  }),
+
   http.post(`${API_BASE_URL}/operations/equipment/report-fault`, async ({ request }) => {
     const body = await request.json();
     const index = multimediaEquipment.findIndex((item) => item.id === body.equipmentId);
@@ -1247,6 +1337,20 @@ export const handlers = [
       note: body.description,
       updatedAt: new Date().toISOString().slice(0, 10),
     };
+    multimediaEquipmentFaults.push({
+      id: `${body.equipmentId}-${Date.now()}`,
+      equipmentId: body.equipmentId,
+      description: body.description,
+      reportedBy: 'staff@example.com',
+      reportedAt: new Date().toISOString(),
+      repairStatus: 'OPEN',
+      assignedTo: null,
+      repairDueAt: null,
+      repairCostUgx: null,
+      resolvedAt: null,
+      resolutionNote: null,
+      slaBreached: false,
+    });
     return HttpResponse.json(multimediaEquipment[index]);
   }),
 

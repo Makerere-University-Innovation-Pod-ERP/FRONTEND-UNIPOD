@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, ArrowUpRight, CircleAlert, Clock3, Inbox, RefreshCw } from 'lucide-react';
+import { Activity, ArrowUpRight, CircleAlert, Clock3, Inbox, RefreshCw, Sparkles, Workflow } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ApiError, backendApi } from '@/services/backend-api';
 import { formatDate } from '@/lib/presentation';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
+import './notifications.css';
 import './ReceptionQueuePage.css';
 
 export function ReceptionQueuePage({
@@ -37,12 +38,43 @@ export function ReceptionQueuePage({
 
   return (
     <div className="live-page page-enter reception-queue-page">
-      <div className="live-page-heading">
-        <div><p className="eyebrow">WORKSPACE · INTAKE</p><h1>Reception queue</h1><p>Draft submissions awaiting intake review.</p></div>
-        <button className="btn btn-outline reception-queue-refresh" type="button" disabled={loading} onClick={() => { setLoading(true); void load(); }}>
-          <RefreshCw size={15} className={loading ? 'spin' : ''} />Refresh
-        </button>
-      </div>
+      <section className="inbox-hero reception-queue-hero" aria-labelledby="reception-queue-title">
+        <div className="inbox-hero-copy">
+          <p className="inbox-eyebrow"><Sparkles size={14} aria-hidden="true" />WORKSPACE · INTAKE</p>
+          <h1 id="reception-queue-title">Reception <em>queue</em></h1>
+          <p className="inbox-hero-description">
+            Draft submissions awaiting intake review, all in one place. Keep every case moving.
+          </p>
+          <div className="inbox-hero-meta">
+            <span><i />{queue ? `${queue.inQueueCount} in queue` : 'Queue overview'}</span>
+            <span>Review intake activity at a glance</span>
+          </div>
+          <div className="reception-queue-hero-actions">
+            <button
+              className="btn btn-outline reception-queue-refresh"
+              type="button"
+              disabled={loading}
+              onClick={() => { setLoading(true); void load(); }}
+            >
+              <RefreshCw size={15} className={loading ? 'spin' : ''} aria-hidden="true" />Refresh
+            </button>
+          </div>
+        </div>
+        <div className="inbox-hero-art" aria-hidden="true">
+          <div className="inbox-orbit inbox-orbit-one" />
+          <div className="inbox-orbit inbox-orbit-two" />
+          <div className="inbox-hero-bell"><Workflow size={30} strokeWidth={1.5} /></div>
+          <div className="inbox-float-card">
+            <span className="inbox-float-icon"><Activity size={14} /></span>
+            <span>
+              <b>{queue?.recentlyUpdatedCount ?? '—'}</b>
+              <small>recent updates</small>
+            </span>
+          </div>
+          <span className="inbox-spark inbox-spark-one">✦</span>
+          <span className="inbox-spark inbox-spark-two">✧</span>
+        </div>
+      </section>
       {queue && <section className="live-metrics reception-queue-metrics" aria-label="Reception queue summary">
         <Metric label="In queue" value={queue.inQueueCount} icon={Inbox} tone="green" />
         <Metric label="Awaiting action" value={queue.awaitingActionCount} icon={Clock3} tone="gold" />

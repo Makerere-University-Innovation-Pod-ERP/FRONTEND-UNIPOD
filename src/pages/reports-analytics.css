@@ -388,7 +388,8 @@
   background: conic-gradient(
     var(--mak-green-600) 0 var(--student-rate),
     var(--mak-gold-500) var(--student-rate) var(--general-end),
-    var(--border-soft) var(--general-end) var(--unclassified-end),
+    var(--mak-red-600) var(--general-end) var(--service-end),
+    var(--border-soft) var(--service-end) var(--unclassified-end),
     var(--surface-raised) var(--unclassified-end) 100%
   );
   box-shadow: 0 10px 24px color-mix(in srgb, var(--mak-green-600) 16%, transparent);
@@ -462,6 +463,10 @@
   background: var(--mak-gold-500);
 }
 
+.reports-legend-service {
+  background: var(--mak-red-600);
+}
+
 .reports-legend-other {
   background: var(--border-soft);
 }
@@ -516,6 +521,58 @@
 }
 
 /* ---- Income trend ------------------------------------------------------- */
+.reports-income-summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.reports-income-summary strong {
+  color: var(--ink);
+  font: 600 28px/1 var(--font-serif);
+  letter-spacing: -.03em;
+}
+
+.reports-income-summary small {
+  color: var(--muted);
+  font-size: 9.5px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+
+.reports-income-chart {
+  display: flex;
+  flex: 1;
+  min-height: 92px;
+  align-items: flex-end;
+  gap: 5px;
+  padding: 14px 12px 10px;
+  border: 1px solid color-mix(in srgb, var(--mak-gold-700) 16%, var(--border-soft));
+  border-radius: 14px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--mak-gold-tint) 52%, var(--surface)), var(--surface));
+}
+
+.reports-income-bar {
+  display: flex;
+  min-width: 0;
+  height: 100%;
+  flex: 1;
+  align-items: flex-end;
+}
+
+.reports-income-bar span {
+  display: block;
+  width: 100%;
+  min-height: 3px;
+  border-radius: 5px 5px 2px 2px;
+  background: linear-gradient(180deg, var(--mak-gold-500), var(--mak-gold-700));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--mak-gold-500) 30%, transparent);
+  transition: height .4s cubic-bezier(.2, .7, .2, 1);
+}
+
 .reports-income-empty {
   display: flex;
   flex: 1;
@@ -549,6 +606,46 @@
   color: var(--muted);
   font-size: 9.5px;
   line-height: 1.5;
+}
+
+/* ---- Department workload ------------------------------------------------ */
+.reports-workload {
+  grid-column: 1 / -1;
+}
+
+.reports-workload-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.reports-workload-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 1px solid color-mix(in srgb, var(--border-soft) 78%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 88%, var(--surface-raised));
+}
+
+.reports-workload-row strong {
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 11px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reports-workload-row span {
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--mak-silver-100) 76%, var(--surface));
+  color: var(--muted);
+  font: 600 9px/1.3 var(--font-mono);
+  white-space: nowrap;
 }
 
 /* ---- States ------------------------------------------------------------- */
@@ -655,10 +752,19 @@
   .reports-completion > strong {
     font-size: 40px;
   }
+
+  .reports-workload-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .reports-track span {
+    transition: none;
+  }
+
+  .reports-income-bar span {
     transition: none;
   }
 
