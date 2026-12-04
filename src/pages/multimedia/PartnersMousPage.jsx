@@ -1,12 +1,40 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Handshake, AlertTriangle, X, Calendar as CalendarIcon, Mail, User, FileText, CheckCircle2, Search, Plus } from 'lucide-react';
+import { AlertTriangle, Building2, Calendar as CalendarIcon, CheckCircle2, CircleHelp, FileText, Handshake, Mail, Plus, RefreshCw, Search, Sparkles, User, X } from 'lucide-react';
 import { Calendar as DateCalendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { PageGuide } from '@/components/PageGuide';
 import { useCreatePartner, usePartnersOverview, useRenewPartnerMOU } from '@/hooks/usePartners';
 import { normalizePartnerStatus } from '@/services/partners';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
+import '../notifications.css';
+import './PartnersMousPage.css';
+
+const PARTNERS_GUIDE_KEY = 'partners-guide-dismissed';
+const PARTNERS_GUIDE_STEPS = [
+  {
+    target: '#partners-hero-actions',
+    title: 'Manage partner relationships',
+    description: 'Use Add partner to record a new organisation and its MOU details. This action is available to administrators and department coordinators.',
+  },
+  {
+    target: '#partners-kpi-metrics',
+    title: 'Track your partnership portfolio',
+    description: 'See the number of partners on record and how many MOUs need renewal.',
+  },
+  {
+    target: '#partners-search',
+    title: 'Find a partner quickly',
+    description: 'Search by organisation, contact, partner type, renewal date, or relationship status.',
+  },
+  {
+    target: '#partners-directory',
+    title: 'Review MOUs and partner details',
+    description: 'Select a partner row to view its contact and MOU details. When permitted, you can update renewal information from the details panel.',
+  },
+];
+const PARTNERS_GUIDE_LOADING_STEPS = PARTNERS_GUIDE_STEPS.slice(0, 1);
 
 function getStatusStyle(rawStatus) {
   const status = normalizePartnerStatus(rawStatus);
@@ -125,9 +153,18 @@ export function PartnersMousPage({ token, roles = [] }) {
     notes: '',
   });
   const [searchTerm, setSearchTerm] = useState('');
+  const [guideOpen, setGuideOpen] = useState(
+    () => window.localStorage.getItem(PARTNERS_GUIDE_KEY) !== 'true',
+  );
+  const [guideDismissed, setGuideDismissed] = useState(
+    () => window.localStorage.getItem(PARTNERS_GUIDE_KEY) === 'true',
+  );
+  const [guideStep, setGuideStep] = useState(0);
+  const guideTriggerRef = useRef(null);
   const canManagePartner = roles.includes('ROLE_ADMINISTRATOR')
     || roles.includes('ROLE_DEPARTMENT_COORDINATOR');
   const linkedPartnerId = searchParams.get('partner');
+  const guideSteps = overview ? PARTNERS_GUIDE_STEPS : PARTNERS_GUIDE_LOADING_STEPS;
   useEffect(() => {
     if (!linkedPartnerId || !overview) return;
     const partner = overview.partners.find((item) => item.id === linkedPartnerId);
@@ -146,6 +183,28 @@ export function PartnersMousPage({ token, roles = [] }) {
       partner.notes,
     ].some((value) => value?.toLowerCase().includes(normalizedSearch));
   }) ?? [];
+  function closeGuide() {
+    window.localStorage.setItem(PARTNERS_GUIDE_KEY, 'true');
+    setGuideDismissed(true);
+    setGuideOpen(false);
+    guideTriggerRef.current?.focus();
+  }
+
+  function openGuide() {
+    setGuideStep(0);
+    setGuideOpen(true);
+  }
+
+  function moveGuide(direction) {
+    const nextStep = guideStep + direction;
+    if (nextStep < 0) return;
+    if (nextStep >= guideSteps.length) {
+      closeGuide();
+      return;
+    }
+    setGuideStep(nextStep);
+  }
+
   const submitCreatePartner = (event) => {
     event.preventDefault();
     createPartnerMutation.mutate(
@@ -198,69 +257,67 @@ export function PartnersMousPage({ token, roles = [] }) {
   };
 
   return (
-    <div style={{ maxWidth: '1400px', margin: '0 auto' }}>
-      {/* Eyebrow & Title Area */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'flex-start',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '16px',
-          marginBottom: '28px',
-        }}
-      >
-        <div>
-          <p
-            style={{
-              fontSize: '11px',
-              fontWeight: 800,
-              letterSpacing: '0.14em',
-              color: 'var(--green)',
-              textTransform: 'uppercase',
-              margin: '0 0 8px 0',
-            }}
-          >
-            OPERATIONS
+    <div className="live-page page-enter partners-page" style={{ maxWidth: '1400px', margin: '0 auto' }}>
+      <section className="inbox-hero partners-hero" aria-labelledby="partners-title">
+        <div className="inbox-hero-copy">
+          <p className="inbox-eyebrow"><Sparkles size={13} /> OPERATIONS · PARTNER RELATIONS</p>
+          <h1 id="partners-title">Partners <em>&amp; MOUs</em></h1>
+          <p className="inbox-hero-description">
+            Manage partner organisations, MOU details, and upcoming renewals.
           </p>
-          <h1
-            style={{
-              fontFamily: 'var(--font-serif)',
-              fontSize: 'clamp(28px, 3.5vw, 34px)',
-              lineHeight: 1.15,
-              fontWeight: 600,
-              color: 'var(--ink)',
-              margin: '0 0 8px 0',
-              letterSpacing: '-0.02em',
-            }}
-          >
-            Partners & MOUs
-          </h1>
-          <p
-            style={{
-              fontSize: '13px',
-              color: 'var(--muted)',
-              margin: 0,
-              lineHeight: 1.5,
-            }}
-          >
-            Partner organisations, MOU renewal dates and relationship status.
-          </p>
+          <div className="inbox-hero-meta" id="partners-hero-meta">
+            <span><i /> {isPending ? 'Loading partners' : `${overview?.totalPartners ?? 0} partner organisations`}</span>
+            <span>One place for contacts and agreements</span>
+          </div>
+          <div className="inbox-hero-actions partners-hero-actions" id="partners-hero-actions">
+            <button
+              ref={guideTriggerRef}
+              type="button"
+              aria-label="How to use this page"
+              className={`inbox-hero-guide-trigger partners-hero-guide-trigger${guideDismissed ? ' is-compact' : ''}`}
+              onClick={openGuide}
+            >
+              <CircleHelp size={15} aria-hidden="true" />
+              <span className="guide-trigger-label">How to use this page</span>
+            </button>
+            {canManagePartner && (
+              <button
+                type="button"
+                id="partners-create-trigger"
+                className="btn btn-primary partners-create-trigger"
+                onClick={() => {
+                  createPartnerMutation.reset();
+                  setIsCreateOpen(true);
+                }}
+              >
+                <Plus size={16} />
+                Add partner
+              </button>
+            )}
+            <button
+              type="button"
+              className="inbox-hero-guide-trigger partners-refresh-trigger"
+              aria-label="Refresh partners"
+              onClick={() => void refetch()}
+              disabled={isPending}
+            >
+              <RefreshCw size={15} className={isPending ? 'spin' : ''} aria-hidden="true" />
+              <span>Refresh</span>
+            </button>
+          </div>
         </div>
-        {canManagePartner && (
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => {
-              createPartnerMutation.reset();
-              setIsCreateOpen(true);
-            }}
-          >
-            <Plus size={16} />
-            Add partner
-          </button>
-        )}
-      </div>
+        <div className="inbox-hero-art" aria-hidden="true">
+          <div className="inbox-orbit inbox-orbit-one" />
+          <div className="inbox-orbit inbox-orbit-two" />
+          <div className="inbox-hero-bell"><Handshake size={30} strokeWidth={1.5} /></div>
+          <div className="inbox-float-card">
+            <span className="inbox-float-icon"><Building2 size={14} /></span>
+            <span><b>{overview?.totalPartners ?? 0}</b><small>partners</small></span>
+          </div>
+          <span className="inbox-spark inbox-spark-one">✦</span>
+          <span className="inbox-spark inbox-spark-two">✧</span>
+        </div>
+      </section>
 
       {isPending && <LoadingSkeleton label="Loading partners…" variant="table" />}
       {isError && (
@@ -281,6 +338,7 @@ export function PartnersMousPage({ token, roles = [] }) {
           gap: '16px',
           marginBottom: '26px',
         }}
+        id="partners-kpi-metrics"
         aria-label="Partners KPI metrics"
       >
         {/* Card 1: PARTNERS */}
@@ -413,6 +471,7 @@ export function PartnersMousPage({ token, roles = [] }) {
         }}
       >
         <div
+          id="partners-search"
           className="live-search partners-search"
           style={{
             height: '44px',
@@ -469,6 +528,7 @@ export function PartnersMousPage({ token, roles = [] }) {
 
       {/* Partners & MOUs Data Table Container */}
       <section
+        id="partners-directory"
         style={{
           background: 'var(--surface)',
           borderRadius: '16px',
@@ -1110,6 +1170,19 @@ export function PartnersMousPage({ token, roles = [] }) {
             </form>
           </div>
         </div>
+      )}
+      {guideOpen && (
+        <PageGuide
+          stepIndex={guideStep}
+          steps={guideSteps}
+          label="Partners and MOUs guide"
+          stepLabel="PARTNERS GUIDE"
+          titleId="partners-guide-title"
+          descriptionId="partners-guide-description"
+          closeLabel="Close partners guide"
+          onClose={closeGuide}
+          onMove={moveGuide}
+        />
       )}
     </div>
   );

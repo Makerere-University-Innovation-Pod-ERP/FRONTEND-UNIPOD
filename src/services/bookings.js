@@ -82,6 +82,7 @@ export const bookingsApi = {
       body,
       token,
       signal,
+      notifySuccess: false,
     }));
   },
 
@@ -90,6 +91,7 @@ export const bookingsApi = {
       method: 'POST',
       token,
       signal,
+      notifySuccess: false,
     }));
   },
 

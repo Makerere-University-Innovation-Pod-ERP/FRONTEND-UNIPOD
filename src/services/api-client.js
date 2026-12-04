@@ -12,6 +12,7 @@ export const API_BASE_URL = (
   configuredApiUrl || 'https://backend-unipod.onrender.com/api'
 ).replace(/\/+$/, '');
 const SESSION_REFRESHED_EVENT = 'unipod:session-refreshed';
+export const API_ACTION_SUCCESS_EVENT = 'unipod:action-success';
 const refreshesInFlight = new Map();
 
 export class ApiError extends Error {
@@ -24,12 +25,17 @@ export class ApiError extends Error {
 
 async function performRequest(
   path,
-  { token, signal, body, method = body === undefined ? 'GET' : 'POST' } = {},
+  { token, signal, body, method = body === undefined ? 'GET' : 'POST', headers: extraHeaders } = {},
 ) {
   const isFormData = body instanceof FormData;
   const headers = new Headers({ Accept: 'application/json' });
   if (body !== undefined && !isFormData) headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', `Bearer ${token}`);
+  if (extraHeaders) {
+    for (const [key, value] of Object.entries(extraHeaders)) {
+      if (value !== undefined && value !== null) headers.set(key, value);
+    }
+  }
 
   const timeoutController = new AbortController();
   const timeout = setTimeout(() => timeoutController.abort(), 30_000);
@@ -80,7 +86,9 @@ async function performRequest(
     const message =
       bodyMessage ||
       (response.status === 401
-        ? 'Your session has expired. Sign in again.'
+        ? path === '/auth/login'
+          ? 'Unable to sign in. Check your email and password, or contact an administrator.'
+          : 'Your session has expired. Sign in again.'
         : response.status === 403
           ? 'Your account does not have permission to perform this action.'
           : `The API request failed (${response.status}).`);
@@ -167,8 +175,22 @@ function getCurrentRefreshResult(token, refreshed) {
 }
 
 export async function request(path, options = {}) {
+  const method = (options.method ?? (options.body === undefined ? 'GET' : 'POST')).toUpperCase();
+  const shouldNotify = options.notifySuccess !== false &&
+    !['GET', 'HEAD', 'OPTIONS'].includes(method) &&
+    !path.startsWith('/auth/');
+  const notifySuccess = () => {
+    if (shouldNotify && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(API_ACTION_SUCCESS_EVENT, {
+        detail: { method, path },
+      }));
+    }
+  };
+
   try {
-    return await performRequest(path, options);
+    const result = await performRequest(path, options);
+    notifySuccess();
+    return result;
   } catch (reason) {
     if (!(reason instanceof ApiError) || reason.status !== 401 || !options.token) throw reason;
 
@@ -180,7 +202,9 @@ export async function request(path, options = {}) {
       throw refreshError;
     }
     if (!refreshed || !getCurrentRefreshResult(options.token, refreshed)) throw reason;
-    return performRequest(path, { ...options, token: refreshed.accessToken });
+    const result = await performRequest(path, { ...options, token: refreshed.accessToken });
+    notifySuccess();
+    return result;
   }
 }
 

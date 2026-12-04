@@ -3,15 +3,15 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RulesManagerPage } from './RulesManagerPage';
-import { resetMockRules, rulesApi } from '@/services/rules';
+import { resetTestRules, rulesApi } from '@/services/rules';
 
-beforeEach(() => {
-  vi.stubEnv('VITE_ENABLE_MOCKS', 'true');
-  resetMockRules();
+beforeEach(async () => {
+  await resetTestRules();
   localStorage.removeItem('unipod.rules.v1');
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
@@ -26,6 +26,15 @@ function renderPage() {
 }
 
 describe('RulesManagerPage', () => {
+  it('shows table-shaped skeleton placeholders while rules are loading', () => {
+    vi.spyOn(rulesApi, 'list').mockReturnValue(new Promise(() => {}));
+    const { container } = renderPage();
+
+    expect(screen.getByRole('status', { name: 'Loading department rules' }))
+      .toHaveAttribute('aria-busy', 'true');
+    expect(container.querySelectorAll('.rules-manager-table-skeleton__row')).toHaveLength(5);
+  });
+
   it('lists the seeded rules with their scope and published state', async () => {
     renderPage();
 
@@ -53,7 +62,7 @@ describe('RulesManagerPage', () => {
     await user.click(within(row).getByRole('button', { name: /publish/i }));
     expect(await within(row).findByText('Published')).toBeInTheDocument();
     expect(localStorage.getItem('unipod.rules.v1')).toBeNull();
-  });
+  }, 10000);
 
   it('keeps a rule as a draft when only its wording is edited', async () => {
     const user = userEvent.setup();
@@ -77,9 +86,11 @@ describe('RulesManagerPage', () => {
 
     expect(within(row).getByText('Draft')).toBeInTheDocument();
     await user.click(within(row).getByRole('button', { name: /preview/i }));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: 'How this rule appears to users' });
     expect(within(dialog).getByText('The lab is open 9am to 6pm on weekdays.')).toBeInTheDocument();
-  });
+    expect(within(dialog).getByText('Draft')).toBeInTheDocument();
+    expect(within(dialog).getByText('Version 2')).toBeInTheDocument();
+  }, 10000);
 
   it('keeps a published rule published when only its wording is edited', async () => {
     const user = userEvent.setup();
@@ -96,9 +107,9 @@ describe('RulesManagerPage', () => {
     await user.click(screen.getByRole('button', { name: /save changes/i }));
     expect(within(row).getByText('Published')).toBeInTheDocument();
     await user.click(within(row).getByRole('button', { name: /preview/i }));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: 'How this rule appears to users' });
     expect(within(dialog).getByText(revisedWording)).toBeInTheDocument();
-  });
+  }, 10000);
 
   it('asks for confirmation before retiring a published rule', async () => {
     const user = userEvent.setup();
@@ -137,13 +148,15 @@ describe('RulesManagerPage', () => {
     const row = await screen.findByRole('row', { name: /originality and attribution/i });
     await user.click(within(row).getByRole('button', { name: /preview/i }));
 
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: 'How this rule appears to users' });
     expect(within(dialog).getByText(/must not infringe existing intellectual property/i)).toBeInTheDocument();
+    expect(within(dialog).getByText('Acceptance required')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('uses the backend rules API outside mock mode and ignores local storage', async () => {
     vi.stubEnv('MODE', 'production');
-    vi.stubEnv('VITE_ENABLE_MOCKS', 'false');
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,

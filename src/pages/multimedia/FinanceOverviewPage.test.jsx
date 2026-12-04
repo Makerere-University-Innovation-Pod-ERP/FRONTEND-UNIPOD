@@ -3,9 +3,11 @@ import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { financeOverviewApi } from '@/services/overview';
+import { backendApi } from '@/services/backend-api';
+import { initialFinanceOverview } from '@/mocks/fixtures/overview';
 import { FinanceOverviewPage } from './FinanceOverviewPage';
 
-function renderPage() {
+function renderPage(props = {}) {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: { retry: false },
@@ -15,21 +17,53 @@ function renderPage() {
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <FinanceOverviewPage token="mock-token" />
+        <FinanceOverviewPage token="mock-token" {...props} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
 }
 
 describe('FinanceOverviewPage', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('renders page eyebrow, greeting, and subtitle matching the design', async () => {
     renderPage();
 
     expect(await screen.findByText('FINANCE OFFICER')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: /good morning, daniel\./i })).toBeInTheDocument();
+    const heading = screen.getByRole('heading', { level: 1, name: /good morning, daniel\./i });
+    expect(heading.closest('.finance-overview-hero')).toBeInTheDocument();
+    expect(heading.closest('.finance-overview-hero').querySelector('.finance-overview-hero-art'))
+      .toHaveAttribute('aria-hidden', 'true');
     expect(
       screen.getByText(/here's what's moving across the innovation pipeline and unipod operations today\./i),
     ).toBeInTheDocument();
+  });
+
+  it('replaces the greeting name with the signed-in account full name from /me', async () => {
+    vi.spyOn(backendApi, 'me').mockResolvedValue({
+      profile: { fullName: 'Daniel Kato' },
+    });
+    renderPage();
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /good morning, daniel kato\./i }),
+    ).toBeInTheDocument();
+  });
+
+  it('omits an email address from the greeting when no profile name is available', async () => {
+    vi.spyOn(backendApi, 'me').mockResolvedValue({});
+    vi.spyOn(financeOverviewApi, 'getOverview').mockResolvedValue({
+      ...initialFinanceOverview,
+      greeting: 'Good afternoon, user@example.test.',
+    });
+    renderPage();
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Good afternoon.' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/@/)).not.toBeInTheDocument();
   });
 
   it('renders all 5 KPI metric cards with correct values and subtexts', async () => {
@@ -84,7 +118,7 @@ describe('FinanceOverviewPage', () => {
     renderPage();
 
     // Income
-    expect(await screen.findByText('Income (month to date)')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Income this month' })).toBeInTheDocument();
     expect(screen.getByText('UGX 1.62M')).toBeInTheDocument();
     expect(screen.getByText('4 invoices verified, 1 awaiting bank evidence')).toBeInTheDocument();
 
@@ -100,6 +134,29 @@ describe('FinanceOverviewPage', () => {
     expect(screen.getByText('Dr. Miriam Nsubuga')).toBeInTheDocument();
     expect(screen.getByText('Martha Akello')).toBeInTheDocument();
     expect(screen.getByText('Amina Ssemanda')).toBeInTheDocument();
+  });
+
+  it('scales raw income values to keep chart bars within the chart height', async () => {
+    vi.spyOn(financeOverviewApi, 'getOverview').mockResolvedValue({
+      ...initialFinanceOverview,
+      income: {
+        ...initialFinanceOverview.income,
+        bars: [
+          { label: 'W1', value: 0, color: '#1b5e43' },
+          { label: 'W4', value: 65000, color: '#1b5e43' },
+          { label: 'W5', value: 75000, color: '#1b5e43' },
+        ],
+      },
+    });
+
+    renderPage();
+
+    const firstBar = await screen.findByTitle('W4: 65,000 volume');
+    const secondBar = screen.getByTitle('W5: 75,000 volume');
+    expect(screen.getByTitle('W1: 0 volume').querySelector('.finance-income-bar'))
+      .toHaveClass('finance-income-bar--empty');
+    expect(parseFloat(firstBar.querySelector('.finance-income-bar').style.height)).toBeCloseTo(86.67, 1);
+    expect(parseFloat(secondBar.querySelector('.finance-income-bar').style.height)).toBe(100);
   });
 
   it('shows a retry action when the overview request fails', async () => {

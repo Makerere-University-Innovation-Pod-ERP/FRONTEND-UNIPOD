@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -38,7 +38,48 @@ function renderPage(roles = []) {
   );
 }
 
+beforeEach(() => {
+  window.localStorage.setItem('partners-guide-dismissed', 'true');
+});
+
 describe('PartnersMousPage', () => {
+  it('renders the user-management-style hero and a reusable partner walkthrough', async () => {
+    const user = userEvent.setup();
+    window.localStorage.removeItem('partners-guide-dismissed');
+    server.use(
+      http.get(overviewPath, () =>
+        HttpResponse.json({
+          totalPartners: 6,
+          renewalDueCount: 1,
+          partners: livePartners,
+        }),
+      ),
+    );
+
+    renderPage(['ROLE_ADMINISTRATOR']);
+
+    expect(await screen.findByRole('heading', { name: 'Partners & MOUs' })).toBeInTheDocument();
+    expect(screen.getByText('OPERATIONS · PARTNER RELATIONS')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'How to use this page' }))
+      .toHaveClass('partners-hero-guide-trigger');
+    expect(screen.getByRole('button', { name: 'Add partner' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Manage partner relationships' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('heading', { name: 'Track your partnership portfolio' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('heading', { name: 'Find a partner quickly' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('heading', { name: 'Review MOUs and partner details' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Finish' }));
+
+    expect(window.localStorage.getItem('partners-guide-dismissed')).toBe('true');
+    await user.click(screen.getByRole('button', { name: 'How to use this page' }));
+    expect(await screen.findByRole('heading', { name: 'Manage partner relationships' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Close partners guide' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('renders the live overview response without fixture partners', async () => {
     server.use(
       http.get(overviewPath, () =>

@@ -117,7 +117,7 @@ function SubmitterWorkspacePage({
         </div>
       </section>
 
-      <div className="submitter-hub__content">
+      <div className={`submitter-hub__content${tips?.length > 0 ? '' : ' submitter-hub__content--solo'}`}>
         <section className="submitter-hub__records" aria-labelledby="submitter-records-title">
           <header className="submitter-hub__section-heading">
             <span className="submitter-hub__section-icon"><Icon size={19} aria-hidden="true" /></span>
