@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -9,6 +9,11 @@ import { BriefCheckPage } from './BriefCheckPage';
 import { MissingDocumentsPage } from './MissingDocumentsPage';
 
 const token = makeMockToken(['ROLE_RECEPTIONIST'], 'Reception Desk');
+const GUIDE_DISMISSED_KEY = 'reception-home-guide-dismissed';
+
+beforeEach(() => {
+  window.localStorage.setItem(GUIDE_DISMISSED_KEY, 'true');
+});
 
 /** Shows one Reception screen at the given address, with fresh data loading. */
 function renderAt(path) {
@@ -39,6 +44,21 @@ describe('Reception home', () => {
     await user.type(screen.getByRole('searchbox', { name: 'Search new briefs' }), 'podcast');
     expect(await screen.findByText('Podcast Series on Local Startups')).toBeInTheDocument();
     await vi.waitFor(() => expect(screen.queryByText('Solar Dryer for Fruit Vendors')).not.toBeInTheDocument());
+  });
+
+  it('walks through the page guide once and remembers it was dismissed', async () => {
+    const user = userEvent.setup();
+    window.localStorage.removeItem(GUIDE_DISMISSED_KEY);
+    renderAt('/reception/home');
+
+    expect(await screen.findByRole('heading', { name: 'Register a walk-in' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByRole('heading', { name: 'Follow up on missing documents' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Skip guide' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(window.localStorage.getItem(GUIDE_DISMISSED_KEY)).toBe('true');
+    expect(screen.getByRole('button', { name: 'How to use this page' })).toHaveClass('is-compact');
   });
 });
 
