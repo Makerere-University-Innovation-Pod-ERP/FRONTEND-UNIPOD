@@ -1,8 +1,3 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CircleAlert, LoaderCircle, RefreshCw, Save, UserPlus, UserX } from 'lucide-react';
-import { ApiError, backendApi } from '@/services/backend-api';
-import {
-  AlertDialog,
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, CircleAlert, CircleHelp, Eye, EyeOff, LoaderCircle, RefreshCw, Save, ShieldAlert, Sparkles, UserPlus, Users, X } from 'lucide-react';
@@ -109,7 +104,6 @@ export function UserManagementPage({ token, onUnauthorized }) {
   const [createError, setCreateError] = useState('');
   const [deactivationError, setDeactivationError] = useState('');
   const [notice, setNotice] = useState('');
-  const [deactivateTarget, setDeactivateTarget] = useState(null);
 
   const roleOptions = roles.length > 0 ? roles : FALLBACK_ROLES;
   const filteredUsers = useMemo(() => {
@@ -322,15 +316,9 @@ export function UserManagementPage({ token, onUnauthorized }) {
       return false;
     } finally {
       setBusy(false);
-      setDeactivateTarget(null);
     }
   }
 
-  // Reactivating is reversible and fires immediately; deactivating blocks the
-  // account's access, so it goes through a confirmation step first.
-  function onToggleActiveClick(user) {
-    if (user.active) setDeactivateTarget(user);
-    else void toggleUserActive(user);
   async function confirmDeactivation() {
     if (!userToDeactivate || busy) return;
     setDeactivationError('');
@@ -507,7 +495,6 @@ export function UserManagementPage({ token, onUnauthorized }) {
                       </Tooltip>}</td>
                     <td><div className="management-row-actions">
                       <button className="btn btn-outline" type="button" disabled={busy || protectedUser || !changed} onClick={() => void saveUser(user)}>{busy ? <LoaderCircle size={14} className="spin" /> : <Save size={14} />}Save</button>
-                      <button className="btn btn-outline" type="button" disabled={busy || protectedUser} onClick={() => onToggleActiveClick(user)}>{user.active ? 'Deactivate' : 'Reactivate'}</button>
                       <button className="btn btn-outline" type="button" disabled={busy || protectedUser} onClick={() => {
                         if (user.active) {
                           setDeactivationError('');
@@ -529,27 +516,6 @@ export function UserManagementPage({ token, onUnauthorized }) {
           </div>}
       </section>
       <AlertDialog
-        open={Boolean(deactivateTarget)}
-        onOpenChange={(open) => {
-          if (!open && !busy) setDeactivateTarget(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Deactivate this account?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {deactivateTarget
-                ? `${deactivateTarget.email} will immediately lose access. Their account history is preserved and this can be reversed later.`
-                : 'This account will immediately lose access.'}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <button type="button" className="btn btn-outline" disabled={busy} onClick={() => setDeactivateTarget(null)}>
-              Keep account active
-            </button>
-            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void toggleUserActive(deactivateTarget)}>
-              {busy ? <LoaderCircle size={14} className="spin" /> : <UserX size={14} />}
-              Confirm deactivation
         open={Boolean(userToDeactivate)}
         onOpenChange={(open) => {
           if (!open && !busy) {
