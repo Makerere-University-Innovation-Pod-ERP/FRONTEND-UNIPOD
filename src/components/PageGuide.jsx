@@ -18,6 +18,7 @@ export function usePageGuide({ storageKey, steps, ready = true }) {
   const [step, setStep] = useState(0);
   const [rect, setRect] = useState(null);
   const triggerRef = useRef(null);
+  const focusedStepRef = useRef(null);
 
   useLayoutEffect(() => {
     if (!open || !ready) return undefined;
@@ -28,32 +29,6 @@ export function usePageGuide({ storageKey, steps, ready = true }) {
     if (typeof target.scrollIntoView === 'function') {
       target.scrollIntoView({ block: 'center', inline: 'nearest' });
     }
-export function PageGuide({
-  stepIndex,
-  steps,
-  label,
-  stepLabel,
-  titleId,
-  descriptionId,
-  closeLabel,
-  onClose,
-  onMove,
-}) {
-  const [measurement, setMeasurement] = useState(null);
-  const [measuredStep, setMeasuredStep] = useState(null);
-  const nextButtonRef = useRef(null);
-  const step = steps[stepIndex];
-  const spotlightRect = measurement?.stepIndex === stepIndex && measurement.target === step?.target
-    ? measurement.rect
-    : null;
-
-  useLayoutEffect(() => {
-    if (!step) return undefined;
-
-    const target = document.querySelector(step.target);
-    if (!target) return undefined;
-
-    target.scrollIntoView?.({ block: 'center', inline: 'nearest' });
 
     const updateSpotlight = () => {
       const bounds = target.getBoundingClientRect();
@@ -81,28 +56,6 @@ export function PageGuide({
         popoverTop,
         popoverWidth,
       });
-
-      setMeasurement({
-        stepIndex,
-        target: step.target,
-        rect: {
-          left,
-          top,
-          right,
-          bottom,
-          viewportWidth: window.innerWidth,
-          viewportHeight: window.innerHeight,
-          popoverLeft: Math.min(
-            Math.max(16, left),
-            Math.max(16, window.innerWidth - popoverWidth - 16),
-          ),
-          popoverTop: bottom + popoverHeight + 16 <= window.innerHeight
-            ? bottom + 16
-            : Math.max(16, top - popoverHeight - 16),
-          popoverWidth,
-        },
-      });
-      setMeasuredStep(stepIndex);
     };
 
     updateSpotlight();
@@ -115,7 +68,16 @@ export function PageGuide({
   }, [open, step, ready, steps]);
 
   useEffect(() => {
-    if (open && rect) {
+    if (!open) {
+      focusedStepRef.current = null;
+      return;
+    }
+    // Only refocus the first time this step gets a rect. A resize/scroll
+    // reposition also produces a new `rect` object without changing `step`,
+    // and refocusing then would steal focus from whatever the user had
+    // manually focused (e.g. the Back button).
+    if (rect && focusedStepRef.current !== step) {
+      focusedStepRef.current = step;
       document.querySelector('.page-guide__next')?.focus();
     }
   }, [open, step, rect]);
@@ -156,53 +118,11 @@ export function PageGuide({ guide, steps, label, titleId }) {
       <div
         className="page-guide__shade"
         style={{ top: 0, left: 0, width: rect.viewportWidth, height: rect.top }}
-  }, [step, stepIndex]);
-
-  useEffect(() => {
-    if (measuredStep === stepIndex) {
-      nextButtonRef.current?.focus();
-    }
-  }, [measuredStep, stepIndex]);
-
-  if (!spotlightRect || !step) return null;
-
-  function handleKeyDown(event) {
-    if (event.key === 'Escape') {
-      onClose();
-      return;
-    }
-    if (event.key !== 'Tab') return;
-
-    const controls = Array.from(
-      event.currentTarget.querySelectorAll('button:not(:disabled)'),
-    );
-    const first = controls[0];
-    const last = controls[controls.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
-
-  return createPortal(
-    <div className="page-guide" aria-label={label}>
-      <div
-        className="page-guide__shade"
-        style={{ top: 0, left: 0, width: spotlightRect.viewportWidth, height: spotlightRect.top }}
         aria-hidden="true"
       />
       <div
         className="page-guide__shade"
         style={{ top: rect.top, left: 0, width: rect.left, height: rect.bottom - rect.top }}
-        style={{
-          top: spotlightRect.top,
-          left: 0,
-          width: spotlightRect.left,
-          height: spotlightRect.bottom - spotlightRect.top,
-        }}
         aria-hidden="true"
       />
       <div
@@ -212,10 +132,6 @@ export function PageGuide({ guide, steps, label, titleId }) {
           left: rect.right,
           width: rect.viewportWidth - rect.right,
           height: rect.bottom - rect.top,
-          top: spotlightRect.top,
-          left: spotlightRect.right,
-          width: spotlightRect.viewportWidth - spotlightRect.right,
-          height: spotlightRect.bottom - spotlightRect.top,
         }}
         aria-hidden="true"
       />
@@ -226,10 +142,6 @@ export function PageGuide({ guide, steps, label, titleId }) {
           left: 0,
           width: rect.viewportWidth,
           height: rect.viewportHeight - rect.bottom,
-          top: spotlightRect.bottom,
-          left: 0,
-          width: spotlightRect.viewportWidth,
-          height: spotlightRect.viewportHeight - spotlightRect.bottom,
         }}
         aria-hidden="true"
       />
@@ -240,10 +152,6 @@ export function PageGuide({ guide, steps, label, titleId }) {
           left: rect.left,
           width: rect.right - rect.left,
           height: rect.bottom - rect.top,
-          top: spotlightRect.top,
-          left: spotlightRect.left,
-          width: spotlightRect.right - spotlightRect.left,
-          height: spotlightRect.bottom - spotlightRect.top,
         }}
         aria-hidden="true"
       />
@@ -285,26 +193,6 @@ export function PageGuide({ guide, steps, label, titleId }) {
         <p id={`${titleId}-description`}>{steps[step].description}</p>
         <footer>
           <button type="button" className="page-guide__skip" onClick={close}>
-        aria-label={label}
-        aria-labelledby={titleId}
-        aria-describedby={descriptionId}
-        onKeyDown={handleKeyDown}
-        style={{
-          top: spotlightRect.popoverTop,
-          left: spotlightRect.popoverLeft,
-          width: spotlightRect.popoverWidth,
-        }}
-      >
-        <header className="page-guide__header">
-          <span>{stepLabel} · {stepIndex + 1} OF {steps.length}</span>
-          <button type="button" onClick={onClose} aria-label={closeLabel}>
-            <X size={16} aria-hidden="true" />
-          </button>
-        </header>
-        <h2 id={titleId}>{step.title}</h2>
-        <p id={descriptionId}>{step.description}</p>
-        <footer>
-          <button type="button" className="page-guide__skip" onClick={onClose}>
             Skip guide
           </button>
           <div>
@@ -319,19 +207,6 @@ export function PageGuide({ guide, steps, label, titleId }) {
             <button type="button" className="page-guide__next" onClick={() => move(1)}>
               {step === steps.length - 1 ? 'Finish' : 'Next'}
               {step < steps.length - 1 && <ArrowRight size={14} aria-hidden="true" />}
-              onClick={() => onMove(-1)}
-              disabled={stepIndex === 0}
-            >
-              <ArrowLeft size={14} aria-hidden="true" />Back
-            </button>
-            <button
-              ref={nextButtonRef}
-              type="button"
-              className="page-guide__next"
-              onClick={() => onMove(1)}
-            >
-              {stepIndex === steps.length - 1 ? 'Finish' : 'Next'}
-              {stepIndex < steps.length - 1 && <ArrowRight size={14} aria-hidden="true" />}
             </button>
           </div>
         </footer>
