@@ -2,6 +2,12 @@
   margin-bottom: 20px;
 }
 
+.invoices-page .overview-metric-card.card-burgundy,
+.invoices-page .overview-metric-card.card-burgundy:hover {
+  background: #c81b1d;
+  border-color: #c81b1d;
+}
+
 .invoices-page .invoices-hero-actions {
   gap: 9px;
   margin-top: 15px;
