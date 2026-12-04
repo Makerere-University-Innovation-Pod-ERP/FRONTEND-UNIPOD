@@ -21,22 +21,22 @@ function renderApp() {
   );
 }
 
-function removeStaleMockWorker() {
+function removeStaleServiceWorker() {
   if (!('serviceWorker' in navigator)) {
     renderApp();
     return;
   }
 
-  const reloadMarker = 'unipod:stale-mock-worker-reloaded';
-  const isMockWorker = (worker) => (
-    worker && new URL(worker.scriptURL).pathname === '/mockServiceWorker.js'
+  const reloadMarker = 'unipod:stale-service-worker-reloaded';
+  const isStaleWorker = (worker) => (
+    worker && ['/mockServiceWorker.js', '/sw.js'].includes(new URL(worker.scriptURL).pathname)
   );
-  const controllerIsMock = isMockWorker(navigator.serviceWorker.controller);
+  const controllerIsStale = isStaleWorker(navigator.serviceWorker.controller);
   navigator.serviceWorker.getRegistrations()
     .then((registrations) => {
       const staleRegistrations = registrations.filter((registration) =>
-        [registration.active, registration.waiting, registration.installing].some(isMockWorker));
-      if (staleRegistrations.length === 0 && !controllerIsMock) {
+        [registration.active, registration.waiting, registration.installing].some(isStaleWorker));
+      if (staleRegistrations.length === 0 && !controllerIsStale) {
         sessionStorage.removeItem(reloadMarker);
         renderApp();
         return;
@@ -44,7 +44,7 @@ function removeStaleMockWorker() {
 
       return Promise.all(staleRegistrations.map((registration) => registration.unregister()))
         .then(() => {
-          if (controllerIsMock && sessionStorage.getItem(reloadMarker) !== '1') {
+          if (controllerIsStale && sessionStorage.getItem(reloadMarker) !== '1') {
             sessionStorage.setItem(reloadMarker, '1');
             window.location.reload();
             return;
@@ -54,9 +54,9 @@ function removeStaleMockWorker() {
         });
     })
     .catch((error) => {
-      console.error('Could not remove a stale mock service worker.', error);
+      console.error('Could not remove a stale service worker.', error);
       renderApp();
     });
 }
 
-removeStaleMockWorker();
+removeStaleServiceWorker();

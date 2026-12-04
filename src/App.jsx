@@ -108,6 +108,7 @@ import { WalkInSubmissionPage } from '@/pages/reception/WalkInSubmissionPage';
 import { WalkInSubmittedPage } from '@/pages/reception/WalkInSubmittedPage';
 import { ApiError, backendApi } from '@/services/backend-api';
 import './api.css';
+import './styles/date-picker.css';
 
 const queryClient = new QueryClient();
 

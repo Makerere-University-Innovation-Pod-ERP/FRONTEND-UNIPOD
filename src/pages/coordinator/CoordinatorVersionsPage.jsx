@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   CircleAlert,
   CircleDashed,
+  CircleHelp,
   CircleSlash,
   Dot,
   FileText,
@@ -17,6 +18,9 @@ import {
   RotateCw,
   Save,
 } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { PageGuide, usePageGuide } from '@/components/PageGuide';
+import { PageHeroBanner } from '@/components/PageHeroBanner';
 import { useRecordVersion, useVersionsView } from '@/hooks/useCoordinator';
 import { ApiError } from '@/services/api-client';
 import { formatDate, formatStage } from '@/lib/presentation';
@@ -45,6 +49,20 @@ const COMPARED_FIELDS = [
   { key: 'problemAddressed', label: 'Problem addressed' },
 ];
 
+const COORDINATOR_VERSIONS_GUIDE_KEY = 'coordinator-versions-guide-dismissed';
+const COORDINATOR_VERSIONS_GUIDE_STEPS = [
+  {
+    target: '#coordinator-versions-summary',
+    title: 'Review the brief',
+    description: 'Check the current version on record and whether an improvement request is still open.',
+  },
+  {
+    target: '#coordinator-version-compare',
+    title: 'Compare and record versions',
+    description: 'Compare what changed between versions, record the improved version, and send it back to review.',
+  },
+];
+
 const recordVersionSchema = z.object({
   summaryOfChanges: z
     .string()
@@ -63,6 +81,11 @@ export function CoordinatorVersionsPage({ token, onUnauthorized }) {
   const { id } = useParams();
   const query = useVersionsView(token, id);
   const { data, isLoading, error } = query;
+  const guide = usePageGuide({
+    storageKey: COORDINATOR_VERSIONS_GUIDE_KEY,
+    steps: COORDINATOR_VERSIONS_GUIDE_STEPS,
+    ready: !isLoading && Boolean(data),
+  });
 
   const unauthorized = error instanceof ApiError && error.status === 401;
   const notFound = error instanceof ApiError && error.status === 404;
@@ -73,19 +96,51 @@ export function CoordinatorVersionsPage({ token, onUnauthorized }) {
 
   return (
     <div className="live-page page-enter">
-      <div className="live-page-heading">
-        <div>
-          <p className="eyebrow">COORDINATOR · IMPROVED VERSION</p>
-          <h1>Versions and resubmission.</h1>
-          <p>Compare what changed, record the improved version, and send it back to review.</p>
-        </div>
-        <div className="heading-actions">
-          <Link className="btn btn-outline" to={id ? `/coordinator/briefs/${id}/changes` : '/coordinator/improvements'}>
-            <ArrowLeft size={15} aria-hidden="true" />
-            Back to the request
-          </Link>
-        </div>
-      </div>
+      <PageHeroBanner
+        id="coordinator-versions-title"
+        className="coordinator-hero"
+        eyebrow="COORDINATOR · IMPROVED VERSION"
+        title={<>Versions and <em>resubmission.</em></>}
+        description="Compare what changed, record the improved version, and send it back to review."
+        metaPrimary={data ? `${data.versions?.length ?? 0} versions on record` : 'Version history'}
+        metaSecondary={data?.brief ? `${data.brief.id} · ${formatStage(data.brief.stage)}` : 'Compare revisions & archive rounds'}
+        icon={History}
+        statValue={data ? `v${data.brief.versions}` : '—'}
+        statLabel="current version"
+        actions={(
+          <>
+            <TooltipProvider delayDuration={0}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    ref={guide.triggerRef}
+                    type="button"
+                    aria-label="How to use this page"
+                    className={`btn btn-outline inbox-hero-guide-trigger${guide.dismissed ? ' is-compact' : ''}`}
+                    onClick={guide.openGuide}
+                  >
+                    <CircleHelp size={15} aria-hidden="true" />
+                    <span className="guide-trigger-label">How to use this page</span>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent
+                  className="page-guide-trigger-tooltip"
+                  side="bottom"
+                  align="start"
+                  sideOffset={8}
+                  collisionPadding={12}
+                >
+                  Open a guided walkthrough of comparing versions and recording an improved version.
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+            <Link className="btn btn-outline" to={id ? `/coordinator/briefs/${id}/changes` : '/coordinator/improvements'}>
+              <ArrowLeft size={15} aria-hidden="true" />
+              Back to the request
+            </Link>
+          </>
+        )}
+      />
 
       {isLoading && (
         <LoadingSkeleton label="Loading the version history…" variant="detail" />
@@ -111,6 +166,7 @@ export function CoordinatorVersionsPage({ token, onUnauthorized }) {
       )}
 
       {data && <VersionsView token={token} id={id} view={data} />}
+      <PageGuide guide={guide} steps={COORDINATOR_VERSIONS_GUIDE_STEPS} label="Coordinator" titleId="coordinator-versions-tour" />
     </div>
   );
 }
@@ -126,7 +182,7 @@ function VersionsView({ token, id, view }) {
 
   return (
     <>
-      <section className="live-panel">
+      <section id="coordinator-versions-summary" className="live-panel">
         <div className="coordinator-brief-header">
           <div>
             <p className="coordinator-brief-eyebrow">
@@ -153,7 +209,9 @@ function VersionsView({ token, id, view }) {
         </div>
       </section>
 
-      <CompareVersions versions={versions} />
+      <div id="coordinator-version-compare">
+        <CompareVersions versions={versions} />
+      </div>
 
       <VersionHistory versions={versions} rounds={rounds} />
 

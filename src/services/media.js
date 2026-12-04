@@ -37,6 +37,21 @@ const mediaDeliveryRequestSchema = z.object({
   }).nullable().optional(),
 }).passthrough();
 
+export const mediaQuoteOptionSchema = z.object({
+  id: z.string(),
+  departmentId: z.string().optional(),
+  service: z.string(),
+  unit: z.string(),
+  priceUgx: z.number(),
+  active: z.boolean().optional(),
+}).passthrough();
+
+export const mediaQuoteResponseSchema = z.object({
+  request: z.unknown(),
+  invoice: z.unknown().nullable(),
+  paymentStatus: z.enum(['AWAITING_PROOF', 'FREE']),
+}).passthrough();
+
 export const mediaOverviewSchema = z.object({
   requestedCount: z.number(),
   scheduledCount: z.number(),
@@ -69,6 +84,21 @@ export const mediaApi = {
       body: { status },
     });
     return mediaRequestSchema.parse(data);
+  },
+
+  async getQuoteOptions(token, signal) {
+    const data = await request('/media/requests/quote-options', { token, signal });
+    return z.array(mediaQuoteOptionSchema).parse(data);
+  },
+
+  async quoteRequest(id, priceListItemId, token, signal) {
+    const data = await request(`/media/requests/${encodeURIComponent(id)}/quote`, {
+      token,
+      signal,
+      method: 'POST',
+      body: { priceListItemId },
+    });
+    return mediaQuoteResponseSchema.parse(data);
   },
 };
 

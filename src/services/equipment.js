@@ -5,6 +5,8 @@ export const equipmentStateSchema = z.enum([
   'AVAILABLE', 'IN_USE', 'LOANED', 'UNDER_MAINTENANCE', 'FAULTY',
 ]);
 
+export const faultRepairStatusSchema = z.enum(['OPEN', 'IN_REPAIR', 'RESOLVED']);
+
 export const equipmentItemSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -16,6 +18,21 @@ export const equipmentItemSchema = z.object({
   location: z.string(),
   note: z.string(),
   updatedAt: z.string(),
+});
+
+export const equipmentFaultSchema = z.object({
+  id: z.string(),
+  equipmentId: z.string(),
+  description: z.string(),
+  reportedBy: z.string(),
+  reportedAt: z.string(),
+  repairStatus: faultRepairStatusSchema,
+  assignedTo: z.string().nullable(),
+  repairDueAt: z.string().nullable(),
+  repairCostUgx: z.number().nullable(),
+  resolvedAt: z.string().nullable(),
+  resolutionNote: z.string().nullable(),
+  slaBreached: z.boolean(),
 });
 
 export const equipmentApi = {
@@ -42,5 +59,20 @@ export const equipmentApi = {
       signal,
     });
     return equipmentItemSchema.parse(data);
+  },
+
+  async listFaults(id, token, signal) {
+    const data = await request(`/operations/equipment/${encodeURIComponent(id)}/faults`, { token, signal });
+    return z.array(equipmentFaultSchema).parse(data);
+  },
+
+  async updateRepair(faultId, body, token, signal) {
+    const data = await request(`/operations/equipment/faults/${encodeURIComponent(faultId)}`, {
+      method: 'PATCH',
+      body,
+      token,
+      signal,
+    });
+    return equipmentFaultSchema.parse(data);
   },
 };

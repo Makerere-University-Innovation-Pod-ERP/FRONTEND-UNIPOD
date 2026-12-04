@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { ArrowLeft, ArrowRight, UserCheck, UserPlus } from 'lucide-react';
 import { useFindOrCreateWalkInAccount } from '@/hooks/useReception';
 import { NewSubmissionPage } from '@/pages/NewSubmissionPage';
-import { ErrorBanner } from './shared';
+import { ErrorBanner, ReceptionHero } from './shared';
 import { useSignOutOn401 } from './helpers';
 import './reception.css';
 
@@ -75,14 +75,20 @@ function WhoIsTheWalkIn({ findOrCreate, onFound }) {
 
   return (
     <div className="live-page page-enter">
-      <Link className="btn btn-outline" to="/reception/home"><ArrowLeft size={15} />Back to reception home</Link>
-      <div className="live-page-heading">
-        <div>
-          <p className="eyebrow">RECEPTION · WALK-IN SUBMISSION</p>
-          <h1>Help a walk-in submit a brief</h1>
-          <p>First tell us who you are helping. If they don't have an account yet, a minimal one is created for them.</p>
-        </div>
-      </div>
+      <ReceptionHero
+        id="walk-in-title"
+        eyebrow="RECEPTION · WALK-IN SUBMISSION"
+        title={<>Help a walk-in <em>submit a brief</em></>}
+        description="First tell us who you are helping. If they don't have an account yet, a minimal one is created for them."
+        metaPrimary="Step 1 of 2"
+        metaSecondary="Walk-in stays owner · reception assists"
+        icon={UserPlus}
+        statValue="01 / 02"
+        statLabel="assisted intake"
+        actions={(
+          <Link className="btn btn-outline" to="/reception/home"><ArrowLeft size={15} />Back to reception home</Link>
+        )}
+      />
       <section className="live-panel" aria-labelledby="walk-in-heading">
         <div className="live-panel-heading"><div><p className="eyebrow">STEP 1 OF 2</p><h2 id="walk-in-heading">Who is the walk-in?</h2></div></div>
         <form className="api-form" onSubmit={handleSubmit(onSubmit)} noValidate>
