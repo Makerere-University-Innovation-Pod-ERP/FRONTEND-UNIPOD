@@ -73,18 +73,36 @@ describe('Telecoms Requests Directory', () => {
     const firstPage = renderPage(RequestsIndexPage, { path: '/telecoms/requests', route: '/telecoms/requests' });
 
     expect(await screen.findByRole('heading', { name: /Find and follow a request/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /quick guide/i }))
+      .not.toHaveClass('telecoms-requests-page__guide-trigger--compact');
     await user.click(screen.getByRole('button', { name: /next/i }));
     expect(screen.getByRole('heading', { name: /Review request details/i })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /back/i }));
     await user.click(screen.getByRole('button', { name: /skip guide/i }));
     expect(screen.queryByRole('heading', { name: /Find and follow a request/i })).not.toBeInTheDocument();
     expect(window.localStorage.getItem('telecoms-requests-guide-dismissed')).toBe('true');
+    expect(screen.getByRole('button', { name: /quick guide/i }))
+      .toHaveClass('telecoms-requests-page__guide-trigger--compact');
 
     firstPage.unmount();
     renderPage(RequestsIndexPage, { path: '/telecoms/requests', route: '/telecoms/requests' });
     expect(screen.queryByRole('heading', { name: /Find and follow a request/i })).not.toBeInTheDocument();
+    const boardLink = screen.getByRole('link', { name: /view request board/i });
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(boardLink, 'scrollIntoView', { configurable: true, value: scrollIntoView });
     await user.click(screen.getByRole('button', { name: /quick guide/i }));
     expect(screen.getByRole('heading', { name: /Find and follow a request/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /quick guide/i }))
+      .toHaveClass('telecoms-requests-page__guide-trigger--compact');
+    await user.click(screen.getByRole('button', { name: /next/i }));
+    await user.click(screen.getByRole('button', { name: /next/i }));
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      block: 'center',
+      inline: 'nearest',
+      behavior: 'instant',
+    });
+    await user.click(screen.getByRole('button', { name: /finish/i }));
+    expect(screen.queryByRole('heading', { name: /Track the workflow/i })).not.toBeInTheDocument();
     window.localStorage.removeItem('telecoms-requests-guide-dismissed');
   });
 });
