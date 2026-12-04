@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Building2, Calendar as CalendarIcon, CheckCircle2, CircleHelp, FileText, Handshake, Mail, Plus, RefreshCw, Search, Sparkles, User, X } from 'lucide-react';
 import { Calendar as DateCalendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { PageGuide } from '@/components/PageGuide';
+import { PageGuide, usePageGuide } from '@/components/PageGuide';
 import { useCreatePartner, usePartnersOverview, useRenewPartnerMOU } from '@/hooks/usePartners';
 import { normalizePartnerStatus } from '@/services/partners';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
@@ -153,18 +153,15 @@ export function PartnersMousPage({ token, roles = [] }) {
     notes: '',
   });
   const [searchTerm, setSearchTerm] = useState('');
-  const [guideOpen, setGuideOpen] = useState(
-    () => window.localStorage.getItem(PARTNERS_GUIDE_KEY) !== 'true',
-  );
-  const [guideDismissed, setGuideDismissed] = useState(
-    () => window.localStorage.getItem(PARTNERS_GUIDE_KEY) === 'true',
-  );
-  const [guideStep, setGuideStep] = useState(0);
-  const guideTriggerRef = useRef(null);
   const canManagePartner = roles.includes('ROLE_ADMINISTRATOR')
     || roles.includes('ROLE_DEPARTMENT_COORDINATOR');
   const linkedPartnerId = searchParams.get('partner');
   const guideSteps = overview ? PARTNERS_GUIDE_STEPS : PARTNERS_GUIDE_LOADING_STEPS;
+  const guide = usePageGuide({
+    storageKey: PARTNERS_GUIDE_KEY,
+    steps: guideSteps,
+    ready: Boolean(overview),
+  });
   useEffect(() => {
     if (!linkedPartnerId || !overview) return;
     const partner = overview.partners.find((item) => item.id === linkedPartnerId);
@@ -183,27 +180,6 @@ export function PartnersMousPage({ token, roles = [] }) {
       partner.notes,
     ].some((value) => value?.toLowerCase().includes(normalizedSearch));
   }) ?? [];
-  function closeGuide() {
-    window.localStorage.setItem(PARTNERS_GUIDE_KEY, 'true');
-    setGuideDismissed(true);
-    setGuideOpen(false);
-    guideTriggerRef.current?.focus();
-  }
-
-  function openGuide() {
-    setGuideStep(0);
-    setGuideOpen(true);
-  }
-
-  function moveGuide(direction) {
-    const nextStep = guideStep + direction;
-    if (nextStep < 0) return;
-    if (nextStep >= guideSteps.length) {
-      closeGuide();
-      return;
-    }
-    setGuideStep(nextStep);
-  }
 
   const submitCreatePartner = (event) => {
     event.preventDefault();
@@ -271,11 +247,11 @@ export function PartnersMousPage({ token, roles = [] }) {
           </div>
           <div className="inbox-hero-actions partners-hero-actions" id="partners-hero-actions">
             <button
-              ref={guideTriggerRef}
+              ref={guide.triggerRef}
               type="button"
               aria-label="How to use this page"
-              className={`inbox-hero-guide-trigger partners-hero-guide-trigger${guideDismissed ? ' is-compact' : ''}`}
-              onClick={openGuide}
+              className={`inbox-hero-guide-trigger partners-hero-guide-trigger${guide.dismissed ? ' is-compact' : ''}`}
+              onClick={guide.openGuide}
             >
               <CircleHelp size={15} aria-hidden="true" />
               <span className="guide-trigger-label">How to use this page</span>
@@ -1171,19 +1147,7 @@ export function PartnersMousPage({ token, roles = [] }) {
           </div>
         </div>
       )}
-      {guideOpen && (
-        <PageGuide
-          stepIndex={guideStep}
-          steps={guideSteps}
-          label="Partners and MOUs guide"
-          stepLabel="PARTNERS GUIDE"
-          titleId="partners-guide-title"
-          descriptionId="partners-guide-description"
-          closeLabel="Close partners guide"
-          onClose={closeGuide}
-          onMove={moveGuide}
-        />
-      )}
+      <PageGuide guide={guide} steps={guideSteps} label="Partners" titleId="partners-guide-tour" />
     </div>
   );
 }
