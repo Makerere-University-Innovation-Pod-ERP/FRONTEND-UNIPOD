@@ -6,7 +6,7 @@ const RULES_KEY = ['rules', 'list'];
 export function useRules(token) {
   return useQuery({
     queryKey: RULES_KEY,
-    queryFn: ({ signal }) => rulesApi.list(token, signal),
+    queryFn: () => rulesApi.list(token),
     enabled: Boolean(token),
   });
 }
@@ -14,7 +14,7 @@ export function useRules(token) {
 export function useCreateRule(token) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body) => rulesApi.create(body, token),
+    mutationFn: (body) => rulesApi.create(token, body),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: RULES_KEY });
     },
@@ -24,7 +24,7 @@ export function useCreateRule(token) {
 export function useUpdateRule(token) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ...body }) => rulesApi.update(id, body, token),
+    mutationFn: ({ id, ...body }) => rulesApi.update(token, id, body),
     onSuccess: (updated) => {
       queryClient.setQueryData(RULES_KEY, (old) => (old ?? []).map((item) => (item.id === updated.id ? updated : item)));
     },
@@ -34,7 +34,7 @@ export function useUpdateRule(token) {
 export function useRetireRule(token) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id) => rulesApi.retire(id, token),
+    mutationFn: (id) => rulesApi.retire(token, id),
     onSuccess: (updated) => {
       queryClient.setQueryData(RULES_KEY, (old) => (old ?? []).map((item) => (item.id === updated.id ? updated : item)));
     },

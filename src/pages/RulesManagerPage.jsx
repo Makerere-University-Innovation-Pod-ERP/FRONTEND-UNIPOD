@@ -1,9 +1,21 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Eye, Plus, Radio, X } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
+import { CircleAlert, Eye, Pencil, Plus, Radio } from 'lucide-react';
 import { backendApi } from '@/services/backend-api';
 import { useCreateRule, useRetireRule, useRules, useUpdateRule } from '@/hooks/useRules';
 import { RulesAcceptance } from '@/components/RulesAcceptance';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import './rules-manager.css';
 
 const EMPTY_FORM = { title: '', body: '', scope: 'GENERAL', scopeId: '', mustAccept: false, published: false };
 
@@ -17,6 +29,9 @@ const EMPTY_FORM = { title: '', body: '', scope: 'GENERAL', scopeId: '', mustAcc
  * is gated Administrator-only (a safe superset of every future department
  * head) until that role is actually modeled — a project-owner decision,
  * per the doc's own Section 9 pattern, not something to guess at here.
+ *
+ * Rule content is served by the deployed backend; the explicit mock
+ * environment keeps a local fixture store for offline development/tests.
  */
 export function RulesManagerPage({ token }) {
   const rulesQuery = useRules(token);
@@ -33,6 +48,7 @@ export function RulesManagerPage({ token }) {
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [previewId, setPreviewId] = useState(null);
+  const [retireTarget, setRetireTarget] = useState(null);
 
   const rules = rulesQuery.data ?? [];
   const sectors = sectorsQuery.data ?? [];
@@ -78,10 +94,20 @@ export function RulesManagerPage({ token }) {
     }
   }
 
+  async function confirmRetire() {
+    if (!retireTarget) return;
+    try {
+      await retireRule.mutateAsync(retireTarget.id);
+      setRetireTarget(null);
+    } catch {
+      // The confirmation dialog displays the mutation error.
+    }
+  }
+
   const mutationError = createRule.error || updateRule.error || retireRule.error;
 
   return (
-    <div className="live-page page-enter">
+    <div className="live-page page-enter rules-manager-page">
       <div className="live-page-heading">
         <div>
           <p className="eyebrow">PLATFORM</p>
@@ -89,16 +115,42 @@ export function RulesManagerPage({ token }) {
           <p>General and department-specific rules shown at the point of request, with required accept tick-boxes.</p>
         </div>
         <div className="heading-actions">
-          <button type="button" className="btn btn-primary" onClick={startCreate}><Plus size={15} />New rule</button>
+          <button type="button" className="btn btn-primary" onClick={startCreate} disabled={!rulesQuery.isSuccess}>
+            <Plus size={15} />New rule
+          </button>
         </div>
       </div>
 
-      {mutationError && <div className="api-error api-error-banner" role="alert">{mutationError.message || 'Could not save the rule.'}</div>}
+      {rulesQuery.isError && (
+        <div className="api-error api-error-banner" role="alert">
+          {rulesQuery.error instanceof Error ? rulesQuery.error.message : 'Could not load rules.'}
+        </div>
+      )}
+      {mutationError && !showForm && !retireTarget && <div className="api-error api-error-banner" role="alert">{mutationError.message || 'Could not save the rule.'}</div>}
 
-      {showForm && (
-        <section className="live-panel management-panel">
-          <h3 className="tx-panel-title">{editingId ? 'Edit rule' : 'New rule'}</h3>
-          <form className="management-form" onSubmit={onSubmit}>
+      <Dialog
+        open={showForm}
+        onOpenChange={(open) => { if (!open) setShowForm(false); }}
+      >
+        <DialogContent className="rules-editor-dialog">
+          <DialogHeader className="rules-editor-header">
+            <span className="rules-editor-icon" aria-hidden="true">
+              {editingId ? <Pencil size={20} /> : <Plus size={20} />}
+            </span>
+            <p className="rules-editor-eyebrow">{editingId ? 'RULE SETTINGS' : 'RULES · PLATFORM'}</p>
+            <DialogTitle className="rules-editor-title">{editingId ? 'Edit rule' : 'Create a rule'}</DialogTitle>
+            <DialogDescription className="rules-editor-description">
+              {editingId
+                ? 'Update the wording or scope. Saving changes will preserve this rule’s current publish status.'
+                : 'Write a clear rule for submitters. New rules are saved as drafts until published.'}
+            </DialogDescription>
+          </DialogHeader>
+          {mutationError && (
+            <div className="rules-editor-error" role="alert">
+              {mutationError.message || 'Could not save the rule.'}
+            </div>
+          )}
+          <form className="rules-editor-form" onSubmit={onSubmit}>
             <label className="form-field">Title*
               <input required value={form.title} onChange={set('title')} />
             </label>
@@ -124,14 +176,16 @@ export function RulesManagerPage({ token }) {
               Must be explicitly accepted (shows a required tick-box)
             </label>
             <div className="form-actions">
-              <button type="button" className="btn btn-outline" onClick={() => setShowForm(false)}>Cancel</button>
+              <DialogClose asChild>
+                <button type="button" className="btn btn-outline">Cancel</button>
+              </DialogClose>
               <button type="submit" className="btn btn-primary" disabled={createRule.isPending || updateRule.isPending}>
                 {editingId ? (form.published ? 'Save changes' : 'Save draft') : 'Create as draft'}
               </button>
             </div>
           </form>
-        </section>
-      )}
+        </DialogContent>
+      </Dialog>
 
       <section className="live-panel tx-table-panel">
         <div className="live-table-wrap">
@@ -147,7 +201,7 @@ export function RulesManagerPage({ token }) {
               </tr>
             </thead>
             <tbody>
-              {rules.map((rule) => (
+              {rulesQuery.isSuccess && rules.map((rule) => (
                 <tr key={rule.id}>
                   <td><b className="tx-strong">{rule.title}</b></td>
                   <td>{rule.scope === 'GENERAL' ? 'General' : sectors.find((sector) => sector.id === rule.scopeId)?.name ?? rule.scopeId}</td>
@@ -155,35 +209,147 @@ export function RulesManagerPage({ token }) {
                   <td>v{rule.version}</td>
                   <td>{rule.published ? <span className="tx-status tx-positive"><i aria-hidden="true" />Published</span> : <span className="tx-status tx-neutral"><i aria-hidden="true" />Draft</span>}</td>
                   <td className="tx-row-actions">
-                    <button type="button" className="btn tx-ghost" onClick={() => setPreviewId(rule.id)}><Eye size={13} />Preview</button>
-                    <button type="button" className="btn tx-ghost" onClick={() => startEdit(rule)}>Edit</button>
+                    <button type="button" className="btn tx-ghost tx-action-preview" aria-haspopup="dialog" onClick={() => setPreviewId(rule.id)}><Eye size={13} />Preview</button>
+                    <button type="button" className="btn tx-ghost tx-action-edit" onClick={() => startEdit(rule)}>Edit</button>
                     {rule.published ? (
-                      <button type="button" className="btn tx-ghost" disabled={retireRule.isPending} onClick={() => retireRule.mutateAsync(rule.id).catch(() => {})}>Retire</button>
+                      <button type="button" className="btn tx-ghost tx-action-retire" disabled={retireRule.isPending} onClick={() => setRetireTarget(rule)}>Retire</button>
                     ) : (
-                      <button type="button" className="btn tx-ghost" disabled={updateRule.isPending} onClick={() => updateRule.mutateAsync({ id: rule.id, published: true }).catch(() => {})}>
+                      <button type="button" className="btn tx-ghost tx-action-publish" disabled={updateRule.isPending} onClick={() => updateRule.mutateAsync({ id: rule.id, published: true }).catch(() => {})}>
                         <Radio size={13} />Publish
                       </button>
                     )}
                   </td>
                 </tr>
               ))}
-              {rules.length === 0 && <tr><td colSpan={6} className="live-empty">No rules created yet.</td></tr>}
+              {rulesQuery.isLoading && (
+                <tr>
+                  <td colSpan={6} className="rules-manager-loading-cell">
+                    <div className="rules-manager-table-skeleton" role="status" aria-label="Loading department rules" aria-busy="true">
+                      <div className="rules-manager-table-skeleton__row rules-manager-table-skeleton__head" aria-hidden="true">
+                        {[0, 1, 2, 3, 4, 5].map((column) => <Skeleton key={column} />)}
+                      </div>
+                      {Array.from({ length: 4 }, (_, row) => (
+                        <div className="rules-manager-table-skeleton__row" key={row} aria-hidden="true">
+                          <div className="rules-manager-table-skeleton__title">
+                            <Skeleton />
+                            <Skeleton />
+                          </div>
+                          <Skeleton />
+                          <Skeleton />
+                          <Skeleton />
+                          <Skeleton />
+                          <div className="rules-manager-table-skeleton__actions">
+                            <Skeleton />
+                            <Skeleton />
+                            <Skeleton />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </td>
+                </tr>
+              )}
+              {rulesQuery.isSuccess && rules.length === 0 && (
+                <tr><td colSpan={6} className="live-empty">No rules created yet.</td></tr>
+              )}
             </tbody>
           </table>
         </div>
       </section>
 
-      {previewRule && (
-        <div role="dialog" aria-modal="true" className="ops-modal-overlay" onClick={() => setPreviewId(null)}>
-          <div className="ops-modal" onClick={(event) => event.stopPropagation()}>
-            <div className="ops-modal-head">
-              <div><span className="ops-modal-eyebrow">Preview</span><h3>How this rule is shown</h3></div>
-              <button type="button" onClick={() => setPreviewId(null)} className="ops-modal-close" aria-label="Close"><X size={16} /></button>
+      <AlertDialog
+        open={Boolean(retireTarget)}
+        onOpenChange={(open) => {
+          if (!open && !retireRule.isPending) setRetireTarget(null);
+        }}
+      >
+        <AlertDialogContent className="rules-retire-dialog">
+          <AlertDialogHeader className="rules-retire-header">
+            <span className="rules-retire-icon" aria-hidden="true"><CircleAlert size={20} /></span>
+            <AlertDialogTitle className="rules-retire-title">Retire this rule?</AlertDialogTitle>
+            <AlertDialogDescription className="rules-retire-description">
+              {retireTarget
+                ? <><strong>{retireTarget.title}</strong> will be unpublished and no longer shown as an active rule. It will remain in the manager and can be published again later.</>
+                : 'This rule will be unpublished and can be published again later.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {retireRule.error && (
+            <div className="rules-retire-error" role="alert">
+              {retireRule.error.message || 'Could not retire the rule.'}
             </div>
-            <RulesAcceptance rules={[previewRule]} readOnly />
-          </div>
-        </div>
-      )}
+          )}
+          <AlertDialogFooter className="rules-retire-footer">
+            <AlertDialogCancel className="rules-retire-cancel" disabled={retireRule.isPending}>
+              Keep published
+            </AlertDialogCancel>
+            <button
+              type="button"
+              className="rules-retire-confirm"
+              disabled={retireRule.isPending || !retireTarget}
+              onClick={() => void confirmRetire()}
+            >
+              {retireRule.isPending ? 'Retiring…' : 'Retire rule'}
+            </button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <Dialog
+        open={Boolean(previewRule)}
+        onOpenChange={(open) => { if (!open) setPreviewId(null); }}
+      >
+        <DialogContent className="rules-preview-dialog">
+          {previewRule && (
+            <>
+              <DialogHeader className="rules-preview-header">
+                <span className="rules-preview-icon" aria-hidden="true"><Eye size={21} /></span>
+                <p className="rules-preview-eyebrow">RULE PREVIEW</p>
+                <DialogTitle className="rules-preview-title">How this rule appears to users</DialogTitle>
+                <DialogDescription className="rules-preview-description">
+                  Review the wording and acceptance details shown during submission.
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="rules-preview-meta">
+                <span className="rules-preview-scope">
+                  {previewRule.scope === 'GENERAL'
+                    ? 'General · UniPod-wide'
+                    : sectors.find((sector) => sector.id === previewRule.scopeId)?.name ?? previewRule.scopeId ?? 'Department-specific'}
+                </span>
+                <span className={`rules-preview-status ${previewRule.published ? 'is-published' : 'is-draft'}`}>
+                  <i aria-hidden="true" />{previewRule.published ? 'Published' : 'Draft'}
+                </span>
+                <span className="rules-preview-version">Version {previewRule.version}</span>
+              </div>
+
+              <section className="rules-preview-content" aria-label="Rule wording preview">
+                <div className="rules-preview-content-heading">
+                  <span>Rule wording</span>
+                  <small>As shown to submitters</small>
+                </div>
+                <RulesAcceptance rules={[previewRule]} readOnly />
+              </section>
+
+              {previewRule.mustAccept && (
+                <div className="rules-preview-acknowledgment">
+                  <span className="rules-preview-checkbox" aria-hidden="true" />
+                  <div>
+                    <b>Acceptance required</b>
+                    <p>Users must confirm they have read and accept this rule.</p>
+                  </div>
+                </div>
+              )}
+
+              <div className="rules-preview-footer">
+                <span>Preview only · no rule settings will be changed</span>
+                <DialogClose asChild>
+                  <button type="button" className="rules-preview-done">Done</button>
+                </DialogClose>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

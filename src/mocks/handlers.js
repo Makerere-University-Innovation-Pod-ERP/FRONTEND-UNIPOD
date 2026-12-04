@@ -1,14 +1,18 @@
 import { http, HttpResponse } from 'msw';
 import { API_BASE_URL } from '@/services/api-client';
 import { makeMockToken } from './jwt';
-import { factFindingCases, factFindingQueue } from './fixtures/fact-finding';
-import { reviewerAssigned, reviewerCases } from './fixtures/reviewer';
 import { notifications } from './fixtures/notifications';
-import { documentsBySubmission, sectors, submissions, toCaseFile } from './fixtures/submissions';
+import {
+  documentsBySubmission,
+  sectors,
+  submissions,
+  toCaseFile,
+} from './fixtures/submissions';
 import { receptionHandlers, receptionMockUsers, registeredMockUsers } from './reception-handlers';
 import { coordinatorHandlers, coordinatorMockUsers } from './coordinator-handlers';
-import { initialMentorshipFollowUps, initialTrainingSessions, trainingDepartments } from './fixtures/training';
+import { initialMentorshipFollowUps, initialTrainingSessions } from './fixtures/training';
 import { initialMediaRequests } from './fixtures/media';
+import { transitionError as mediaTransitionError } from '@/lib/media';
 import { initialEquipment } from './fixtures/equipment';
 import {
   initialBookings,
@@ -16,9 +20,8 @@ import {
   initialSubmitterBookings,
   initialTimetableBlocks,
 } from './fixtures/bookings';
-import { initialCncJobs, initialCncPrices } from './fixtures/cnc';
+import { initialCncPrices } from './fixtures/cnc';
 import { initialContracts } from './fixtures/contracts';
-import { initialRules } from './fixtures/rules';
 import { initialPartners } from './fixtures/partners';
 import {
   initialInvoices,
@@ -28,6 +31,9 @@ import {
 } from './fixtures/invoices';
 import { textileHandlers } from './textile-handlers';
 import { telecomsHandlers } from './telecoms-handlers';
+import { cncStockHandlers } from './cnc-handlers';
+import { equipment as initialTelecomEquipment } from './fixtures/telecoms';
+import { cncState } from './cnc-state';
 
 const mockUsers = {
   'admin@unipod.test': { subject: 'Demo Administrator', roles: ['ROLE_ADMINISTRATOR'] },
@@ -82,7 +88,6 @@ function updateTrainingParticipant(sessionId, participantId, change) {
 let mediaRequests = [...initialMediaRequests];
 let multimediaEquipment = [...initialEquipment];
 let facilities = [...initialFacilities];
-let cncJobs = [...initialCncJobs];
 const CNC_STAGES = ['NEW', 'QUOTED', 'PAYMENT_GATE', 'SCHEDULED', 'IN_PRODUCTION', 'READY', 'COLLECTED'];
 let bookings = [...initialBookings];
 const timetableBlocks = [...initialTimetableBlocks];
@@ -98,12 +103,20 @@ function bookingProblem(status, detail) {
 
 function updateBooking(id, change) {
   const index = bookings.findIndex((b) => b.id === id);
-  if (index === -1) return bookingProblem(404, 'Booking not found.');
-  const previous = bookings[index];
+  const submitterIndex = submitterBookings.findIndex((b) => b.id === id);
+  const inSubmitterScope = submitterIndex !== -1;
+  if (index === -1 && !inSubmitterScope) return bookingProblem(404, 'Booking not found.');
+  const collection = inSubmitterScope ? submitterBookings : bookings;
+  const collectionIndex = inSubmitterScope ? submitterIndex : index;
+  const previous = collection[collectionIndex];
   const result = change(previous);
   if (result.error) return bookingProblem(...result.error);
   const updated = { ...result, decidedAt: result.decidedAt ?? new Date().toISOString(), updatedAt: new Date().toISOString() };
-  bookings = bookings.map((b, i) => (i === index ? updated : b));
+  if (inSubmitterScope) {
+    submitterBookings = submitterBookings.map((b, i) => (i === submitterIndex ? updated : b));
+  } else {
+    bookings = bookings.map((b, i) => (i === index ? updated : b));
+  }
   const statusNotifications = {
     APPROVED: ['BOOKING_APPROVED', `Booking approved: ${updated.reference}`, `Your booking for ${updated.facilityName} has been approved.`],
     REJECTED: ['BOOKING_REJECTED', `Booking rejected: ${updated.reference}`, `Your booking for ${updated.facilityName} was rejected.`],
@@ -135,7 +148,6 @@ function notificationsForRequest(request) {
   return notificationRecords.filter((item) => !item.recipient || item.recipient === email);
 }
 let eventContracts = [...initialContracts];
-let rules = [...initialRules];
 let partners = [...initialPartners];
 let invoices = [...initialInvoices];
 let notificationRecords = notifications.map((item) => ({ ...item }));
@@ -150,6 +162,19 @@ let submitterInvoices = createSubmitterInvoiceMocks();
 const createSubmitterBookingMocks = () => initialSubmitterBookings.map((booking) => ({ ...booking }));
 let submitterBookings = createSubmitterBookingMocks();
 let nextSubmitterBookingNumber = 1202;
+
+let telecomEquipmentMocks = initialTelecomEquipment.map((item) => ({ ...item }));
+
+// Reviewer decisions, keyed by submission id — GET /cases/:id/my-review
+// reads these back; a submitted decision is immutable, matching the real
+// POST /cases/{id}/reviews contract ("cannot be edited afterward").
+const myReviewBySubmission = {
+  'IH-26029': {
+    decision: 'CHANGES_NEEDED',
+    comment: 'The follow-up workflow needs a clearer description of how missed appointments are detected before this can move forward.',
+    decidedAt: '2026-10-02',
+  },
+};
 
 export function resetSubmitterInvoiceMocks() {
   submitterInvoices = createSubmitterInvoiceMocks();
@@ -178,6 +203,21 @@ function mockSubmitterEmail(request) {
   } catch {
     return null;
   }
+}
+
+function mockIdentity(request) {
+  const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
+  const encodedPayload = token?.split('.')[1];
+  if (!encodedPayload) return null;
+  try {
+    return JSON.parse(atob(encodedPayload.replace(/-/g, '+').replace(/_/g, '/')));
+  } catch {
+    return null;
+  }
+}
+
+function findSubmissionItem(id) {
+  return submissions.find((submission) => submission.id === id);
 }
 
 function findSubmitterInvoice(request, id) {
@@ -256,13 +296,69 @@ const toApiInvoice = (invoice) => {
   };
 };
 
+function submitterInvoiceToFinance(invoice) {
+  const status = {
+    WAITING_FOR_PROOF: 'Pending evidence',
+    WAITING_FOR_CHECK: 'Awaiting verification',
+    PAID: 'Verified',
+    RECEIPTED: 'Receipted',
+  }[invoice.status] ?? 'Pending evidence';
+  return {
+    id: invoice.id,
+    invoiceNumber: invoice.number,
+    title: invoice.description,
+    client: invoice.customerName,
+    amount: `UGX ${Number(invoice.amount || 0).toLocaleString()}`,
+    amountNumeric: Number(invoice.amount || 0),
+    status,
+    paymentReference: invoice.paymentProof?.reference ?? null,
+    paymentProofStatus: invoice.paymentProof?.status ?? null,
+    rejectionReason: invoice.paymentProof?.rejectionReason ?? null,
+    receiptNumber: invoice.receipt?.receiptNumber ?? null,
+  };
+}
+
+function syncSubmitterInvoiceFromFinance(invoice) {
+  const index = submitterInvoices.findIndex((item) => item.id === invoice.id);
+  if (index === -1) return;
+  const status = invoiceStatusMap[invoice.status] ?? 'WAITING_FOR_PROOF';
+  submitterInvoices[index] = {
+    ...submitterInvoices[index],
+    status,
+    statusLabel: invoice.status,
+    updatedAt: new Date().toISOString(),
+    paymentProof: invoice.paymentReference
+      ? {
+          ...(submitterInvoices[index].paymentProof ?? {}),
+          id: submitterInvoices[index].paymentProof?.id ?? `proof-${invoice.id}`,
+          reference: invoice.paymentReference,
+          amount: invoice.amountNumeric,
+          status: invoice.paymentProofStatus
+            ?? (status === 'PAID' || status === 'RECEIPTED' ? 'VERIFIED' : 'PENDING'),
+          rejectionReason: invoice.rejectionReason ?? null,
+        }
+      : submitterInvoices[index].paymentProof,
+    receipt: invoice.receiptNumber
+      ? {
+          id: crypto.randomUUID(),
+          invoiceId: invoice.id,
+          receiptNumber: invoice.receiptNumber,
+          issuedBy: 'Daniel Kato',
+          issuedAt: new Date().toISOString(),
+        }
+      : submitterInvoices[index].receipt,
+  };
+}
+
 // In-memory stores for admin/reception endpoints that aren't part of the
 // submissions fixture — mock-only state, reset on page reload.
 const sectorMembersStore = {};
 const departments = [
-  { id: 'dept-1', name: 'Innovation & Research', active: true, version: 1 },
-  { id: 'dept-2', name: 'Finance & Administration', active: true, version: 1 },
-  { id: 'dept-3', name: 'Textile Operations', active: true, version: 1 },
+  { id: 'dept-1', name: 'Innovation & Research', notificationEmail: 'innovation@example.test', active: true, version: 1 },
+  { id: 'dept-2', name: 'Finance & Administration', notificationEmail: 'finance@example.test', active: true, version: 1 },
+  { id: 'dept-3', name: 'Textile Operations', notificationEmail: 'textile@example.test', active: true, version: 1 },
+  { id: 'd1a7c6f0-0000-4000-8000-000000000001', name: 'Multimedia', notificationEmail: 'multimedia@unipod.test', active: true, version: 1 },
+  { id: 'd1a7c6f0-0000-4000-8000-000000000002', name: 'CNC & Carpentry', notificationEmail: 'cnc@unipod.test', active: true, version: 1 },
 ];
 let adminUsers = [
   { id: 'staff-admin', fullName: 'Demo Administrator', email: 'admin@unipod.test', role: 'ADMINISTRATOR', departmentId: '', active: true, version: 1, createdAt: '2026-08-20' },
@@ -271,30 +367,55 @@ let adminUsers = [
   { id: 'staff-3', fullName: 'Daniel Kato', email: 'daniel.kato@unipod.test', role: 'FINANCE_OFFICER', departmentId: 'dept-2', active: true, version: 1, createdAt: '2026-09-10' },
   { id: 'staff-4', fullName: 'Grace Namuli', email: 'grace.namuli@unipod.test', role: 'DEPARTMENT_COORDINATOR', departmentId: 'dept-1', active: true, version: 1, createdAt: '2026-09-12' },
 ];
-const adminPermissions = [
-  { id: 'USERS_MANAGE', name: 'Manage user accounts', description: 'Create, update, and deactivate staff accounts.' },
-  { id: 'ROLES_MANAGE', name: 'Manage roles and permissions', description: 'Configure role access to system capabilities.' },
-  { id: 'DEPARTMENTS_MANAGE', name: 'Manage departments', description: 'Create and maintain departments.' },
-  { id: 'SUBMISSIONS_VIEW', name: 'View submissions', description: 'View submitted innovation briefs.' },
-  { id: 'SUBMISSIONS_REGISTER', name: 'Register submissions', description: 'Register and route submissions.' },
-  { id: 'FACT_FINDING_MANAGE', name: 'Fact-finding', description: 'Perform fact-finding on assigned submissions.' },
-  { id: 'REVIEWS_MANAGE', name: 'Review submissions', description: 'Review assigned submissions.' },
-  { id: 'FINANCE_MANAGE', name: 'Manage finance', description: 'Access finance and invoice workflows.' },
+const auditLogs = [
+  { id: 'audit-1', occurredAt: '2026-11-23T15:42:18.000Z', actor: 'admin@unipod.test', action: 'USER_UPDATED', summary: 'Updated Martha Akello’s role to Receptionist', resourceType: 'USER', resourceId: 'staff-1', outcome: 'SUCCESS', ipAddress: '10.20.4.18' },
+  { id: 'audit-2', occurredAt: '2026-11-23T14:18:03.000Z', actor: 'martha.akello@unipod.test', action: 'SUBMISSION_REGISTERED', summary: 'Registered submission IH-26026', resourceType: 'SUBMISSION', resourceId: 'IH-26026', outcome: 'SUCCESS', ipAddress: '10.20.4.25' },
+  { id: 'audit-3', occurredAt: '2026-11-23T13:05:41.000Z', actor: 'admin@unipod.test', action: 'PERMISSIONS_UPDATED', summary: 'Updated permissions for Reviewer', resourceType: 'ROLE', resourceId: 'REVIEWER', outcome: 'SUCCESS', ipAddress: '10.20.4.18' },
+  { id: 'audit-4', occurredAt: '2026-11-23T11:32:09.000Z', actor: 'daniel.kato@unipod.test', action: 'LOGIN_FAILED', summary: 'Failed sign-in attempt', resourceType: 'SESSION', resourceId: null, outcome: 'FAILURE', ipAddress: '10.20.8.12' },
+  { id: 'audit-5', occurredAt: '2026-11-22T16:47:22.000Z', actor: 'admin@unipod.test', action: 'DEPARTMENT_UPDATED', summary: 'Activated Finance & Administration', resourceType: 'DEPARTMENT', resourceId: 'dept-2', outcome: 'SUCCESS', ipAddress: '10.20.4.18' },
+  { id: 'audit-6', occurredAt: '2026-11-22T10:14:55.000Z', actor: 'grace.namuli@unipod.test', action: 'RULE_PUBLISHED', summary: 'Published Technical Assessment Turnaround', resourceType: 'RULE', resourceId: 'rule-2', outcome: 'SUCCESS', ipAddress: '10.20.5.31' },
+  { id: 'audit-7', occurredAt: '2026-11-21T09:28:16.000Z', actor: 'admin@unipod.test', action: 'SECTOR_CREATED', summary: 'Created sector Applied Research', resourceType: 'SECTOR', resourceId: 'sec-4', outcome: 'SUCCESS', ipAddress: '10.20.4.18' },
+  { id: 'audit-8', occurredAt: '2026-11-20T08:51:04.000Z', actor: 'miriam.nsubuga@unipod.test', action: 'CASE_REVIEWED', summary: 'Submitted review for Smart Irrigation Monitoring System', resourceType: 'SUBMISSION', resourceId: 'IH-26022', outcome: 'SUCCESS', ipAddress: '10.20.7.44' },
 ];
-let adminRoles = [
+const adminPermissions = [
+  { id: 'CASE_VIEW', name: 'View submissions', description: "View submissions within the role's assigned scope." },
+  { id: 'CASE_EDIT', name: 'Edit submissions', description: "Edit submissions within the role's assigned scope." },
+  { id: 'CASE_FORWARD', name: 'Route submissions', description: 'Forward submissions to the next workflow stage.' },
+  { id: 'CASE_ASSIGN_REVIEWER', name: 'Assign reviewers', description: 'Assign reviewers to submissions.' },
+  { id: 'CASE_REVIEW', name: 'Review submissions', description: 'Submit reviews for assigned submissions.' },
+  { id: 'CASE_DECIDE', name: 'Decide submissions', description: 'Make workflow decisions on submissions.' },
+  { id: 'AUDIT_VIEW', name: 'View audit log', description: 'View recorded system activity.' },
+  { id: 'USER_MANAGE', name: 'Manage user accounts', description: 'Create and manage user accounts.' },
+  { id: 'PRICE_LIST_MANAGE', name: 'Manage finance', description: 'Manage price lists and finance operations.' },
+  { id: 'PRICE_LIST_PROPOSE', name: 'Propose price list updates', description: 'Propose price-list updates within the assigned scope.' },
+  { id: 'REPORT_VIEW', name: 'View reports', description: 'View system reports.' },
+];
+const adminRoles = [
+  { role: 'ADMINISTRATOR', staff: true },
+  { role: 'INNOVATION_COORDINATOR', staff: true },
+  { role: 'DEPARTMENT_COORDINATOR', staff: true },
+  { role: 'DEPARTMENT_HEAD', staff: true },
+  { role: 'RECEPTIONIST', staff: true },
+  { role: 'FACT_FINDING_OFFICER', staff: true },
+  { role: 'REVIEWER', staff: true },
+  { role: 'SECTOR_OFFICER', staff: true },
+  { role: 'IP_LIAISON', staff: true },
+  { role: 'SUBMITTER', staff: false },
+  { role: 'FINANCE_OFFICER', staff: true },
+  { role: 'OBSERVER', staff: true },
+];
+let configurableRoles = [
   { id: 'ADMINISTRATOR', name: 'Administrator', permissions: adminPermissions.map(({ id }) => id), version: 1, editable: false },
-  { id: 'RECEPTIONIST', name: 'Receptionist', permissions: ['SUBMISSIONS_VIEW', 'SUBMISSIONS_REGISTER'], version: 1, editable: true },
-  { id: 'FINANCE_OFFICER', name: 'Finance Officer', permissions: ['FINANCE_MANAGE'], version: 1, editable: true },
-  { id: 'REVIEWER', name: 'Reviewer', permissions: ['SUBMISSIONS_VIEW', 'REVIEWS_MANAGE'], version: 1, editable: true },
-  { id: 'DEPARTMENT_HEAD', name: 'Department Head', permissions: ['SUBMISSIONS_VIEW', 'FACT_FINDING_MANAGE'], version: 1, editable: true },
-  { id: 'DEPARTMENT_COORDINATOR', name: 'Department Coordinator', permissions: ['SUBMISSIONS_VIEW', 'SUBMISSIONS_REGISTER'], version: 1, editable: true },
-  { id: 'INNOVATION_COORDINATOR', name: 'Innovation Coordinator', permissions: ['SUBMISSIONS_VIEW', 'SUBMISSIONS_REGISTER', 'REVIEWS_MANAGE'], version: 1, editable: true },
-  { id: 'FACT_FINDING_OFFICER', name: 'Fact-finding Officer', permissions: ['SUBMISSIONS_VIEW', 'FACT_FINDING_MANAGE'], version: 1, editable: true },
-  { id: 'SECTOR_OFFICER', name: 'Sector Officer', permissions: ['SUBMISSIONS_VIEW', 'FACT_FINDING_MANAGE'], version: 1, editable: true },
-  { id: 'IP_LIAISON', name: 'IP Liaison', permissions: ['SUBMISSIONS_VIEW'], version: 1, editable: true },
-  { id: 'TEXTILE_DOMAIN_OWNER', name: 'Textile Domain Owner', permissions: [], version: 1, editable: true },
+  { id: 'RECEPTIONIST', name: 'Receptionist', permissions: ['CASE_VIEW', 'CASE_FORWARD'], version: 1, editable: true },
+  { id: 'FINANCE_OFFICER', name: 'Finance Officer', permissions: ['PRICE_LIST_MANAGE'], version: 1, editable: true },
+  { id: 'REVIEWER', name: 'Reviewer', permissions: ['CASE_VIEW', 'CASE_REVIEW'], version: 1, editable: true },
+  { id: 'DEPARTMENT_HEAD', name: 'Department Head', permissions: ['CASE_VIEW', 'CASE_DECIDE'], version: 1, editable: true },
+  { id: 'DEPARTMENT_COORDINATOR', name: 'Department Coordinator', permissions: ['CASE_VIEW', 'CASE_FORWARD'], version: 1, editable: true },
+  { id: 'INNOVATION_COORDINATOR', name: 'Innovation Coordinator', permissions: ['CASE_VIEW', 'CASE_FORWARD', 'CASE_REVIEW'], version: 1, editable: true },
+  { id: 'FACT_FINDING_OFFICER', name: 'Fact-finding Officer', permissions: ['CASE_VIEW'], version: 1, editable: true },
+  { id: 'SECTOR_OFFICER', name: 'Sector Officer', permissions: ['CASE_VIEW', 'CASE_FORWARD'], version: 1, editable: true },
+  { id: 'IP_LIAISON', name: 'IP Liaison', permissions: ['CASE_VIEW'], version: 1, editable: true },
   { id: 'SUBMITTER', name: 'Submitter', permissions: [], version: 1, editable: true },
-  { id: 'OBSERVER', name: 'Observer', permissions: ['SUBMISSIONS_VIEW'], version: 1, editable: true },
 ];
 
 export const handlers = [
@@ -319,13 +440,13 @@ export const handlers = [
     const byStage = {};
     for (const item of submissions) byStage[item.stage] = (byStage[item.stage] ?? 0) + 1;
     const needsAttention = submissions
-      .filter((item) => ['FACT_FINDING', 'REFINEMENT_REQUESTED', 'RECEIVED'].includes(item.stage))
+      .filter((item) => ['IN_FACT_FINDING', 'IMPROVEMENT_REQUESTED', 'SUBMITTED'].includes(item.stage))
       .map((item) => ({
         id: item.id,
         code: item.code,
         title: item.title,
         stage: item.stage,
-        reason: item.stage === 'REFINEMENT_REQUESTED' ? 'Refinement requested' : item.stage === 'RECEIVED' ? 'Not yet in fact-finding' : 'Fact-finding in progress',
+        reason: item.stage === 'IMPROVEMENT_REQUESTED' ? 'Improvement requested' : item.stage === 'SUBMITTED' ? 'Not yet in fact-finding' : 'Fact-finding in progress',
         updatedAt: item.updatedAt,
       }));
     return HttpResponse.json({
@@ -337,8 +458,8 @@ export const handlers = [
       forwardedCount: submissions.filter((item) => item.stage === 'FORWARDED').length,
       completedCount: submissions.filter((item) => item.stage === 'COMPLETED').length,
       recentlyUpdatedCount: submissions.length,
-      awaitingReviewCount: submissions.filter((item) => item.stage === 'UNDER_REVIEW').length,
-      refinementRequestedCount: submissions.filter((item) => item.stage === 'REFINEMENT_REQUESTED').length,
+      awaitingReviewCount: submissions.filter((item) => item.stage === 'IN_REVIEW').length,
+      refinementRequestedCount: submissions.filter((item) => item.stage === 'IMPROVEMENT_REQUESTED').length,
       pipelineAtAGlance: byStage,
       needsAttention,
       operations: null,
@@ -391,6 +512,10 @@ export const handlers = [
 
   http.post(`${API_BASE_URL}/submissions`, async ({ request }) => {
     const body = await request.json();
+    const identity = mockIdentity(request);
+    const submitterId = identity?.roles?.includes('ROLE_SUBMITTER')
+      ? String(identity.sub || body.submitterId || '').trim() || null
+      : body.submitterId ?? null;
     const now = new Date().toISOString().slice(0, 10);
     const created = {
       id: `IH-${String(Date.now()).slice(-5)}`,
@@ -400,14 +525,20 @@ export const handlers = [
       purpose: String(body.purpose ?? ''),
       problemAddressed: String(body.problemAddressed ?? ''),
       registeredBy: 'Mock account',
-      submitterId: body.submitterId ?? null,
+      submitterId,
       receivingOfficer: null,
       assignedReviewerSubject: null,
       studentNumber: body.studentNumber ?? null,
       programme: body.programme ?? null,
       supervisor: body.supervisor ?? null,
       recommendationLetterStatus: body.recommendationLetterStatus ?? null,
-      acceptedRules: Array.isArray(body.acceptedRules) ? body.acceptedRules : [],
+      serviceRequested: body.serviceRequested ?? null,
+      serviceRequester: body.serviceRequester ?? null,
+      department: body.department ?? null,
+      expectedResult: body.expectedResult ?? null,
+      preferredAt: body.preferredAt ?? null,
+      submitterPhone: body.submitterPhone ?? null,
+      acceptedRulesVersion: body.acceptedRulesVersion ?? null,
       responsibleSectorId: null,
       responsibleSectorName: null,
       stage: 'DRAFT',
@@ -419,6 +550,25 @@ export const handlers = [
     };
     submissions.unshift(created);
     return HttpResponse.json(created);
+  }),
+
+  // PUT /submissions/{id} — edits a DRAFT (or a RETURNED/AWAITING_DETAILS
+  // one being resubmitted) before POST .../submit is called; only the
+  // owner's own in-progress fields are expected to change here.
+  http.put(`${API_BASE_URL}/submissions/:id`, async ({ params, request }) => {
+    const index = submissions.findIndex((item) => item.id === params.id);
+    if (index === -1) return new HttpResponse(null, { status: 404 });
+    const body = await request.json();
+    const now = new Date().toISOString().slice(0, 10);
+    submissions[index] = {
+      ...submissions[index],
+      ...body,
+      id: submissions[index].id,
+      stage: submissions[index].stage,
+      updatedAt: now,
+      version: submissions[index].version + 1,
+    };
+    return HttpResponse.json(submissions[index]);
   }),
 
   http.get(`${API_BASE_URL}/sectors`, () => HttpResponse.json(sectors)),
@@ -467,88 +617,130 @@ export const handlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
+  http.get(`${API_BASE_URL}/users`, ({ request }) => {
+    const url = new URL(request.url);
+    const page = Number(url.searchParams.get('page') ?? 0);
+    const size = Number(url.searchParams.get('size') ?? 25);
+    const items = adminUsers.slice(page * size, page * size + size);
+    return HttpResponse.json({
+      items,
+      page,
+      size,
+      totalElements: adminUsers.length,
+      totalPages: Math.ceil(adminUsers.length / size),
+    });
+  }),
+
+  http.get(`${API_BASE_URL}/admin/audit-logs`, ({ request }) => {
+    const url = new URL(request.url);
+    const q = url.searchParams.get('q')?.toLowerCase() ?? '';
+    const actor = url.searchParams.get('actor')?.toLowerCase() ?? '';
+    const action = url.searchParams.get('action') ?? '';
+    const outcome = url.searchParams.get('outcome') ?? '';
+    const from = url.searchParams.get('from') ?? '';
+    const to = url.searchParams.get('to') ?? '';
+    const size = Number(url.searchParams.get('size') ?? 25);
+    const page = Number(url.searchParams.get('page') ?? 0);
+    const filtered = auditLogs.filter((item) => {
+      const occurredDate = item.occurredAt.slice(0, 10);
+      return (
+        (!q || `${item.actor} ${item.action} ${item.summary} ${item.resourceType} ${item.resourceId ?? ''}`.toLowerCase().includes(q)) &&
+        (!actor || item.actor.toLowerCase().includes(actor)) &&
+        (!action || item.action === action) &&
+        (!outcome || item.outcome === outcome) &&
+        (!from || occurredDate >= from) &&
+        (!to || occurredDate <= to)
+      );
+    });
+    const items = filtered.slice(page * size, page * size + size);
+    return HttpResponse.json({
+      items,
+      page,
+      size,
+      totalElements: filtered.length,
+      totalPages: Math.max(1, Math.ceil(filtered.length / size)),
+    });
+  }),
+
   http.get(`${API_BASE_URL}/admin/users`, () => HttpResponse.json(adminUsers)),
 
   http.post(`${API_BASE_URL}/admin/users`, async ({ request }) => {
     const body = await request.json();
     const email = String(body.email ?? '').trim().toLowerCase();
-    if (!adminRoles.some((item) => item.id === body.role && item.id !== 'ADMINISTRATOR')) {
+    if (!adminRoles.some((item) => item.role === body.role && item.role !== 'ADMINISTRATOR')) {
       return HttpResponse.json({ message: 'Select a valid non-administrator role.' }, { status: 400 });
-    }
-    if (body.departmentId && !departments.some((department) => department.id === body.departmentId && department.active)) {
-      return HttpResponse.json({ message: 'Select an active department.' }, { status: 400 });
     }
     if (adminUsers.some((user) => user.email.toLowerCase() === email)) {
       return HttpResponse.json({ message: 'A staff account with this email already exists.' }, { status: 409 });
     }
-    const createdAt = new Date().toISOString().slice(0, 10);
     const created = {
       id: `staff-${Date.now()}`,
-      fullName: String(body.fullName ?? email.split('@')[0]),
+      fullName: String(body.fullName ?? '').trim(),
       email,
       role: body.role,
-      departmentId: body.departmentId ?? '',
+      departmentIds: body.departmentIds ?? [],
+      departmentId: body.departmentIds?.[0] ?? '',
+      profile: { fullName: String(body.fullName ?? '').trim() },
       active: true,
-      version: 1,
-      createdAt,
+      createdAt: new Date().toISOString(),
     };
     adminUsers = [created, ...adminUsers];
     return HttpResponse.json(created, { status: 201 });
   }),
 
-  http.patch(`${API_BASE_URL}/admin/users/:id`, async ({ params, request }) => {
+  http.patch(`${API_BASE_URL}/users/:id`, async ({ params, request }) => {
     const user = adminUsers.find((candidate) => candidate.id === params.id);
     if (!user) return new HttpResponse(null, { status: 404 });
     if (user.role === 'ADMINISTRATOR') {
       return HttpResponse.json({ message: 'Administrator role assignments are protected.' }, { status: 409 });
     }
     const body = await request.json();
-    if (!adminRoles.some((item) => item.id === body.role && item.id !== 'ADMINISTRATOR')) {
+    if (!adminRoles.some((item) => item.role === body.role && item.role !== 'ADMINISTRATOR')) {
       return HttpResponse.json({ message: 'Select a valid non-administrator role.' }, { status: 400 });
     }
-    if (body.departmentId && !departments.some((department) => department.id === body.departmentId && department.active)) {
+    if (!Array.isArray(body.departmentIds)
+      || body.departmentIds.some((id) => !departments.some((department) => department.id === id && department.active))) {
       return HttpResponse.json({ message: 'Select an active department.' }, { status: 400 });
-    }
-    if (body.version !== user.version) {
-      return HttpResponse.json({ message: 'This account changed elsewhere. Refresh and try again.' }, { status: 409 });
     }
     Object.assign(user, {
       role: body.role,
-      departmentId: body.departmentId ?? '',
-      version: user.version + 1,
+      departmentIds: body.departmentIds,
+      departmentId: body.departmentIds[0] ?? '',
     });
     return HttpResponse.json(user);
   }),
 
-  http.patch(`${API_BASE_URL}/admin/users/:id/status`, async ({ params, request }) => {
+  http.post(`${API_BASE_URL}/users/:id/deactivate`, ({ params }) => {
     const user = adminUsers.find((candidate) => candidate.id === params.id);
     if (!user) return new HttpResponse(null, { status: 404 });
-    const body = await request.json();
-    if (body.version !== user.version) {
-      return HttpResponse.json({ message: 'This account changed elsewhere. Refresh and try again.' }, { status: 409 });
-    }
-    if (user.role === 'ADMINISTRATOR' && !body.active
+    if (user.role === 'ADMINISTRATOR'
       && adminUsers.filter((candidate) => candidate.role === 'ADMINISTRATOR' && candidate.active).length <= 1) {
       return HttpResponse.json({ message: 'The last active administrator cannot be deactivated.' }, { status: 409 });
     }
-    Object.assign(user, { active: Boolean(body.active), version: user.version + 1 });
+    user.active = false;
     return HttpResponse.json(user);
   }),
 
-  http.get(`${API_BASE_URL}/admin/departments`, () => HttpResponse.json(departments)),
+  http.get(`${API_BASE_URL}/departments`, () => HttpResponse.json(departments)),
 
-  http.post(`${API_BASE_URL}/admin/departments`, async ({ request }) => {
+  http.post(`${API_BASE_URL}/departments`, async ({ request }) => {
     const body = await request.json();
     const name = String(body.name ?? '').trim();
     if (departments.some((department) => department.name.toLowerCase() === name.toLowerCase())) {
       return HttpResponse.json({ message: 'A department with this name already exists.' }, { status: 409 });
     }
-    const created = { id: `dept-${Date.now()}`, name, active: body.active ?? true, version: 1 };
+    const created = {
+      id: `dept-${Date.now()}`,
+      name,
+      notificationEmail: String(body.notificationEmail ?? '').trim(),
+      active: body.active ?? true,
+      version: 1,
+    };
     departments.push(created);
     return HttpResponse.json(created, { status: 201 });
   }),
 
-  http.put(`${API_BASE_URL}/admin/departments/:id`, async ({ params, request }) => {
+  http.put(`${API_BASE_URL}/departments/:id`, async ({ params, request }) => {
     const department = departments.find((candidate) => candidate.id === params.id);
     if (!department) return new HttpResponse(null, { status: 404 });
     const body = await request.json();
@@ -557,17 +749,25 @@ export const handlers = [
     }
     Object.assign(department, {
       name: String(body.name ?? department.name).trim(),
+      notificationEmail: String(body.notificationEmail ?? department.notificationEmail).trim(),
       active: Boolean(body.active),
       version: department.version + 1,
     });
     return HttpResponse.json(department);
   }),
 
-  http.get(`${API_BASE_URL}/admin/roles`, () => HttpResponse.json(adminRoles)),
-  http.get(`${API_BASE_URL}/admin/permissions`, () => HttpResponse.json(adminPermissions)),
+  http.post(`${API_BASE_URL}/users/:id/reactivate`, ({ params }) => {
+    const user = adminUsers.find((candidate) => candidate.id === params.id);
+    if (!user) return new HttpResponse(null, { status: 404 });
+    user.active = true;
+    return HttpResponse.json(user);
+  }),
 
+  http.get(`${API_BASE_URL}/roles`, () => HttpResponse.json(adminRoles)),
+  http.get(`${API_BASE_URL}/admin/roles`, () => HttpResponse.json(configurableRoles)),
+  http.get(`${API_BASE_URL}/admin/permissions`, () => HttpResponse.json(adminPermissions)),
   http.put(`${API_BASE_URL}/admin/roles/:id/permissions`, async ({ params, request }) => {
-    const role = adminRoles.find((candidate) => candidate.id === params.id);
+    const role = configurableRoles.find((candidate) => candidate.id === params.id);
     if (!role) return new HttpResponse(null, { status: 404 });
     if (!role.editable) {
       return HttpResponse.json({ message: 'The administrator role is protected.' }, { status: 409 });
@@ -588,7 +788,7 @@ export const handlers = [
     const url = new URL(request.url);
     const size = Number(url.searchParams.get('size') ?? 25);
     const page = Number(url.searchParams.get('page') ?? 0);
-    const queue = submissions.filter((item) => item.stage === 'RECEIVED');
+    const queue = submissions.filter((item) => item.stage === 'SUBMITTED');
     const items = queue.slice(page * size, page * size + size);
     return HttpResponse.json({ items, page, size, totalElements: queue.length, totalPages: Math.max(1, Math.ceil(queue.length / size)) });
   }),
@@ -597,9 +797,26 @@ export const handlers = [
     const url = new URL(request.url);
     const size = Number(url.searchParams.get('size') ?? 25);
     const page = Number(url.searchParams.get('page') ?? 0);
-    const mine = submissions.filter((item) => item.submitterId);
+    const identity = mockIdentity(request);
+    const submitterId = identity?.roles?.includes('ROLE_SUBMITTER')
+      ? identity.sub
+      : null;
+    if (!submitterId) return new HttpResponse(null, { status: 401 });
+    const serviceRequests = url.searchParams.get('tab') === 'SERVICE_REQUESTS';
+    const mine = submissions.filter((item) => (
+      item.submitterId === submitterId
+      && (serviceRequests ? item.category === 'service_request' : item.category !== 'service_request')
+    ));
     const items = mine.slice(page * size, page * size + size);
     return HttpResponse.json({ items, page, size, totalElements: mine.length, totalPages: Math.max(1, Math.ceil(mine.length / size)) });
+  }),
+
+  // GET /me/submissions/{id} — the submitter's own "My brief page" view,
+  // distinct from the shared staff GET /cases/{id} aggregate (§5.4).
+  http.get(`${API_BASE_URL}/me/submissions/:id`, ({ params }) => {
+    const item = submissions.find((submission) => submission.id === params.id && submission.submitterId);
+    if (!item) return new HttpResponse(null, { status: 404 });
+    return HttpResponse.json(toCaseFile(item));
   }),
 
   http.get(`${API_BASE_URL}/me/capabilities`, () => HttpResponse.json({
@@ -620,13 +837,13 @@ export const handlers = [
   })),
 
   http.get(`${API_BASE_URL}/submissions/:id`, ({ params }) => {
-    const item = submissions.find((submission) => submission.id === params.id);
+    const item = findSubmissionItem(params.id);
     if (!item) return new HttpResponse(null, { status: 404 });
     return HttpResponse.json(toCaseFile(item));
   }),
 
   http.post(`${API_BASE_URL}/submissions/:id/documents`, async ({ params, request }) => {
-    const item = submissions.find((submission) => submission.id === params.id);
+    const item = findSubmissionItem(params.id);
     if (!item) return new HttpResponse(null, { status: 404 });
     const body = await request.json();
     const document = {
@@ -644,7 +861,7 @@ export const handlers = [
   }),
 
   http.post(`${API_BASE_URL}/submissions/:id/documents/upload`, async ({ params, request }) => {
-    const item = submissions.find((submission) => submission.id === params.id);
+    const item = findSubmissionItem(params.id);
     if (!item) return new HttpResponse(null, { status: 404 });
     const formData = await request.formData();
     const file = formData.get('file');
@@ -678,7 +895,7 @@ export const handlers = [
   }),
 
   http.put(`${API_BASE_URL}/cases/:id/outcome`, async ({ params, request }) => {
-    const item = submissions.find((submission) => submission.id === params.id);
+    const item = findSubmissionItem(params.id);
     if (!item) return new HttpResponse(null, { status: 404 });
     const body = await request.json();
     item.outcomeDecision = body.decision;
@@ -688,7 +905,7 @@ export const handlers = [
   }),
 
   http.patch(`${API_BASE_URL}/cases/:id/documents/:documentId`, async ({ params, request }) => {
-    const item = submissions.find((submission) => submission.id === params.id);
+    const item = findSubmissionItem(params.id);
     if (!item) return new HttpResponse(null, { status: 404 });
     const body = await request.json();
     const list = documentsBySubmission[params.id] ?? [];
@@ -698,22 +915,22 @@ export const handlers = [
   }),
 
   http.get(`${API_BASE_URL}/cases/:id`, ({ params }) => {
-    const item = submissions.find((submission) => submission.id === params.id);
+    const item = findSubmissionItem(params.id);
     if (!item) return new HttpResponse(null, { status: 404 });
     return HttpResponse.json(toCaseFile(item));
   }),
 
   http.get(`${API_BASE_URL}/cases/:id/transitions/allowed`, ({ params }) => {
-    const item = submissions.find((submission) => submission.id === params.id);
+    const item = findSubmissionItem(params.id);
     if (!item) return new HttpResponse(null, { status: 404 });
     return HttpResponse.json({ allowedTransitions: toCaseFile(item).transitionOptions.allowedTransitions });
   }),
 
   http.post(`${API_BASE_URL}/cases/:id/transitions`, async ({ params, request }) => {
-    const item = submissions.find((submission) => submission.id === params.id);
+    const item = findSubmissionItem(params.id);
     if (!item) return new HttpResponse(null, { status: 404 });
     const body = await request.json();
-    if (body.to_stage === 'REFINEMENT_REQUESTED') {
+    if (body.to_stage === 'IMPROVEMENT_REQUESTED') {
       item.previousVersionSnapshot = { title: item.title, purpose: item.purpose, problemAddressed: item.problemAddressed };
     }
     item.stage = body.to_stage;
@@ -729,7 +946,10 @@ export const handlers = [
     item.title = body.title ?? item.title;
     item.purpose = body.purpose ?? item.purpose;
     item.problemAddressed = body.problemAddressed ?? item.problemAddressed;
-    item.stage = 'UNDER_REVIEW';
+    // RESUBMITTED, not straight back to IN_REVIEW: the real stage model has a
+    // resubmission re-checked by fact-finding before it returns to review
+    // (SRS 8.2, "Resubmitted -> Fact-finding; Under review").
+    item.stage = 'RESUBMITTED';
     item.updatedAt = new Date().toISOString().slice(0, 10);
     item.version += 1;
     return HttpResponse.json(toCaseFile(item));
@@ -738,7 +958,7 @@ export const handlers = [
   http.post(`${API_BASE_URL}/submissions/:id/register`, ({ params }) => {
     const item = submissions.find((submission) => submission.id === params.id);
     if (!item) return new HttpResponse(null, { status: 404 });
-    item.stage = 'RECEIVED';
+    item.stage = 'SUBMITTED';
     item.version += 1;
     return HttpResponse.json(item);
   }),
@@ -756,60 +976,65 @@ export const handlers = [
     return HttpResponse.json(item);
   }),
 
-  http.get(`${API_BASE_URL}/fact-finding/queue`, () => HttpResponse.json({ items: factFindingQueue })),
-
-  http.get(`${API_BASE_URL}/fact-finding/cases/:id`, ({ params }) => {
-    const item = factFindingCases[params.id];
+  // POST /cases/:id/fact-finding/complete — advances a case out of
+  // fact-finding to READY_FOR_REVIEW (the real backend's target stage, per
+  // the 2026-11-29 stage-model reconciliation): fact-finding has only marked
+  // it ready, a reviewer isn't assigned yet, so it must not show up in
+  // GET /queues/reviews (below) until the coordinator assigns one and moves
+  // it to IN_REVIEW — which this mock universe has no separate endpoint for
+  // yet (reviewer assignment is mutated on the coordinator's own fixture set
+  // in coordinator-handlers.js, not on this shared `submissions` array; the
+  // two are deliberately kept describing the same cases but are not yet one
+  // merged piece of state — unifying them is a larger change than this fix).
+  http.post(`${API_BASE_URL}/cases/:id/fact-finding/complete`, async ({ params, request }) => {
+    const item = submissions.find((submission) => submission.id === params.id);
     if (!item) return new HttpResponse(null, { status: 404 });
-    return HttpResponse.json(item);
+    const body = await request.json().catch(() => ({}));
+    if (typeof body.version === 'number' && body.version !== item.version) {
+      return HttpResponse.json({ code: 'STALE_VERSION', detail: 'This case was updated elsewhere. Reload and try again.' }, { status: 409 });
+    }
+    item.stage = 'READY_FOR_REVIEW';
+    item.updatedAt = new Date().toISOString().slice(0, 10);
+    item.version += 1;
+    return HttpResponse.json(toCaseFile(item));
   }),
 
-  http.post(`${API_BASE_URL}/fact-finding/cases/:id/assessment`, async ({ params, request }) => {
+  http.get(`${API_BASE_URL}/queues/reviews`, ({ request }) => {
+    const identity = mockIdentity(request);
+    const reviewerSubject = identity?.roles?.includes('ROLE_REVIEWER') ? identity.sub : null;
+    if (!reviewerSubject) return new HttpResponse(null, { status: 401 });
+    return HttpResponse.json({
+      items: submissions
+        .filter((item) => ['IN_REVIEW', 'IMPROVEMENT_REQUESTED'].includes(item.stage))
+        .filter((item) => item.assignedReviewerSubject === reviewerSubject)
+        .map((item) => ({
+          id: item.id,
+          code: item.code,
+          title: item.title,
+          category: item.category,
+          stage: item.stage,
+          assignedAt: item.forwardedAt ?? item.updatedAt,
+        })),
+    });
+  }),
+
+  http.post(`${API_BASE_URL}/cases/:id/reviews`, async ({ params, request }) => {
     const id = params.id;
-    const existing = factFindingCases[id];
-    if (!existing) return new HttpResponse(null, { status: 404 });
-    const body = await request.json();
-    const updated = {
-      ...existing,
-      checklist: body.checklist,
-      assessment: body.assessment,
-      updatedAt: new Date().toISOString().slice(0, 10),
-      nextAction: { ...existing.nextAction, recommendation: body.nextAction || existing.nextAction.recommendation },
-    };
-    factFindingCases[id] = updated;
-    return HttpResponse.json(updated);
-  }),
-
-  http.get(`${API_BASE_URL}/reviewer/assigned`, () => HttpResponse.json({ items: reviewerAssigned })),
-
-  http.get(`${API_BASE_URL}/reviewer/cases/:id`, ({ params }) => {
-    const item = reviewerCases[params.id];
+    const item = submissions.find((submission) => submission.id === id);
     if (!item) return new HttpResponse(null, { status: 404 });
-    return HttpResponse.json(item);
-  }),
-
-  http.post(`${API_BASE_URL}/reviewer/cases/:id/decision`, async ({ params, request }) => {
-    const id = params.id;
-    const existing = reviewerCases[id];
-    if (!existing) return new HttpResponse(null, { status: 404 });
-    if (existing.decisionStatus !== 'pending') {
-      return HttpResponse.json({ message: 'A decision has already been submitted for this case and cannot be edited.' }, { status: 400 });
+    if (myReviewBySubmission[id]) {
+      return HttpResponse.json({ code: 'ALREADY_REVIEWED', detail: 'A decision has already been submitted for this case and cannot be edited.' }, { status: 409 });
     }
     const body = await request.json();
-    const updated = {
-      ...existing,
-      decisionStatus: body.decision,
-      comment: body.comment,
-      decidedAt: new Date().toISOString().slice(0, 10),
-      pendingAction: body.decision === 'recommended' ? 'Decision recorded — no further action needed' : 'Decision recorded — awaiting coordinator follow-up',
-    };
-    reviewerCases[id] = updated;
-    const assignedEntry = reviewerAssigned.find((entry) => entry.id === id);
-    if (assignedEntry) {
-      assignedEntry.decisionStatus = updated.decisionStatus;
-      assignedEntry.pendingAction = updated.pendingAction;
-    }
-    return HttpResponse.json(updated);
+    const review = { decision: body.decision, comment: body.comment, decidedAt: new Date().toISOString().slice(0, 10) };
+    myReviewBySubmission[id] = review;
+    return HttpResponse.json(review);
+  }),
+
+  http.get(`${API_BASE_URL}/cases/:id/my-review`, ({ params }) => {
+    const review = myReviewBySubmission[params.id];
+    if (!review) return new HttpResponse(null, { status: 404 });
+    return HttpResponse.json(review);
   }),
 
   http.get(`${API_BASE_URL}/notifications`, ({ request }) => {
@@ -873,8 +1098,6 @@ export const handlers = [
   ...receptionHandlers,
   ...coordinatorHandlers,
   // Operations / Multimedia - Training & Mentorship
-  http.get(`${API_BASE_URL}/departments`, () => HttpResponse.json(trainingDepartments)),
-
   http.get(`${API_BASE_URL}/operations/training/overview`, () => {
     const live = trainingSessions.filter((s) => s.status === 'UPCOMING' || s.status === 'IN_PROGRESS');
     return HttpResponse.json({
@@ -1002,6 +1225,8 @@ export const handlers = [
     const body = await request.json();
     const index = mediaRequests.findIndex((r) => r.id === id);
     if (index === -1) return new HttpResponse(null, { status: 404 });
+    const error = mediaTransitionError(mediaRequests[index], body.status);
+    if (error) return HttpResponse.json({ message: error }, { status: 409 });
     mediaRequests[index] = { ...mediaRequests[index], status: body.status };
     return HttpResponse.json(mediaRequests[index]);
   }),
@@ -1019,6 +1244,19 @@ export const handlers = [
       ...multimediaEquipment[index],
       state: 'FAULTY',
       note: body.description,
+      updatedAt: new Date().toISOString().slice(0, 10),
+    };
+    return HttpResponse.json(multimediaEquipment[index]);
+  }),
+
+  http.post(`${API_BASE_URL}/operations/equipment/:id/mark-working`, async ({ params, request }) => {
+    const index = multimediaEquipment.findIndex((item) => item.id === params.id);
+    if (index === -1) return new HttpResponse(null, { status: 404 });
+    const body = await request.json().catch(() => ({}));
+    multimediaEquipment[index] = {
+      ...multimediaEquipment[index],
+      state: 'AVAILABLE',
+      note: body.note?.trim() || 'Marked working',
       updatedAt: new Date().toISOString().slice(0, 10),
     };
     return HttpResponse.json(multimediaEquipment[index]);
@@ -1078,6 +1316,10 @@ export const handlers = [
       && overlaps(booking.startsAt, booking.endsAt, body.startsAt, body.endsAt)
     ));
     if (conflicts) return bookingProblem(409, 'The facility is already booked for that time.');
+    if (timetableBlocks.some((block) => block.facility_id === facility.id
+      && overlaps(block.starts_at, block.ends_at, body.startsAt, body.endsAt))) {
+      return bookingProblem(409, 'The selected time clashes with a scheduled timetable block.');
+    }
 
     const now = new Date().toISOString();
     const sequence = nextSubmitterBookingNumber++;
@@ -1146,7 +1388,7 @@ export const handlers = [
     const url = new URL(request.url);
     const date = url.searchParams.get('date');
     const status = url.searchParams.get('status');
-    const items = bookings
+    const items = [...bookings, ...submitterBookings]
       .filter((b) => !status || b.status === status)
       .filter((b) => !date || b.startsAt.slice(0, 10) === date || (b.startsAt.slice(0, 10) <= date && b.endsAt.slice(0, 10) >= date))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -1260,8 +1502,8 @@ export const handlers = [
 
   // CNC & Carpentry orders
   http.get(`${API_BASE_URL}/departments/cnc/orders`, () => {
-    const columns = Object.fromEntries(CNC_STAGES.map((stage) => [stage, cncJobs.filter((j) => j.stage === stage)]));
-    return HttpResponse.json({ department: 'CNC', columns, page: 0, size: 100, totalElements: cncJobs.length, totalPages: 1 });
+    const columns = Object.fromEntries(CNC_STAGES.map((stage) => [stage, cncState.jobs.filter((j) => j.stage === stage)]));
+    return HttpResponse.json({ department: 'CNC', columns, page: 0, size: 100, totalElements: cncState.jobs.length, totalPages: 1 });
   }),
 
   http.post(`${API_BASE_URL}/departments/cnc/orders`, async ({ request }) => {
@@ -1270,7 +1512,7 @@ export const handlers = [
     const now = new Date().toISOString();
     const created = {
       id: `cnc-${Date.now()}`,
-      code: `ORD-CNC-2026-${String(cncJobs.length + 1).padStart(6, '0')}`,
+      code: `ORD-CNC-2026-${String(cncState.jobs.length + 1).padStart(6, '0')}`,
       department: 'CNC',
       customerId: 'cnc@unipod.test',
       title: body.title,
@@ -1284,23 +1526,23 @@ export const handlers = [
       stageHistory: [{ stage: 'NEW', at: now, by: 'cnc@unipod.test', notes: 'Order created' }],
       createdBy: 'cnc@unipod.test', createdAt: now, updatedAt: now,
     };
-    cncJobs = [created, ...cncJobs];
+    cncState.jobs = [created, ...cncState.jobs];
     return HttpResponse.json(created, { status: 201 });
   }),
 
   http.post(`${API_BASE_URL}/departments/cnc/orders/:id/quote`, async ({ params, request }) => {
     const { quote } = await request.json();
-    const current = cncJobs.find((j) => j.id === params.id);
+    const current = cncState.jobs.find((j) => j.id === params.id);
     if (!current) return bookingProblem(404, 'Order not found.');
     if (!quote || !(quote.amount > 0)) return bookingProblem(400, 'quote.amount must be > 0.');
     const updated = { ...current, quote, quoteSubmittedAt: new Date().toISOString(), quotedBy: 'cnc@unipod.test', invoiceId: `inv-${current.id}`, invoiceStatus: 'WAITING_FOR_PROOF' };
-    cncJobs = cncJobs.map((j) => (j.id === current.id ? updated : j));
+    cncState.jobs = cncState.jobs.map((j) => (j.id === current.id ? updated : j));
     return HttpResponse.json(updated);
   }),
 
   http.patch(`${API_BASE_URL}/departments/cnc/orders/:id/stage`, async ({ params, request }) => {
     const body = await request.json();
-    const current = cncJobs.find((j) => j.id === params.id);
+    const current = cncState.jobs.find((j) => j.id === params.id);
     if (!current) return bookingProblem(404, 'Order not found.');
     const target = String(body.stage ?? '').toUpperCase();
     if (!CNC_STAGES.includes(target)) return bookingProblem(400, `Invalid stage '${target}' for department CNC.`);
@@ -1323,7 +1565,7 @@ export const handlers = [
       stageHistory: [...current.stageHistory, { stage: target, at: now, by: 'cnc@unipod.test', notes: body.notes ?? null }],
       updatedAt: now,
     };
-    cncJobs = cncJobs.map((j) => (j.id === current.id ? updated : j));
+    cncState.jobs = cncState.jobs.map((j) => (j.id === current.id ? updated : j));
     return HttpResponse.json(updated);
   }),
 
@@ -1385,46 +1627,9 @@ export const handlers = [
     return HttpResponse.json(updated);
   }),
 
-  // Department Rules Manager (Assignment 12)
-  http.get(`${API_BASE_URL}/rules`, () => {
-    return HttpResponse.json(rules);
-  }),
-
-  http.post(`${API_BASE_URL}/rules`, async ({ request }) => {
-    const body = await request.json();
-    const newRule = {
-      id: `rule-${Date.now()}`,
-      scope: 'GENERAL',
-      scopeId: null,
-      mustAccept: false,
-      published: false,
-      version: 1,
-      updatedAt: new Date().toISOString().slice(0, 10),
-      ...body,
-    };
-    rules = [...rules, newRule];
-    return HttpResponse.json(newRule, { status: 201 });
-  }),
-
-  http.patch(`${API_BASE_URL}/rules/:id`, async ({ params, request }) => {
-    const index = rules.findIndex((item) => item.id === params.id);
-    if (index === -1) return new HttpResponse(null, { status: 404 });
-    const body = await request.json();
-    rules[index] = {
-      ...rules[index],
-      ...body,
-      version: rules[index].version + 1,
-      updatedAt: new Date().toISOString().slice(0, 10),
-    };
-    return HttpResponse.json(rules[index]);
-  }),
-
-  http.post(`${API_BASE_URL}/rules/:id/retire`, ({ params }) => {
-    const index = rules.findIndex((item) => item.id === params.id);
-    if (index === -1) return new HttpResponse(null, { status: 404 });
-    rules[index] = { ...rules[index], published: false, updatedAt: new Date().toISOString().slice(0, 10) };
-    return HttpResponse.json(rules[index]);
-  }),
+  // Department rules are served by the deployed /rules API. Explicit mock
+  // mode keeps a browser-persisted fixture store in src/services/rules.js,
+  // so no MSW /rules handlers are needed here.
 
   // Operations / Multimedia - Partners & MOUs
   http.get(`${API_BASE_URL}/operations/partners/overview`, () => {
@@ -1453,7 +1658,7 @@ export const handlers = [
     return HttpResponse.json(partners[index]);
   }),
 
-  http.put(`${API_BASE_URL}/operations/partners/:id`, async ({ params, request }) => {
+  http.patch(`${API_BASE_URL}/operations/partners/:id`, async ({ params, request }) => {
     const { id } = params;
     const body = await request.json();
     const index = partners.findIndex((p) => p.id === id);
@@ -1495,7 +1700,7 @@ export const handlers = [
       : new HttpResponse(null, { status: result.status });
   }),
 
-  http.post(`${API_BASE_URL}/me/invoices/:id/proof`, ({ params, request }) => {
+  http.post(`${API_BASE_URL}/me/invoices/:id/proof`, async ({ params, request }) => {
     const result = findSubmitterInvoice(request, params.id);
     if (!result.invoice) return new HttpResponse(null, { status: result.status });
     const index = submitterInvoices.findIndex((invoice) => invoice.id === params.id);
@@ -1504,6 +1709,8 @@ export const handlers = [
       return HttpResponse.json({ detail: 'Payment proof is no longer accepted for this invoice.' }, { status: 409 });
     }
 
+    const formData = await request.formData();
+    const file = formData.get('file');
     const updated = {
       ...invoice,
       status: 'WAITING_FOR_CHECK',
@@ -1511,12 +1718,12 @@ export const handlers = [
       updatedAt: new Date().toISOString(),
       paymentProof: {
         id: '00000000-0000-4000-8000-000000000304',
-        reference: 'DEMO-PAYMENT-REFERENCE',
-        amount: invoice.amount,
-        paidOn: '2026-11-18',
-        contentType: 'application/pdf',
-        fileSize: 1024,
-        originalFilename: 'payment-proof.pdf',
+        reference: String(formData.get('reference') ?? ''),
+        amount: Number(formData.get('amount') ?? invoice.amount),
+        paidOn: String(formData.get('paidOn') ?? new Date().toISOString().slice(0, 10)),
+        contentType: file instanceof File && file.type ? file.type : 'application/octet-stream',
+        fileSize: file instanceof File ? file.size : 0,
+        originalFilename: file instanceof File ? file.name : null,
         status: 'PENDING',
         rejectionReason: null,
         uploadedBy: invoice.customerEmail,
@@ -1526,6 +1733,13 @@ export const handlers = [
       },
     };
     submitterInvoices[index] = updated;
+    const financeIndex = invoices.findIndex((item) => item.id === updated.id);
+    if (financeIndex === -1) {
+      invoices = [submitterInvoiceToFinance(updated), ...invoices];
+    } else {
+      invoices[financeIndex] = submitterInvoiceToFinance(updated);
+      syncSubmitterInvoiceFromFinance(invoices[financeIndex]);
+    }
     return HttpResponse.json(updated, { status: 201 });
   }),
 
@@ -1585,12 +1799,17 @@ export const handlers = [
   http.get(`${API_BASE_URL}/invoices`, ({ request }) => {
     const url = new URL(request.url);
     const status = url.searchParams.get('status');
+    const submitterFinanceInvoices = submitterInvoices.map(submitterInvoiceToFinance);
+    const allInvoices = [...invoices];
+    submitterFinanceInvoices.forEach((submitterInvoice) => {
+      if (!allInvoices.some((item) => item.id === submitterInvoice.id)) allInvoices.push(submitterInvoice);
+    });
     const filtered = status
-      ? invoices.filter((inv) => {
+      ? allInvoices.filter((inv) => {
           const mapped = invoiceStatusMap[inv.status];
           return mapped === status;
         })
-      : invoices;
+      : allInvoices;
 
     return HttpResponse.json({
       items: filtered.map(toApiInvoice),
@@ -1603,13 +1822,15 @@ export const handlers = [
 
   http.get(`${API_BASE_URL}/invoices/:id`, ({ params }) => {
     const id = params.id;
-    const invoice = invoices.find((item) => item.id === id);
+    const invoice = invoices.find((item) => item.id === id)
+      ?? submitterInvoices.map(submitterInvoiceToFinance).find((item) => item.id === id);
     if (!invoice) return new HttpResponse(null, { status: 404 });
     return HttpResponse.json(toApiInvoice(invoice));
   }),
 
   http.get(`${API_BASE_URL}/invoices/:id/proof/file`, ({ params }) => {
-    const invoice = invoices.find((item) => item.id === params.id);
+    const invoice = invoices.find((item) => item.id === params.id)
+      ?? submitterInvoices.map(submitterInvoiceToFinance).find((item) => item.id === params.id);
     if (!invoice?.paymentReference) return new HttpResponse(null, { status: 404 });
     return new HttpResponse(new Blob([`Payment proof for ${invoice.invoiceNumber}`]), {
       headers: { 'Content-Type': 'application/octet-stream' },
@@ -1627,7 +1848,14 @@ export const handlers = [
   http.post(`${API_BASE_URL}/invoices/:id/verify`, async ({ params, request }) => {
     const id = params.id;
     const url = new URL(request.url);
-    const index = invoices.findIndex((inv) => inv.id === id);
+    let index = invoices.findIndex((inv) => inv.id === id);
+    if (index === -1) {
+      const submitterInvoice = submitterInvoices.find((inv) => inv.id === id);
+      if (submitterInvoice) {
+        invoices = [submitterInvoiceToFinance(submitterInvoice), ...invoices];
+        index = 0;
+      }
+    }
     if (index === -1) return new HttpResponse(null, { status: 404 });
 
     const proofId = url.searchParams.get('proofId');
@@ -1639,6 +1867,7 @@ export const handlers = [
     }
 
     invoices[index] = { ...invoices[index], status: 'Verified', paymentReference: invoices[index].paymentReference || 'BANK-REF-AUTOUPLOAD' };
+    syncSubmitterInvoiceFromFinance(invoices[index]);
     return HttpResponse.json(toApiInvoice(invoices[index]));
   }),
 
@@ -1656,6 +1885,7 @@ export const handlers = [
       paymentProofStatus: 'REJECTED',
       rejectionReason: body.reason,
     };
+    syncSubmitterInvoiceFromFinance(invoices[index]);
     return HttpResponse.json(toApiInvoice(invoices[index]));
   }),
 
@@ -1671,6 +1901,7 @@ export const handlers = [
     }
     const receiptNumber = `REC-2026-${String(Math.floor(Math.random() * 900) + 100)}`;
     invoices[index] = { ...invoices[index], status: 'Receipted', receiptNumber };
+    syncSubmitterInvoiceFromFinance(invoices[index]);
     return HttpResponse.json(toApiInvoice(invoices[index]));
   }),
 
@@ -1686,6 +1917,7 @@ export const handlers = [
       status: 'Awaiting verification',
       paymentReference,
     };
+    syncSubmitterInvoiceFromFinance(invoices[index]);
     return HttpResponse.json(toApiInvoice(invoices[index]));
   }),
 
@@ -1731,6 +1963,7 @@ export const handlers = [
     const index = invoices.findIndex((inv) => inv.id === id);
     if (index === -1) return new HttpResponse(null, { status: 404 });
     invoices[index] = { ...invoices[index], status: 'Verified' };
+    syncSubmitterInvoiceFromFinance(invoices[index]);
     return HttpResponse.json(invoices[index]);
   }),
 
@@ -1746,6 +1979,7 @@ export const handlers = [
     }
     const receiptNumber = `REC-2026-${String(Math.floor(Math.random() * 900) + 100)}`;
     invoices[index] = { ...invoices[index], status: 'Receipted', receiptNumber };
+    syncSubmitterInvoiceFromFinance(invoices[index]);
     return HttpResponse.json(invoices[index]);
   }),
 
@@ -1759,8 +1993,26 @@ export const handlers = [
       status: 'Awaiting verification',
       paymentReference: body.paymentReference || 'BANK-REF-AUTOUPLOAD',
     };
+    syncSubmitterInvoiceFromFinance(invoices[index]);
     return HttpResponse.json(invoices[index]);
   }),
+  http.get(`${API_BASE_URL}/telecoms/equipment`, () => HttpResponse.json({ items: telecomEquipmentMocks })),
+
+  http.post(`${API_BASE_URL}/telecoms/equipment/:id/mark-working`, async ({ params, request }) => {
+    const item = telecomEquipmentMocks.find((candidate) => candidate.id === params.id);
+    if (!item) return HttpResponse.json({ message: 'Equipment not found.' }, { status: 404 });
+    const body = await request.json().catch(() => ({}));
+    const updated = {
+      ...item,
+      state: 'AVAILABLE',
+      note: body.note?.trim() || 'Marked working',
+      updatedAt: new Date().toISOString().slice(0, 10),
+    };
+    telecomEquipmentMocks = telecomEquipmentMocks.map((candidate) => candidate.id === item.id ? updated : candidate);
+    return HttpResponse.json(updated);
+  }),
+
   ...textileHandlers,
   ...telecomsHandlers,
+  ...cncStockHandlers,
 ];

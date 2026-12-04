@@ -20,6 +20,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CoordinatorChangesPage } from './CoordinatorChangesPage';
 import { coordinatorBriefs } from '@/mocks/fixtures/coordinator';
 
+const futureDueDate = new Date(Date.now() + 45 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
 // If the fake-timers test below fails before reaching its own
 // `vi.useRealTimers()` call, every test after it in this file would run
 // under frozen timers — breaking Testing Library's `findBy*` polling and
@@ -212,7 +214,7 @@ describe('CoordinatorChangesPage — writing a request', () => {
       screen.getByLabelText(/instructions to the applicant/i),
       'Please name the price source and say how often it is refreshed.',
     );
-    await user.type(screen.getByLabelText(/improved version due by/i), '2026-12-01');
+    await user.type(screen.getByLabelText(/improved version due by/i), futureDueDate);
     await user.click(screen.getByRole('button', { name: /save refinement request/i }));
     expect(await screen.findByText('What the applicant must change')).toBeInTheDocument();
     expect(screen.getByText(/name the price source and say how often/i)).toBeInTheDocument();

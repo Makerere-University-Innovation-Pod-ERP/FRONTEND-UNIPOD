@@ -15,7 +15,14 @@ import {
   Wrench,
 } from 'lucide-react';
 import { CUSTOMER_TYPES, TELECOMS_RULES, todayIso } from '@/lib/telecoms';
-import { useCreateTelecomsRequest, useTelecomsRequest } from '@/hooks/useTelecoms';
+import {
+  useCreateTelecomsRequest,
+  usePublishedTelecomsRules,
+  useSubmitTelecomsRequestDraft,
+  useTelecomsRequest,
+  useUpdateTelecomsRequestDraft,
+} from '@/hooks/useTelecoms';
+import { allMustAcceptAccepted, RulesAcceptance } from '@/components/RulesAcceptance';
 import { CurvedSelect } from '@/components/CurvedSelect';
 import { ErrorBanner, Loading, PageHeading } from './shared';
 import { useUnauthorizedRedirect } from './helpers';
@@ -74,8 +81,18 @@ function NewRequestForm({ token, draft, loadError, onUnauthorized }) {
   } : EMPTY_REQUEST));
 
   const [notice, setNotice] = useState('');
+  const [rulesError, setRulesError] = useState('');
+  // Rules published for Telecoms in the Rules Manager replace the built-in list when there are any.
+  const publishedRules = usePublishedTelecomsRules(token);
+  const usePublished = publishedRules.rules.length > 0;
+  const [acceptedRuleIds, setAcceptedRuleIds] = useState([]);
+  const rulesAccepted = usePublished ? allMustAcceptAccepted(publishedRules.rules, acceptedRuleIds) : values.rulesAccepted;
   const createMutation = useCreateTelecomsRequest(token);
-  useUnauthorizedRedirect(onUnauthorized, createMutation.error);
+  const updateDraftMutation = useUpdateTelecomsRequestDraft(token, draft?.id ?? '');
+  const submitDraftMutation = useSubmitTelecomsRequestDraft(token, draft?.id ?? '');
+  const mutationError = createMutation.error || updateDraftMutation.error || submitDraftMutation.error;
+  const isPending = createMutation.isPending || updateDraftMutation.isPending || submitDraftMutation.isPending;
+  useUnauthorizedRedirect(onUnauthorized, mutationError);
 
   const set = (field) => (event) => {
     const val = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
@@ -85,19 +102,35 @@ function NewRequestForm({ token, draft, loadError, onUnauthorized }) {
 
   const save = async (submit) => {
     setNotice('');
+    setRulesError('');
+    if (submit && !rulesAccepted) {
+      setRulesError('Please accept all required rules before sending the request.');
+      return;
+    }
     const payload = {
       ...values,
       customerName: values.customerName.trim(),
       serviceWanted: values.serviceWanted.trim(),
       equipmentInvolved: values.equipmentInvolved.trim(),
       preferredDate: values.preferredDate || null,
-      rulesAccepted: values.rulesAccepted,
+      rulesAccepted,
     };
     try {
-      const saved = await createMutation.mutateAsync(payload);
+      let saved;
+      if (draft) {
+        saved = await updateDraftMutation.mutateAsync({ ...payload, draft: true });
+        if (submit) {
+          saved = await submitDraftMutation.mutateAsync();
+        }
+      } else {
+        saved = await createMutation.mutateAsync({ ...payload, draft: !submit });
+      }
       if (submit) {
         navigate(`/telecoms/review?request=${encodeURIComponent(saved.id)}`);
       } else {
+        if (!draft) {
+          navigate(`/telecoms/requests/new?draft=${encodeURIComponent(saved.id)}`, { replace: true });
+        }
         setNotice('Request draft saved. You can continue anytime from the Review & Quote queue.');
       }
     } catch {
@@ -117,8 +150,9 @@ function NewRequestForm({ token, draft, loadError, onUnauthorized }) {
         title="New Telecoms Service Request"
         intro="Intake submission for RF spectrum analysis, IoT firmware bench testing, PCB rework, sensor calibration, or antenna tuning."
       />
-      <ErrorBanner error={loadError || createMutation.error} fallback="Could not save service request." />
+      <ErrorBanner error={loadError || mutationError} fallback="Could not save service request." />
       {notice && <p className="tx-success" role="status">{notice}</p>}
+      {rulesError && <p className="tx-error" role="alert">{rulesError}</p>}
 
       <div className="telecoms-request-layout">
         {/* Main form section */}
@@ -191,16 +225,16 @@ function NewRequestForm({ token, draft, loadError, onUnauthorized }) {
               <button
                 className="btn btn-primary"
                 type="submit"
-                disabled={createMutation.isPending || !values.rulesAccepted}
+                disabled={isPending || publishedRules.isLoading || !rulesAccepted}
               >
-                {createMutation.isPending ? <LoaderCircle className="spin" size={15} /> : <Send size={15} />}
+                {isPending ? <LoaderCircle className="spin" size={15} /> : <Send size={15} />}
                 Send request
               </button>
               <button
                 className="btn btn-outline"
                 type="button"
                 onClick={() => save(false)}
-                disabled={createMutation.isPending || !values.customerName.trim()}
+                disabled={isPending || !values.customerName.trim()}
               >
                 <Save size={15} />
                 Save draft
@@ -224,29 +258,41 @@ function NewRequestForm({ token, draft, loadError, onUnauthorized }) {
               </div>
             </div>
 
-            <ul className="side-card-list">
-              {TELECOMS_RULES.map((rule, idx) => (
-                <li key={idx}>
-                  <CheckCircle2 size={15} className="bullet-icon" />
-                  <span>{rule}</span>
-                </li>
-              ))}
-            </ul>
+            {publishedRules.isLoading ? (
+              <p className="live-note">Loading rules…</p>
+            ) : usePublished ? (
+              <RulesAcceptance
+                rules={publishedRules.rules}
+                value={acceptedRuleIds}
+                onChange={setAcceptedRuleIds}
+              />
+            ) : (
+              <>
+                <ul className="side-card-list">
+                  {TELECOMS_RULES.map((rule, idx) => (
+                    <li key={idx}>
+                      <CheckCircle2 size={15} className="bullet-icon" />
+                      <span>{rule}</span>
+                    </li>
+                  ))}
+                </ul>
 
-            <div className="rules-accept-box">
-              <label className="tx-check" htmlFor="tl-rules-accept">
-                <input
-                  id="tl-rules-accept"
-                  type="checkbox"
-                  required
-                  checked={values.rulesAccepted}
-                  onChange={set('rulesAccepted')}
-                />
-                <span>
-                  <strong>I agree to abide by Telecoms Lab safety rules</strong> and accept the diagnostics payment policy. *
-                </span>
-              </label>
-            </div>
+                <div className="rules-accept-box">
+                  <label className="tx-check" htmlFor="tl-rules-accept">
+                    <input
+                      id="tl-rules-accept"
+                      type="checkbox"
+                      required
+                      checked={values.rulesAccepted}
+                      onChange={set('rulesAccepted')}
+                    />
+                    <span>
+                      <strong>I agree to abide by Telecoms Lab safety rules</strong> and accept the diagnostics payment policy. *
+                    </span>
+                  </label>
+                </div>
+              </>
+            )}
           </div>
 
           {/* Bench capabilities card */}

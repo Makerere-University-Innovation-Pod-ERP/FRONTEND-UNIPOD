@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { API_BASE_URL } from '@/services/api-client';
 import {
-  ORDER_STATUS, assessMaterials, evaluateMovement, findBookingClashes, isChecklistComplete,
+  EDITABLE_STATUSES, ORDER_STATUS, assessMaterials, evaluateMovement, findBookingClashes, isChecklistComplete,
   MACHINE_STATE, MOVEMENT_TYPES, ORDER_STATUS_LABELS, transitionError,
 } from '@/lib/textile';
 import {
@@ -68,6 +68,9 @@ function orderFieldsError(order, submitting) {
   return null;
 }
 
+/** Uploaded reference photos by order id (the sample orders have none). */
+const orderPhotos = new Map();
+
 let orderSequence = 18;
 let movementSequence = 12;
 let reportSequence = 1;
@@ -80,6 +83,12 @@ export const textileHandlers = [
   http.get(`${base}/orders/:id`, ({ params }) => {
     const order = findOrder(params.id);
     return order ? HttpResponse.json(order) : problem(404, 'Order not found.');
+  }),
+
+  http.get(`${base}/orders/:id/photo`, ({ params }) => {
+    const photo = orderPhotos.get(params.id);
+    if (!photo) return problem(404, 'This order has no photo.');
+    return new HttpResponse(photo, { headers: { 'Content-Type': photo.type } });
   }),
 
   http.post(`${base}/orders`, async ({ request }) => {
@@ -113,6 +122,7 @@ export const textileHandlers = [
       history: [{ status, by, at, note: json.submit ? 'Order sent to Textile' : 'Draft saved' }],
     };
     orders.unshift(order);
+    if (photo) orderPhotos.set(order.id, photo);
     return HttpResponse.json(order, { status: 201 });
   }),
 
@@ -127,7 +137,7 @@ export const textileHandlers = [
   http.put(`${base}/orders/:id`, async ({ params, request }) => {
     const order = findOrder(params.id);
     if (!order) return problem(404, 'Order not found.');
-    if (order.status !== ORDER_STATUS.DRAFT) return problem(409, 'Only a draft order can be edited.');
+    if (!EDITABLE_STATUSES.includes(order.status)) return problem(409, 'Only a draft, returned or details-requested order can be edited.');
     const { json, photo } = await readMultipart(request, 'order');
     const error = photoError(photo) ?? orderFieldsError(json, json.submit);
     if (error) return problem(400, error);
@@ -141,9 +151,11 @@ export const textileHandlers = [
       rulesAccepted: Boolean(json.rulesAccepted),
       ...(photo ? { photo: { name: photo.name, url: null } } : {}),
     });
+    if (photo) orderPhotos.set(order.id, photo);
     if (json.submit) {
+      const resent = order.status !== ORDER_STATUS.DRAFT;
       order.code = order.id;
-      touch(order, ORDER_STATUS.NEW, actor(request), 'Order sent to Textile');
+      touch(order, ORDER_STATUS.NEW, actor(request), resent ? 'Order updated and sent again' : 'Order sent to Textile');
     } else {
       order.updatedAt = now();
     }
@@ -203,6 +215,20 @@ export const textileHandlers = [
     const { toStatus } = await request.json();
     const error = transitionError(order, toStatus);
     if (error) return problem(409, error);
+    if (toStatus === ORDER_STATUS.BEING_MADE) {
+      // Starting production uses up the estimated materials, all or nothing.
+      const materials = order.estimate?.materials ?? [];
+      const shortfall = assessMaterials(materials, stockItems).find((line) => !line.sufficient);
+      if (shortfall) return problem(409, `Not enough ${shortfall.item?.name ?? 'stock'} to start making this order.`);
+      for (const line of materials) {
+        const item = stockItems.find((candidate) => candidate.id === line.itemId);
+        item.quantity = evaluateMovement(item, { type: MOVEMENT_TYPES.USED_ON_ORDER, quantity: line.quantity, orderId: order.id }).balance;
+        stockMovements.unshift({
+          id: `mv-${movementSequence++}`, itemId: item.id, itemName: item.name, type: MOVEMENT_TYPES.USED_ON_ORDER, quantity: line.quantity,
+          balanceAfter: item.quantity, orderId: order.id, orderCode: order.code, note: '', by: actor(request), at: now(),
+        });
+      }
+    }
     touch(order, toStatus, actor(request), toStatus === ORDER_STATUS.SCHEDULED ? `Payment ${order.payment.reference ?? ''} confirmed`.trim() : null);
     return HttpResponse.json(order);
   }),
@@ -249,22 +275,6 @@ export const textileHandlers = [
     const by = actor(request);
     order.collection = { collectedBy: collectedBy.trim(), collectedAt: now(), recordedBy: by };
     touch(order, ORDER_STATUS.COLLECTED, by, `Collected by ${collectedBy.trim()}`);
-    return HttpResponse.json(order);
-  }),
-
-  /*
-   * DEMO ONLY — not part of the /textile contract and never sent to the real
-   * backend. Stands in for the shared Finance screens (Assignment 6), which
-   * confirm payment against the order code, so a quoted order can be taken
-   * through Scheduled → Collected in mock mode.
-   */
-  http.post(`${API_BASE_URL}/__demo__/finance/confirm-payment`, async ({ request }) => {
-    const { orderId } = await request.json();
-    const order = findOrder(orderId);
-    if (!order) return problem(404, 'Order not found.');
-    if (order.status !== ORDER_STATUS.QUOTED) return problem(409, 'Only a quoted order can have its payment confirmed.');
-    order.payment = { status: 'CONFIRMED', reference: `FIN-DEMO-${order.code?.slice(-3) ?? '000'}`, confirmedAt: now() };
-    order.updatedAt = now();
     return HttpResponse.json(order);
   }),
 

@@ -2,11 +2,61 @@ import { API_BASE_URL, ApiError, request, requestFile } from './api-client';
 
 export { API_BASE_URL, ApiError };
 
+function normalizeAdminUser(user) {
+  return {
+    ...user,
+    fullName: user.profile?.fullName || user.profile?.displayFirstName || user.email,
+    departmentId: user.departmentId ?? '',
+    active: user.active ?? true,
+  };
+}
+
+function responseItems(response) {
+  if (Array.isArray(response)) return response;
+  return response?.items ?? response?.content ?? [];
+}
+
+async function loadAllAdminUsers(token) {
+  const size = 100;
+  const users = [];
+  const seen = new Set();
+  for (let page = 0; ; page += 1) {
+    const query = new URLSearchParams({ page: String(page), size: String(size) });
+    const response = await request(`/admin/users?${query}`, { token });
+    const items = responseItems(response);
+    if (!Array.isArray(items)) throw new TypeError('The admin users response must contain an array of users.');
+
+    let added = 0;
+    for (const user of items) {
+      const key = user.id ?? user.email;
+      if (key !== undefined && seen.has(key)) continue;
+      if (key !== undefined) seen.add(key);
+      users.push(normalizeAdminUser(user));
+      added += 1;
+    }
+
+    const totalPages = Number(response?.totalPages ?? NaN);
+    const totalElements = Number(response?.totalElements ?? NaN);
+    if (
+      Array.isArray(response) ||
+      items.length === 0 ||
+      added === 0 ||
+      (Number.isFinite(totalPages) && totalPages > 0 && page + 1 >= totalPages) ||
+      (Number.isFinite(totalElements) && totalElements >= 0 && users.length >= totalElements) ||
+      (!Number.isFinite(totalPages) && !Number.isFinite(totalElements) && items.length < size)
+    ) {
+      return users;
+    }
+  }
+}
+
 export const backendApi = {
   health: (signal) =>
     request('/actuator/health', { signal }),
   login: (email, password) =>
     request('/auth/login', { body: { email, password } }),
+  me: (token, signal) =>
+    request('/me', { token, signal }),
   passkeyAuthenticationOptions: () =>
     request('/auth/passkeys/authentication/options', { body: {} }),
   finishPasskeyAuthentication: (body) =>
@@ -20,18 +70,44 @@ export const backendApi = {
   signup: (body) =>
     request('/auth/signup', { body }),
   createUser: (token, body) =>
-    request('/admin/users', { token, body }),
-  adminUsers: (token) =>
-    request('/admin/users', { token }),
+    request('/admin/users', { token, body, notifySuccess: false }).then(normalizeAdminUser),
+  adminUsers: loadAllAdminUsers,
   updateAdminUser: (token, id, body) =>
-    request(`/admin/users/${encodeURIComponent(id)}`, { token, method: 'PATCH', body }),
+    request(`/admin/users/${encodeURIComponent(id)}`, {
+      token,
+      method: 'PATCH',
+      body,
+      notifySuccess: false,
+    })
+      .then(normalizeAdminUser),
   setAdminUserActive: (token, id, active, version) =>
     request(`/admin/users/${encodeURIComponent(id)}/status`, {
       token,
       method: 'PATCH',
       body: { active, version },
-    }),
+      notifySuccess: false,
+    }).then(normalizeAdminUser),
+  auditLogs: (token, options = {}, signal) => {
+    const query = new URLSearchParams({
+      page: String(options.page ?? 0),
+      size: String(options.size ?? 25),
+    });
+    if (options.q?.trim()) query.set('q', options.q.trim());
+    if (options.actor) query.set('actor', options.actor);
+    if (options.action) query.set('action', options.action);
+    if (options.outcome) query.set('outcome', options.outcome);
+    if (options.from) query.set('from', options.from);
+    if (options.to) query.set('to', options.to);
+    return request(`/admin/audit-logs?${query}`, { token, signal });
+  },
   adminRoles: (token) =>
+    request('/admin/roles', { token })
+      .then((response) => responseItems(response).map((item) => ({
+        ...item,
+        id: item.id ?? item.role,
+        name: item.name ?? item.role,
+      }))),
+  adminPermissionRoles: (token) =>
     request('/admin/roles', { token }),
   adminPermissions: (token) =>
     request('/admin/permissions', { token }),
@@ -42,15 +118,14 @@ export const backendApi = {
       body,
     }),
   adminDepartments: (token) =>
-    request('/admin/departments', { token }),
+    request('/admin/departments', { token }).then(responseItems),
   createDepartment: (token, body) =>
     request('/admin/departments', { token, body }),
-  updateDepartment: (token, id, body) =>
-    request(`/admin/departments/${encodeURIComponent(id)}`, {
-      token,
-      method: 'PUT',
-      body,
-    }),
+  updateDepartment: (
+    token,
+    id,
+    body,
+  ) => request(`/admin/departments/${encodeURIComponent(id)}`, { token, method: 'PUT', body }),
   dashboard: (token, signal) =>
     request('/dashboard/overview', { token, signal }),
   submissions: (
@@ -76,16 +151,24 @@ export const backendApi = {
     const query = new URLSearchParams({ page: String(page), size: String(size) });
     return request(`/submissions/mine?${query}`, { token });
   },
-  submitterSubmissions: (token, page = 0, size = 25, signal) => {
+  submitterSubmissions: (token, { page = 0, size = 25, tab } = {}, signal) => {
     const query = new URLSearchParams({ page: String(page), size: String(size) });
+    if (tab) query.set('tab', tab);
     return request(`/me/submissions?${query}`, { token, signal });
   },
   submitterCapabilities: (token, signal) =>
     request('/me/capabilities', { token, signal }),
   createSubmission: (token, body) =>
     request('/submissions', { token, body }),
+  updateSubmission: (
+    token,
+    id,
+    body,
+  ) => request(`/submissions/${encodeURIComponent(id)}`, { token, method: 'PUT', body }),
   submitSubmission: (token, id) =>
     request(`/submissions/${encodeURIComponent(id)}/submit`, { token, method: 'POST' }),
+  submitterSubmissionDetail: (token, id, signal) =>
+    request(`/me/submissions/${encodeURIComponent(id)}`, { token, signal }),
   submissionCaseFile: (token, id, signal) =>
     request(
       `/submissions/${encodeURIComponent(id)}`,
@@ -100,6 +183,20 @@ export const backendApi = {
       `/cases/${encodeURIComponent(id)}/transitions/allowed`,
       { token, signal },
     ),
+  completeFactFinding: (
+    token,
+    id,
+    body,
+  ) => request(`/cases/${encodeURIComponent(id)}/fact-finding/complete`, { token, body }),
+  reviewQueue: (token, signal) =>
+    request('/queues/reviews', { token, signal }),
+  submitReview: (
+    token,
+    id,
+    body,
+  ) => request(`/cases/${encodeURIComponent(id)}/reviews`, { token, body }),
+  myReview: (token, id, signal) =>
+    request(`/cases/${encodeURIComponent(id)}/my-review`, { token, signal }),
   sectors: (token, signal) =>
     request('/sectors', { token, signal }),
   sectorCatalog: (token) =>

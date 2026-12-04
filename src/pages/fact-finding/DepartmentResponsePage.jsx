@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, Check, CircleAlert, LoaderCircle, Undo2 } from 'lucide-react';
+import { ArrowLeft, Check, CircleAlert, LoaderCircle, Undo2, X } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError, backendApi } from '@/services/backend-api';
 import { formatDate, formatStage } from '@/lib/presentation';
@@ -70,8 +70,8 @@ export function DepartmentResponsePage({ token, onUnauthorized }) {
   }
 
   const submission = caseFile.submission;
-  const canAccept = allowedStages.includes('UNDER_REVIEW');
-  const canSendBack = allowedStages.includes('FACT_FINDING');
+  const canAccept = allowedStages.includes('IN_REVIEW');
+  const canSendBack = allowedStages.includes('IN_FACT_FINDING');
 
   if (responded) {
     return (
@@ -105,19 +105,22 @@ export function DepartmentResponsePage({ token, onUnauthorized }) {
         <aside className="detail-side">
           <section className="live-panel">
             <div className="live-panel-heading"><div><p className="eyebrow">RESPONSE</p><h2>Accept, decline, or send back</h2></div></div>
-            <label className="form-field">Reason <span className="field-note">Required for decline/send back; optional for accept</span>
+            <label className="form-field">Reason <span className="field-note">Required for decline or send back; optional for accept</span>
               <textarea rows={3} maxLength={2000} value={reason} onChange={(event) => { setReason(event.target.value); setReasonError(''); }} />
             </label>
             {reasonError && <p className="api-error" role="alert">{reasonError}</p>}
-            <div className="form-actions" style={{ justifyContent: 'flex-start', gap: 8 }}>
-              <button className="btn btn-primary" type="button" disabled={busy || !canAccept} onClick={() => void respond('UNDER_REVIEW', false)}>
+            <div className="form-actions" style={{ justifyContent: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
+              <button className="btn btn-primary" type="button" disabled={busy || !canAccept} onClick={() => void respond('IN_REVIEW', false)}>
                 {busy ? <LoaderCircle size={14} className="spin" /> : <Check size={14} />}Accept
               </button>
-              <button className="btn btn-outline" type="button" disabled={busy || !canSendBack} onClick={() => void respond('FACT_FINDING', true)}>
-                {busy ? <LoaderCircle size={14} className="spin" /> : <Undo2 size={14} />}Decline / send back
+              <button className="btn btn-outline" type="button" disabled={busy || !canSendBack} onClick={() => void respond('IN_FACT_FINDING', true)}>
+                {busy ? <LoaderCircle size={14} className="spin" /> : <X size={14} />}Decline
+              </button>
+              <button className="btn btn-outline" type="button" disabled={busy || !canSendBack} onClick={() => void respond('IN_FACT_FINDING', true)}>
+                {busy ? <LoaderCircle size={14} className="spin" /> : <Undo2 size={14} />}Send back
               </button>
             </div>
-            <p className="live-note" style={{ marginTop: 10 }}>Accepting moves this case to Under review. Declining or sending it back returns it for the coordinator to reassign — the submitter is never contacted directly from here.</p>
+            <p className="live-note" style={{ marginTop: 10 }}>Accepting moves this case to In review. Declining or sending it back both return it for the coordinator to reassign — the submitter is never contacted directly from here.</p>
           </section>
         </aside>
       </div>

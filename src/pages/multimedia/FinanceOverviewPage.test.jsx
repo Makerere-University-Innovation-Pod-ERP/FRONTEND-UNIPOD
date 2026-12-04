@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { http, HttpResponse } from 'msw';
 import { API_BASE_URL } from '@/services/api-client';
 import { server } from '@/mocks/server';
+import { financeOverviewApi } from '@/services/overview';
 import { initialFinanceOverview } from '@/mocks/fixtures/overview';
 import { FinanceOverviewPage } from './FinanceOverviewPage';
 
@@ -73,10 +74,11 @@ describe('FinanceOverviewPage', () => {
     // Pipeline at a glance
     expect(await screen.findByText('Pipeline at a glance')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /open reports/i })).toBeInTheDocument();
-    expect(screen.getByText('RECEIVED')).toBeInTheDocument();
-    expect(screen.getByText('REGISTERED')).toBeInTheDocument();
+    expect(screen.getByText('SUBMITTED')).toBeInTheDocument();
+    expect(screen.getByText('FACT-FINDING')).toBeInTheDocument();
     expect(screen.getByText('UNDER REVIEW')).toBeInTheDocument();
-    expect(screen.getByText('FURTHER HANDLING')).toBeInTheDocument();
+    // Also rendered by the metric card above (Card 3) — same label text, two places on the page.
+    expect(screen.getAllByText('REFINEMENT REQUESTED').length).toBe(2);
 
     // Needs attention
     expect(screen.getByText('Needs attention')).toBeInTheDocument();
@@ -109,4 +111,16 @@ describe('FinanceOverviewPage', () => {
     expect(screen.getByText('Martha Akello')).toBeInTheDocument();
     expect(screen.getByText('Amina Ssemanda')).toBeInTheDocument();
   });
+
+  it('shows a retry action when the overview request fails', async () => {
+    vi.spyOn(financeOverviewApi, 'getOverview').mockRejectedValueOnce(new Error('network down'));
+    renderPage();
+
+    expect(await screen.findByRole('button', { name: /retry/i })).toBeInTheDocument();
+    expect(screen.getByText('network down')).toBeInTheDocument();
+  });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });

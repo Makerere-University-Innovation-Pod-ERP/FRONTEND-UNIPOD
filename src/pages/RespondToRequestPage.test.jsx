@@ -19,7 +19,7 @@ function renderPage(id) {
 describe('RespondToRequestPage', () => {
   it('shows the before/after comparison and bumps the version on submit', async () => {
     const user = userEvent.setup();
-    const refinementCase = submissions.find((item) => item.stage === 'REFINEMENT_REQUESTED');
+    const refinementCase = submissions.find((item) => item.stage === 'IMPROVEMENT_REQUESTED');
     const versionBefore = refinementCase.version;
     renderPage(refinementCase.id);
 
@@ -34,7 +34,7 @@ describe('RespondToRequestPage', () => {
     await user.click(screen.getByRole('button', { name: /submit response/i }));
 
     await screen.findByText('back on the case page');
-    expect(refinementCase.stage).toBe('UNDER_REVIEW');
+    expect(refinementCase.stage).toBe('RESUBMITTED');
     expect(refinementCase.version).toBe(versionBefore + 1);
   });
 });

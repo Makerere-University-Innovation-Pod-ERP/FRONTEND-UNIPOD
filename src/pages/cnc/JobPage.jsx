@@ -88,7 +88,7 @@ export function JobPage({ token }) {
   const awaitingPayment = job.stage === 'QUOTED' || job.stage === 'PAYMENT_GATE';
 
   return (
-    <div className="live-page page-enter">
+    <div className="live-page page-enter cnc-job-detail-page">
       <PageHeading title={job.title} intro={`${job.code} · created ${formatDate(job.createdAt)}`}>
         <Link className="btn btn-outline" to="/cnc/board"><ArrowLeft size={14} />Job board</Link>
       </PageHeading>

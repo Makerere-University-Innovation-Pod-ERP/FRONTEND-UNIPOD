@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
 
 /**
@@ -34,6 +35,9 @@ export function CurvedSelect({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef(null);
+  const triggerRef = useRef(null);
+  const popupRef = useRef(null);
+  const [popupPosition, setPopupPosition] = useState(null);
 
   // Normalize options into { value, label, badge, disabled }
   const normalizedOptions = options.map((opt) => {
@@ -55,7 +59,11 @@ export function CurvedSelect({
     if (!isOpen) return;
 
     const handleClickOutside = (event) => {
-      if (containerRef.current && !containerRef.current.contains(event.target)) {
+      if (
+        containerRef.current
+        && !containerRef.current.contains(event.target)
+        && !popupRef.current?.contains(event.target)
+      ) {
         setIsOpen(false);
       }
     };
@@ -71,6 +79,40 @@ export function CurvedSelect({
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen]);
+
+  useLayoutEffect(() => {
+    if (!isOpen) return undefined;
+
+    const updatePopupPosition = () => {
+      const trigger = triggerRef.current;
+      const popup = popupRef.current;
+      if (!trigger || !popup) return;
+
+      const triggerRect = trigger.getBoundingClientRect();
+      const gap = 6;
+      const viewportPadding = 8;
+      const spaceBelow = window.innerHeight - triggerRect.bottom - gap - viewportPadding;
+      const availableHeight = Math.max(1, Math.min(300, spaceBelow));
+
+      setPopupPosition({
+        position: 'fixed',
+        top: triggerRect.bottom + gap,
+        left: triggerRect.left,
+        width: triggerRect.width,
+        minWidth: triggerRect.width,
+        maxWidth: `calc(100vw - ${viewportPadding * 2}px)`,
+        maxHeight: availableHeight,
+      });
+    };
+
+    updatePopupPosition();
+    window.addEventListener('resize', updatePopupPosition);
+    window.addEventListener('scroll', updatePopupPosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePopupPosition);
+      window.removeEventListener('scroll', updatePopupPosition, true);
     };
   }, [isOpen]);
 
@@ -133,6 +175,7 @@ export function CurvedSelect({
 
       {/* Visual custom curved dropdown button */}
       <button
+        ref={triggerRef}
         type="button"
         aria-label={ariaLabel || placeholder}
         aria-haspopup="listbox"
@@ -153,8 +196,14 @@ export function CurvedSelect({
       </button>
 
       {/* Custom curved dropdown menu options list */}
-      {isOpen && (
-        <div className="curved-select-popup" role="listbox" tabIndex={-1}>
+      {isOpen && createPortal(
+        <div
+          ref={popupRef}
+          className="curved-select-popup"
+          role="listbox"
+          tabIndex={-1}
+          style={popupPosition ?? undefined}
+        >
           {normalizedOptions.map((option) => {
             const isSelected = option.value === String(value ?? '');
             return (
@@ -176,7 +225,8 @@ export function CurvedSelect({
               </div>
             );
           })}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

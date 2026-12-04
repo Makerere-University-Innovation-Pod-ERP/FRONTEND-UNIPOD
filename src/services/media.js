@@ -8,6 +8,11 @@ export const mediaStatusSchema = z.enum([
   'DELIVERED',
 ]);
 
+// Same 5 values as Textile's and Telecoms' payment status (src/lib/textile.js,
+// src/lib/telecoms.js) — kept local rather than imported since each domain's
+// schema module is self-contained; src/lib/media.js re-exports a matching enum.
+const mediaPaymentStatusSchema = z.enum(['NOT_REQUESTED', 'AWAITING_PROOF', 'PROOF_SUBMITTED', 'CONFIRMED', 'REJECTED']);
+
 export const mediaRequestSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -16,7 +21,21 @@ export const mediaRequestSchema = z.object({
   status: mediaStatusSchema,
   date: z.string().optional(),
   description: z.string().optional(),
+  payment: z.object({ status: mediaPaymentStatusSchema }).nullable().optional(),
 });
+
+const mediaDeliveryRequestSchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  title: z.string(),
+  status: z.string(),
+  deliveredAt: z.string().nullable().optional(),
+  deliveryPayload: z.object({
+    delivery_links: z.array(z.unknown()).optional(),
+    file_ids: z.array(z.unknown()).optional(),
+    note_to_submitter: z.string().nullable().optional(),
+  }).nullable().optional(),
+}).passthrough();
 
 export const mediaOverviewSchema = z.object({
   requestedCount: z.number(),
@@ -27,6 +46,11 @@ export const mediaOverviewSchema = z.object({
 });
 
 export const mediaApi = {
+  async getRequest(id, token, signal) {
+    const data = await request(`/media/requests/${encodeURIComponent(id)}`, { token, signal });
+    return mediaDeliveryRequestSchema.parse(data);
+  },
+
   async getOverview(token, signal) {
     const data = await request('/operations/media/overview', { token, signal });
     return mediaOverviewSchema.parse(data);

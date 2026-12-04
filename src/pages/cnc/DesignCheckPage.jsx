@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ExternalLink, LoaderCircle, Send } from 'lucide-react';
+import { CircleHelp, ExternalLink, LoaderCircle, Send } from 'lucide-react';
+import { CurvedSelect } from '@/components/CurvedSelect';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useCncJobs, useCncPriceList, useQuoteCncJob } from '@/hooks/useCnc';
 import { useTrainingDepartments } from '@/hooks/useTraining';
 import { ErrorBanner, Loading, PageHeading, formatDate, formatUgx } from './shared';
@@ -37,6 +39,32 @@ export function DesignCheckPage({ token }) {
   const priceItem = prices.find((item) => item.id === priceItemId);
   const amount = (priceItem ? priceItem.priceUgx * (Number(units) || 0) : 0) + (Number(extra) || 0);
   const allChecked = CHECKS.every((check) => checks[check.id]);
+  const priceListDisabled = departmentsQuery.isPending || departmentsQuery.isError || !cncDepartment
+    || pricesQuery.isPending || pricesQuery.isError || !prices.length;
+  const priceListPlaceholder = departmentsQuery.isPending
+    ? 'Loading departments…'
+    : departmentsQuery.isError
+      ? 'Could not load departments'
+      : !cncDepartment
+        ? 'No CNC department configured'
+        : pricesQuery.isPending
+          ? 'Loading prices…'
+          : pricesQuery.isError
+            ? 'Could not load prices'
+            : prices.length
+              ? 'Choose a price'
+              : 'No CNC prices published';
+  const priceListGuide = departmentsQuery.isPending
+    ? 'Departments are still loading. Wait a moment; the price list will unlock when loading finishes.'
+    : departmentsQuery.isError
+      ? 'Refresh this page. If departments still do not load, ask an administrator to check the service.'
+      : !cncDepartment
+        ? 'Ask an administrator to configure a CNC or Carpentry department and publish active CNC prices for it.'
+        : pricesQuery.isPending
+            ? 'CNC prices are still loading. Wait a moment; the price list will unlock when loading finishes.'
+            : pricesQuery.isError
+              ? 'Refresh this page. If prices still do not load, ask an administrator to check the CNC price list.'
+              : 'Ask an administrator to add and activate CNC price items for this department.';
 
   function chooseJob(id) {
     setSearchParams(id ? { job: id } : {});
@@ -74,9 +102,9 @@ export function DesignCheckPage({ token }) {
   }
 
   return (
-    <div className="live-page page-enter">
+    <div className="live-page page-enter cnc-design-review">
       <PageHeading title="Design Check & Quote" intro="Confirm the job can be made, then price it from the CNC price list. Work starts only after payment." />
-      <ErrorBanner error={jobsQuery.error || pricesQuery.error} fallback="Could not load jobs for checking." />
+      <ErrorBanner error={jobsQuery.error || departmentsQuery.error || pricesQuery.error} fallback="Could not load jobs for checking." />
 
       {jobsQuery.isPending ? <Loading label="Loading jobs…" variant="split" /> : (
         <div className="detail-grid">
@@ -123,12 +151,54 @@ export function DesignCheckPage({ token }) {
                 </fieldset>
 
                 <div className="form-grid">
-                  <label className="form-field">Price list item
-                    <select value={priceItemId} onChange={(event) => setPriceItemId(event.target.value)} disabled={pricesQuery.isPending}>
-                      <option value="">{pricesQuery.isPending ? 'Loading prices…' : prices.length ? 'Choose a price' : 'No CNC prices published'}</option>
-                      {prices.map((item) => <option key={item.id} value={item.id}>{item.service} · {formatUgx(item.priceUgx)} {item.unit.replace('PER_', 'per ').toLowerCase()}</option>)}
-                    </select>
-                  </label>
+                  <div className="form-field cnc-design-review__price-field">
+                    <TooltipProvider delayDuration={0}>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <div
+                            className={priceListDisabled ? 'cnc-design-review__price-guide-trigger' : undefined}
+                            tabIndex={priceListDisabled ? 0 : undefined}
+                            role={priceListDisabled ? 'group' : undefined}
+                            aria-label={priceListDisabled ? 'Price list item setup guide' : undefined}
+                          >
+                            <div className="cnc-design-review__price-label">
+                              <span>Price list item</span>
+                              {priceListDisabled && (
+                                <span className="cnc-design-review__price-help" aria-hidden="true">
+                                  <CircleHelp size={15} />
+                                </span>
+                              )}
+                            </div>
+                            <CurvedSelect
+                              id="cnc-price-list-item"
+                              ariaLabel="Choose CNC price"
+                              value={priceItemId}
+                              onChange={(event) => setPriceItemId(event.target.value)}
+                              options={prices.map((item) => ({
+                                value: item.id,
+                                label: `${item.service} · ${formatUgx(item.priceUgx)} ${item.unit.replace('PER_', 'per ').toLowerCase()}`,
+                              }))}
+                              placeholder={priceListPlaceholder}
+                              disabled={priceListDisabled}
+                              className="cnc-design-review__price-select"
+                            />
+                          </div>
+                        </TooltipTrigger>
+                        {priceListDisabled && (
+                          <TooltipContent
+                            className="cnc-design-review__price-tooltip"
+                            side="top"
+                            align="start"
+                          >
+                            <div>
+                              <strong>Why is this unavailable?</strong>
+                              <span>{priceListGuide}</span>
+                            </div>
+                          </TooltipContent>
+                        )}
+                      </Tooltip>
+                    </TooltipProvider>
+                  </div>
                   <label className="form-field">Units
                     <input type="number" min="1" value={units} onChange={(event) => setUnits(event.target.value)} />
                   </label>

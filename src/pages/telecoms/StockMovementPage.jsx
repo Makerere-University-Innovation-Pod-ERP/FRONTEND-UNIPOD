@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { LoaderCircle, Save } from 'lucide-react';
-import { evaluateMovement, isLowStock, MOVEMENT_TYPE_LABELS, MOVEMENT_TYPES } from '@/lib/telecoms';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, LoaderCircle, Package, Save, X } from 'lucide-react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { evaluateMovement, isLowStock, movementDelta, MOVEMENT_TYPE_LABELS, MOVEMENT_TYPES } from '@/lib/telecoms';
 import {
   useRecordTelecomsMovement,
   useTelecomsRequests,
@@ -10,7 +11,7 @@ import {
 } from '@/hooks/useTelecoms';
 import { ErrorBanner, Loading, PageHeading } from './shared';
 import { MovementTable } from './StockListPage';
-import { useUnauthorizedRedirect } from './helpers';
+import { formatDateTime, useUnauthorizedRedirect } from './helpers';
 import { CurvedSelect } from '@/components/CurvedSelect';
 
 const ACTIVE_REQUEST_STATUSES = ['QUOTED', 'SCHEDULED', 'IN_PROGRESS'];
@@ -40,6 +41,7 @@ export function StockMovementPage({ token, onUnauthorized }) {
   const [requestId, setRequestId] = useState(searchParams.get('request') ?? '');
   const [note, setNote] = useState('');
   const [savedNotice, setSavedNotice] = useState('');
+  const [selectedMovement, setSelectedMovement] = useState(null);
 
   const items = stock.data ?? [];
   const item = items.find((candidate) => candidate.id === itemId) ?? null;
@@ -72,21 +74,25 @@ export function StockMovementPage({ token, onUnauthorized }) {
   };
 
   return (
-    <div className="live-page page-enter">
+    <div className="live-page page-enter telecoms-stock-movement-page">
       <PageHeading
         eyebrow="TELECOMS · INVENTORY"
         title="Add or Use Stock"
         intro="Record incoming deliveries, parts issued for diagnostic requests, or inventory audit adjustments."
-      />
+      >
+        <Link className="btn btn-outline telecoms-stock-movement-page__back" to="/telecoms/stock">
+          <ArrowLeft size={15} />Back to Stock List
+        </Link>
+      </PageHeading>
       <ErrorBanner error={stock.error || recordMutation.error} fallback="Could not record stock movement." />
 
-      {savedNotice && <p className="tx-success">{savedNotice}</p>}
+      {savedNotice && <p className="tx-success telecoms-stock-movement-page__success">{savedNotice}</p>}
 
       {stock.isLoading ? (
         <Loading label="Loading stock items…" variant="table" />
       ) : (
-        <form className="live-panel tx-form tx-narrow" onSubmit={onSubmit}>
-          <div className="tx-segments" role="radiogroup" aria-label="Movement type">
+        <form className="live-panel tx-form tx-narrow telecoms-stock-movement-page__form" onSubmit={onSubmit}>
+          <div className="tx-segments telecoms-stock-movement-page__types" role="radiogroup" aria-label="Movement type">
             {Object.values(MOVEMENT_TYPES).map((val) => (
               <label key={val} className={`tx-segment ${type === val ? 'selected' : ''}`}>
                 <input
@@ -152,7 +158,7 @@ export function StockMovementPage({ token, onUnauthorized }) {
             </div>
           )}
 
-          <div className="form-field">
+          <div className="form-field telecoms-stock-movement-page__notes">
             <label htmlFor="mov-note">
               Notes {type === MOVEMENT_TYPES.CORRECTION && '(Required for audit correction) *'}
             </label>
@@ -195,10 +201,88 @@ export function StockMovementPage({ token, onUnauthorized }) {
         </form>
       )}
 
-      <section className="live-panel tx-table-panel" style={{ marginTop: 20 }}>
+      <section className="live-panel tx-table-panel telecoms-stock-movement-page__log" style={{ marginTop: 20 }}>
         <h3 className="tx-panel-title">Recent Stock Movement Log</h3>
-        <MovementTable movements={movements.data ?? []} />
+        <MovementTable movements={movements.data ?? []} onView={setSelectedMovement} />
       </section>
+
+      <DialogPrimitive.Root
+        open={Boolean(selectedMovement)}
+        onOpenChange={(open) => { if (!open) setSelectedMovement(null); }}
+      >
+        {selectedMovement && (
+          <DialogPrimitive.Portal>
+            <DialogPrimitive.Overlay className="telecoms-stock-movement-dialog__overlay" />
+            <DialogPrimitive.Content className="telecoms-stock-movement-dialog">
+              <header className="telecoms-stock-movement-dialog__header">
+                <span className="telecoms-stock-movement-dialog__icon"><Package size={19} /></span>
+                <div>
+                  <p className="telecoms-stock-movement-dialog__eyebrow">INVENTORY AUDIT</p>
+                  <DialogPrimitive.Title className="telecoms-stock-movement-dialog__title">
+                    Stock movement details
+                  </DialogPrimitive.Title>
+                  <DialogPrimitive.Description className="telecoms-stock-movement-dialog__description">
+                    Complete record for {selectedMovement.itemName}.
+                  </DialogPrimitive.Description>
+                </div>
+                <DialogPrimitive.Close
+                  type="button"
+                  className="telecoms-stock-movement-dialog__close"
+                  aria-label="Close stock movement details"
+                >
+                  <X size={17} />
+                </DialogPrimitive.Close>
+              </header>
+
+              <div className="telecoms-stock-movement-dialog__type">
+                {MOVEMENT_TYPE_LABELS[selectedMovement.type] ?? selectedMovement.type}
+              </div>
+
+              <dl className="telecoms-stock-movement-dialog__facts">
+                <div>
+                  <dt>Component</dt>
+                  <dd>{selectedMovement.itemName}</dd>
+                </div>
+                <div>
+                  <dt>Quantity change</dt>
+                  <dd className={movementDelta(selectedMovement.type, selectedMovement.quantity) > 0 ? 'is-positive' : 'is-negative'}>
+                    {movementDelta(selectedMovement.type, selectedMovement.quantity) > 0 ? '+' : ''}
+                    {movementDelta(selectedMovement.type, selectedMovement.quantity)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Balance after movement</dt>
+                  <dd>{selectedMovement.balance}</dd>
+                </div>
+                <div>
+                  <dt>Recorded by</dt>
+                  <dd>{selectedMovement.by || '—'}</dd>
+                </div>
+                <div>
+                  <dt>Recorded at</dt>
+                  <dd>{formatDateTime(selectedMovement.at)}</dd>
+                </div>
+                <div>
+                  <dt>Related request</dt>
+                  <dd>{selectedMovement.requestId || '—'}</dd>
+                </div>
+              </dl>
+
+              <div className="telecoms-stock-movement-dialog__note">
+                <span>Notes / reference</span>
+                <p>{selectedMovement.note || 'No notes were recorded for this movement.'}</p>
+              </div>
+
+              <footer className="telecoms-stock-movement-dialog__footer">
+                <span>Movement ID · {selectedMovement.id}</span>
+                <DialogPrimitive.Close type="button" className="btn btn-outline telecoms-stock-movement-dialog__dismiss">
+                  Close details
+                </DialogPrimitive.Close>
+              </footer>
+            </DialogPrimitive.Content>
+          </DialogPrimitive.Portal>
+        )}
+      </DialogPrimitive.Root>
     </div>
   );
 }

@@ -120,7 +120,17 @@ export function useSendBack(token, id) {
 }
 
 export function useOrderTransition(token, id) {
-  return useOrderMutation(token, (toStatus) => textileApi.transition(token, id, toStatus));
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (toStatus) => textileApi.transition(token, id, toStatus),
+    onSuccess: (order) => {
+      queryClient.setQueryData(textileKeys.order(token, order.id), order);
+      void queryClient.invalidateQueries({ queryKey: textileKeys.orders(token) });
+      // Starting production deducts the estimated materials on the server.
+      void queryClient.invalidateQueries({ queryKey: textileKeys.stock(token) });
+      void queryClient.invalidateQueries({ queryKey: textileKeys.movements(token) });
+    },
+  });
 }
 
 export function useSaveProduction(token, id) {

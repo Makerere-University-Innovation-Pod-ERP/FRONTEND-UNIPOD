@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { makeMockToken } from '@/mocks/jwt';
 import { RequestReviewPage } from './RequestReviewPage';
 import { RequestBoardPage } from './RequestBoardPage';
+import { RequestsIndexPage } from './RequestPage';
 import { EquipmentListPage } from './EquipmentListPage';
 import { EquipmentLendingPage } from './EquipmentLendingPage';
 import { BootcampSessionsPage } from './BootcampSessionsPage';
@@ -65,6 +66,47 @@ describe('Telecoms Request Board (TL3)', () => {
   });
 });
 
+describe('Telecoms Requests Directory', () => {
+  it('shows a dismissible quick guide that can be reopened', async () => {
+    const user = userEvent.setup();
+    window.localStorage.removeItem('telecoms-requests-guide-dismissed');
+    const firstPage = renderPage(RequestsIndexPage, { path: '/telecoms/requests', route: '/telecoms/requests' });
+
+    expect(await screen.findByRole('heading', { name: /Find and follow a request/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /quick guide/i }))
+      .not.toHaveClass('telecoms-requests-page__guide-trigger--compact');
+    await user.click(screen.getByRole('button', { name: /next/i }));
+    expect(screen.getByRole('heading', { name: /Review request details/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /back/i }));
+    await user.click(screen.getByRole('button', { name: /skip guide/i }));
+    expect(screen.queryByRole('heading', { name: /Find and follow a request/i })).not.toBeInTheDocument();
+    expect(window.localStorage.getItem('telecoms-requests-guide-dismissed')).toBe('true');
+    expect(screen.getByRole('button', { name: /quick guide/i }))
+      .toHaveClass('telecoms-requests-page__guide-trigger--compact');
+
+    firstPage.unmount();
+    renderPage(RequestsIndexPage, { path: '/telecoms/requests', route: '/telecoms/requests' });
+    expect(screen.queryByRole('heading', { name: /Find and follow a request/i })).not.toBeInTheDocument();
+    const boardLink = screen.getByRole('link', { name: /view request board/i });
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(boardLink, 'scrollIntoView', { configurable: true, value: scrollIntoView });
+    await user.click(screen.getByRole('button', { name: /quick guide/i }));
+    expect(screen.getByRole('heading', { name: /Find and follow a request/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /quick guide/i }))
+      .toHaveClass('telecoms-requests-page__guide-trigger--compact');
+    await user.click(screen.getByRole('button', { name: /next/i }));
+    await user.click(screen.getByRole('button', { name: /next/i }));
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      block: 'center',
+      inline: 'nearest',
+      behavior: 'instant',
+    });
+    await user.click(screen.getByRole('button', { name: /finish/i }));
+    expect(screen.queryByRole('heading', { name: /Track the workflow/i })).not.toBeInTheDocument();
+    window.localStorage.removeItem('telecoms-requests-guide-dismissed');
+  });
+});
+
 describe('Telecoms Equipment Register (TL6)', () => {
   it('lists equipment and allows opening fault reporting form', async () => {
     const user = userEvent.setup();
@@ -73,6 +115,22 @@ describe('Telecoms Equipment Register (TL6)', () => {
     const reportButtons = screen.getAllByRole('button', { name: /report fault/i });
     await user.click(reportButtons[0]);
     expect(screen.getByLabelText(/issue description/i)).toBeInTheDocument();
+  });
+
+  it('filters equipment by search term and condition', async () => {
+    const user = userEvent.setup();
+    renderPage(EquipmentListPage, { path: '/telecoms/equipment', route: '/telecoms/equipment' });
+
+    expect(await screen.findByText(/Digital Oscilloscope Set/i)).toBeInTheDocument();
+    const search = screen.getByRole('searchbox', { name: /search equipment/i });
+    await user.type(search, 'spectrum');
+    expect(screen.getByText(/Spectrum Analyzer/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Digital Oscilloscope Set/i)).not.toBeInTheDocument();
+
+    await user.clear(search);
+    await user.selectOptions(screen.getByRole('combobox', { name: /filter by equipment state/i }), 'FAULTY');
+    expect(screen.getByText(/Vector Network Analyzer/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Spectrum Analyzer/i)).not.toBeInTheDocument();
   });
 });
 
@@ -99,6 +157,34 @@ describe('Telecoms Bootcamps & Training (TL8)', () => {
 });
 
 describe('Telecoms Stock Inventory (TL9)', () => {
+  it('opens the details window for a recent stock movement', async () => {
+    const user = userEvent.setup();
+    renderPage(StockMovementPage, {
+      path: '/telecoms/stock/movements',
+      route: '/telecoms/stock/movements',
+    });
+
+    await user.click(await screen.findByRole('button', {
+      name: /view stock movement for sma female pcb connectors/i,
+    }));
+
+    const dialog = await screen.findByRole('dialog', { name: /stock movement details/i });
+    expect(within(dialog).getByText(/initial batch delivery for lab electronics stock/i)).toBeInTheDocument();
+    expect(within(dialog).getByText('Eng. Kaddu')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: /close stock movement details/i }));
+    expect(screen.queryByRole('dialog', { name: /stock movement details/i })).not.toBeInTheDocument();
+  });
+
+  it('provides a back link from stock movements to the stock list', async () => {
+    renderPage(StockMovementPage, {
+      path: '/telecoms/stock/movements',
+      route: '/telecoms/stock/movements',
+    });
+
+    expect(await screen.findByRole('link', { name: /back to stock list/i }))
+      .toHaveAttribute('href', '/telecoms/stock');
+  });
+
   it('prevents submitting stock movements that result in negative quantity', async () => {
     const user = userEvent.setup();
     renderPage(StockMovementPage, {
@@ -140,25 +226,27 @@ describe('Telecoms Role Scoping (Assignment 11)', () => {
     );
 
     // Verify Telecoms links exist
-    expect(screen.getByText('TELECOMS ERP')).toBeInTheDocument();
-    expect(screen.getAllByText('All Requests').length).toBeGreaterThan(0);
-    expect(screen.getByText('New Request')).toBeInTheDocument();
-    expect(screen.getByText('Review & Quote')).toBeInTheDocument();
-    expect(screen.getByText('Request Board')).toBeInTheDocument();
-    expect(screen.getByText('Lab Booking')).toBeInTheDocument();
-    expect(screen.getByText('Bootcamps & Training')).toBeInTheDocument();
-    expect(screen.getByText('Equipment Register')).toBeInTheDocument();
-    expect(screen.getByText('Equipment Lending')).toBeInTheDocument();
-    expect(screen.getByText('Stock Inventory')).toBeInTheDocument();
-    expect(screen.getByText('Add / Use Stock')).toBeInTheDocument();
+    const navigation = screen.getByRole('navigation', { name: 'Main navigation' });
+    expect(screen.getByText('MUTIC ERP')).toBeInTheDocument();
+    expect(screen.getByText('RF & IoT Operations')).toBeInTheDocument();
+    expect(within(navigation).getByText('All Requests')).toBeInTheDocument();
+    expect(within(navigation).getByText('New Request')).toBeInTheDocument();
+    expect(within(navigation).getByText('Review & Quote')).toBeInTheDocument();
+    expect(within(navigation).getByText('Request Board')).toBeInTheDocument();
+    expect(within(navigation).getByText('Lab Booking')).toBeInTheDocument();
+    expect(within(navigation).getByText('Bootcamps & Training')).toBeInTheDocument();
+    expect(within(navigation).getByText('Equipment Register')).toBeInTheDocument();
+    expect(within(navigation).getByText('Equipment Lending')).toBeInTheDocument();
+    expect(within(navigation).getByText('Stock Inventory')).toBeInTheDocument();
+    expect(within(navigation).getByText('Add / Use Stock')).toBeInTheDocument();
 
     // Verify foreign domain screens are NOT in navigation
-    expect(screen.queryByText('All Submissions')).not.toBeInTheDocument();
-    expect(screen.queryByText('Student Projects')).not.toBeInTheDocument();
-    expect(screen.queryByText('INNOVATION PIPELINE')).not.toBeInTheDocument();
-    expect(screen.queryByText('Reception')).not.toBeInTheDocument();
-    expect(screen.queryByText('Fact-Finding')).not.toBeInTheDocument();
-    expect(screen.queryByText('TEXTILE OPERATIONS')).not.toBeInTheDocument();
-    expect(screen.queryByText('FINANCE & PARTNERS')).not.toBeInTheDocument();
+    expect(within(navigation).queryByText('All Submissions')).not.toBeInTheDocument();
+    expect(within(navigation).queryByText('Student Projects')).not.toBeInTheDocument();
+    expect(within(navigation).queryByText('INNOVATION PIPELINE')).not.toBeInTheDocument();
+    expect(within(navigation).queryByText('Reception')).not.toBeInTheDocument();
+    expect(within(navigation).queryByText('Fact-Finding')).not.toBeInTheDocument();
+    expect(within(navigation).queryByText('TEXTILE OPERATIONS')).not.toBeInTheDocument();
+    expect(within(navigation).queryByText('FINANCE & PARTNERS')).not.toBeInTheDocument();
   });
 });

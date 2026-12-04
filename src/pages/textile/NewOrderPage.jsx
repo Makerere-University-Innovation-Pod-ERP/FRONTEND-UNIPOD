@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, LoaderCircle, Save } from 'lucide-react';
-import { CUSTOMER_TYPES, TEXTILE_RULES, todayIso } from '@/lib/textile';
+import { CUSTOMER_TYPES, EDITABLE_STATUSES, TEXTILE_RULES, todayIso } from '@/lib/textile';
 import { useCreateOrder, usePublishedTextileRules, useTextileOrder, useUpdateDraft } from '@/hooks/useTextile';
 import { allMustAcceptAccepted, RulesAcceptance } from '@/components/RulesAcceptance';
 import { ErrorBanner, Loading, PageHeading, PhotoDrop } from './shared';
@@ -25,10 +25,10 @@ export function NewOrderPage({ token, onUnauthorized }) {
   useUnauthorizedRedirect(onUnauthorized, draft.error);
 
   if (draftId && draft.isLoading) return <Loading label="Loading draft…" variant="form" />;
-  if (draftId && draft.data && draft.data.status !== 'DRAFT') {
+  if (draftId && draft.data && !EDITABLE_STATUSES.includes(draft.data.status)) {
     return (
       <div className="live-page page-enter">
-        <PageHeading eyebrow="TEXTILE · SERVICE REQUEST" title="This order was already sent." intro="Only drafts can be edited here." />
+        <PageHeading eyebrow="TEXTILE · SERVICE REQUEST" title="This order was already sent." intro="Only drafts and orders sent back or waiting for details can be edited here." />
         <Link className="btn btn-primary" to={`/textile/orders/${draft.data.id}`}>Open order page<ArrowRight size={15} /></Link>
       </div>
     );
@@ -60,6 +60,9 @@ function NewOrderForm({ token, draft, loadError, onUnauthorized }) {
   const rulesAccepted = usePublished ? allMustAcceptAccepted(publishedRules.rules, acceptedRuleIds) : values.rulesAccepted;
   const createOrder = useCreateOrder(token);
   const updateDraft = useUpdateDraft(token, savedDraft?.id ?? '');
+  // A returned or details-requested order is already in the workflow; it is corrected, not drafted.
+  const correcting = Boolean(savedDraft) && savedDraft.status !== 'DRAFT';
+  const requestNote = correcting ? savedDraft.history.findLast((entry) => entry.status === savedDraft.status)?.note : null;
   const mutation = savedDraft ? updateDraft : createOrder;
   const unsaved = Boolean(photo) || JSON.stringify(values) !== JSON.stringify(savedValues);
 
@@ -88,11 +91,6 @@ function NewOrderForm({ token, draft, loadError, onUnauthorized }) {
       sizeDesign: values.sizeDesign.trim(),
       dateNeeded: values.dateNeeded || null,
       rulesAccepted,
-      ...(usePublished ? {
-        acceptedRules: publishedRules.rules
-          .filter((rule) => acceptedRuleIds.includes(rule.id))
-          .map((rule) => ({ id: rule.id, version: rule.version })),
-      } : {}),
       submit,
     };
     try {
@@ -103,7 +101,7 @@ function NewOrderForm({ token, draft, loadError, onUnauthorized }) {
         setSavedDraft(saved);
         setSavedValues(values);
         setPhoto(null);
-        setNotice('Draft saved. You can come back to it from Order Review & Quote.');
+        setNotice(`${correcting ? 'Changes saved. Send the order again when it is ready.' : 'Draft saved.'} You can come back to it from Order Review & Quote.`);
       }
     } catch {
       // The error banner below renders mutation.error.
@@ -133,12 +131,17 @@ function NewOrderForm({ token, draft, loadError, onUnauthorized }) {
     <div className="live-page page-enter">
       <PageHeading
         eyebrow="TEXTILE · SERVICE REQUEST"
-        title="New Order"
-        intro="Describe what the customer wants. Reception has already checked and forwarded this request."
+        title={correcting ? 'Update Order' : 'New Order'}
+        intro={correcting ? 'Correct the details, then send the order again.' : 'Describe what the customer wants. Reception has already checked and forwarded this request.'}
       />
       <ErrorBanner error={loadError} fallback="This draft could not be loaded." />
       <form className="live-panel tx-form" onSubmit={onSubmit}>
-        {savedDraft && <p className="tx-inline-note">Editing draft saved {new Date(savedDraft.updatedAt).toLocaleDateString()}.</p>}
+        {savedDraft && !correcting && <p className="tx-inline-note">Editing draft saved {new Date(savedDraft.updatedAt).toLocaleDateString()}.</p>}
+        {correcting && (
+          <p className="tx-inline-note">
+            {savedDraft.status === 'RETURNED' ? 'Sent back' : 'Details needed'}{savedDraft.code ? ` · ${savedDraft.code}` : ''}{requestNote ? `: ${requestNote}` : ''}
+          </p>
+        )}
         <div className="form-grid">
           <label className="form-field">Customer name*
             <input id="tx-customer-name" required maxLength={160} value={values.customerName} onChange={set('customerName')} placeholder="e.g. Robert Ssali" />
@@ -194,10 +197,10 @@ function NewOrderForm({ token, draft, loadError, onUnauthorized }) {
         {notice && <p className="tx-success" role="status">{notice}</p>}
         <div className="tx-actions">
           <button className="btn btn-primary" type="submit" disabled={mutation.isPending || publishedRules.isLoading}>
-            {mutation.isPending ? <LoaderCircle size={15} className="spin" /> : null}Send order
+            {mutation.isPending ? <LoaderCircle size={15} className="spin" /> : null}{correcting ? 'Send again' : 'Send order'}
           </button>
           <button className="btn" type="button" onClick={onSaveDraft} disabled={mutation.isPending}>
-            <Save size={14} />Save as draft
+            <Save size={14} />{correcting ? 'Save changes' : 'Save as draft'}
           </button>
         </div>
       </form>

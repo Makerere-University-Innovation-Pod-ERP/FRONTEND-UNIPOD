@@ -114,7 +114,7 @@ export const coordinatorHandlers = [
       dueDate,
       assignments,
     };
-    if (brief.stage === 'FACT_FINDING') brief.stage = 'UNDER_REVIEW';
+    if (brief.stage === 'IN_FACT_FINDING') brief.stage = 'IN_REVIEW';
     brief.updatedAt = assignedAt;
 
     return HttpResponse.json(brief);
@@ -131,7 +131,7 @@ export const coordinatorHandlers = [
       // more improvement"; the request itself is written afterwards on page 4.
       // Both states belong in this queue, so a brief awaiting its request is
       // not lost — its dates are simply null until it is written.
-      .filter((brief) => brief.stage === 'REFINEMENT_REQUESTED')
+      .filter((brief) => brief.stage === 'IMPROVEMENT_REQUESTED')
       .map((brief) => ({
         id: brief.id,
         code: brief.code,
@@ -152,7 +152,7 @@ export const coordinatorHandlers = [
     const brief = coordinatorBriefs[params.id];
     if (!brief) return new HttpResponse(null, { status: 404 });
 
-    const open = brief.stage === 'REFINEMENT_REQUESTED';
+    const open = brief.stage === 'IMPROVEMENT_REQUESTED';
     return HttpResponse.json({
       brief,
       versions: versionHistory[brief.id] ?? [],
@@ -173,7 +173,7 @@ export const coordinatorHandlers = [
     const brief = coordinatorBriefs[params.id];
     if (!brief) return new HttpResponse(null, { status: 404 });
 
-    if (brief.stage !== 'REFINEMENT_REQUESTED' || !brief.refinement) {
+    if (brief.stage !== 'IMPROVEMENT_REQUESTED' || !brief.refinement) {
       return HttpResponse.json(
         { detail: 'This brief is not awaiting an improved version.' },
         { status: 409 },
@@ -239,7 +239,7 @@ export const coordinatorHandlers = [
     // 3. Return to review with a FRESH panel: progress starts at 0 for the
     //    new version, and the coordinator reassigns on page 1.
     brief.versions = nextVersion;
-    brief.stage = 'UNDER_REVIEW';
+    brief.stage = 'IN_REVIEW';
     brief.updatedAt = today;
     if (revisedSummary) brief.summary = revisedSummary;
     brief.reviewPanel = {
@@ -265,7 +265,7 @@ export const coordinatorHandlers = [
     const brief = coordinatorBriefs[params.id];
     if (!brief) return new HttpResponse(null, { status: 404 });
 
-    const inRefinement = brief.stage === 'REFINEMENT_REQUESTED';
+    const inRefinement = brief.stage === 'IMPROVEMENT_REQUESTED';
     return HttpResponse.json({
       brief,
       reviews: reviewsFor(brief),
@@ -292,7 +292,7 @@ export const coordinatorHandlers = [
         { status: 409 },
       );
     }
-    if (brief.stage !== 'REFINEMENT_REQUESTED') {
+    if (brief.stage !== 'IMPROVEMENT_REQUESTED') {
       return HttpResponse.json(
         { detail: 'This brief is not awaiting improvement.' },
         { status: 409 },
@@ -300,10 +300,17 @@ export const coordinatorHandlers = [
     }
 
     const body = await request.json();
-    const changes = Array.isArray(body.changes)
-      ? body.changes.map((item) => String(item).trim()).filter(Boolean)
-      : [];
-    const guidance = typeof body.guidance === 'string' ? body.guidance.trim() : '';
+    const changes = Array.isArray(body.requestedChanges)
+      ? body.requestedChanges.map((item) => String(item).trim()).filter(Boolean)
+      : Array.isArray(body.changes)
+        ? body.changes.map((item) => String(item).trim()).filter(Boolean)
+        : [];
+    const guidance =
+      typeof body.note === 'string'
+        ? body.note.trim()
+        : typeof body.guidance === 'string'
+          ? body.guidance.trim()
+          : '';
     const dueDate = typeof body.dueDate === 'string' ? body.dueDate : '';
 
     if (!changes.length) {
@@ -347,10 +354,10 @@ export const coordinatorHandlers = [
     const reviews = reviewsFor(brief);
 
     const complete = areReviewsComplete(brief.reviewPanel);
-    const decidable = brief.stage === 'UNDER_REVIEW' && complete;
+    const decidable = brief.stage === 'IN_REVIEW' && complete;
     const lockedReason = decidable
       ? null
-      : brief.stage !== 'UNDER_REVIEW'
+      : brief.stage !== 'IN_REVIEW'
         ? `A decision can only be recorded while the brief is under review (currently ${brief.stage.replaceAll('_', ' ').toLowerCase()}).`
         : decisionLockedReason(brief.reviewPanel);
 
@@ -374,7 +381,7 @@ export const coordinatorHandlers = [
         { status: 409 },
       );
     }
-    if (brief.stage !== 'UNDER_REVIEW' || !areReviewsComplete(brief.reviewPanel)) {
+    if (brief.stage !== 'IN_REVIEW' || !areReviewsComplete(brief.reviewPanel)) {
       return HttpResponse.json(
         { detail: decisionLockedReason(brief.reviewPanel) },
         { status: 409 },

@@ -1,19 +1,24 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CircleAlert, Download } from 'lucide-react';
+import { BarChart3, CircleAlert, CircleCheck, Download, PieChart, Wallet } from 'lucide-react';
 import { backendApi, ApiError } from '@/services/backend-api';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
 import './reports-analytics.css';
 
 const STAGES = [
-  ['RECEIVED', 'Received'],
-  ['REGISTERED', 'Registered'],
-  ['FACT_FINDING', 'Fact-finding'],
-  ['UNDER_REVIEW', 'Under Review'],
-  ['REFINEMENT_REQUESTED', 'Refinement Requested'],
+  ['SUBMITTED', 'Submitted'],
+  ['AWAITING_INFORMATION', 'Awaiting Information'],
   ['FORWARDED', 'Forwarded'],
-  ['FURTHER_HANDLING', 'Further Handling'],
+  ['IN_FACT_FINDING', 'Fact-finding'],
+  ['READY_FOR_REVIEW', 'Ready For Review'],
+  ['IN_REVIEW', 'In Review'],
+  ['IMPROVEMENT_REQUESTED', 'Improvement Requested'],
+  ['RESUBMITTED', 'Resubmitted'],
+  ['CONFIRMED_AS_PROJECT', 'Confirmed As Project'],
+  ['AWAITING_PAYMENT', 'Awaiting Payment'],
+  ['IN_PROGRESS', 'In Progress'],
   ['COMPLETED', 'Completed'],
+  ['CLOSED', 'Closed'],
 ];
 
 function csvCell(value) {
@@ -28,7 +33,7 @@ function exportReport(overview, stages, completionRate, metrics) {
     ['Active submissions', metrics.active],
     ['Awaiting action', metrics.awaitingAction],
     ['Awaiting review', metrics.awaitingReview],
-    ['Refinement requested', metrics.refinementRequested],
+    ['Improvement requested', metrics.refinementRequested],
     ['Student projects', overview.studentSubmissions ?? 0],
     ['General innovations', overview.generalSubmissions ?? 0],
     ['Completion rate', `${completionRate}%`],
@@ -87,8 +92,8 @@ export function ReportsAnalyticsPage({ token, onUnauthorized }) {
   const completionRate = total ? Math.round((completed / total) * 100) : 0;
   const active = Math.max(0, total - completed);
   const awaitingAction = overview.awaitingActionCount ?? overview.needsAttention?.length ?? 0;
-  const awaitingReview = overview.awaitingReviewCount ?? stageCounts.UNDER_REVIEW ?? 0;
-  const refinementRequested = overview.refinementRequestedCount ?? stageCounts.REFINEMENT_REQUESTED ?? 0;
+  const awaitingReview = overview.awaitingReviewCount ?? stageCounts.IN_REVIEW ?? 0;
+  const refinementRequested = overview.refinementRequestedCount ?? stageCounts.IMPROVEMENT_REQUESTED ?? 0;
   const studentRate = total ? (student / total) * 100 : 0;
   const generalRate = total ? (general / total) * 100 : 0;
   const unclassifiedRate = total ? (unclassified / total) * 100 : 0;
@@ -134,7 +139,7 @@ export function ReportsAnalyticsPage({ token, onUnauthorized }) {
           <small>Currently in the review stage</small>
         </article>
         <article className="reports-metric-card">
-          <p>Refinement requested</p>
+          <p>Improvement requested</p>
           <strong>{refinementRequested}</strong>
           <small>Waiting for updated information</small>
         </article>
@@ -142,7 +147,10 @@ export function ReportsAnalyticsPage({ token, onUnauthorized }) {
 
       <div className="reports-grid">
         <section className="reports-card reports-stages" aria-labelledby="reports-stages-title">
-          <h2 id="reports-stages-title">Submissions by stage</h2>
+          <div className="reports-card-heading">
+            <span className="reports-card-icon" aria-hidden="true"><BarChart3 size={18} /></span>
+            <h2 id="reports-stages-title">Submissions by stage</h2>
+          </div>
           {stageRows.length ? (
             <div className="reports-stage-list">
               {stageRows.map(([label, count]) => (
@@ -170,7 +178,10 @@ export function ReportsAnalyticsPage({ token, onUnauthorized }) {
         </section>
 
         <section className="reports-card reports-split" aria-labelledby="reports-split-title">
-          <h2 id="reports-split-title">Student vs. public split</h2>
+          <div className="reports-card-heading">
+            <span className="reports-card-icon" aria-hidden="true"><PieChart size={18} /></span>
+            <h2 id="reports-split-title">Student vs. public split</h2>
+          </div>
           <div className="reports-split-content">
             <div
               className="reports-donut"
@@ -195,15 +206,22 @@ export function ReportsAnalyticsPage({ token, onUnauthorized }) {
         </section>
 
         <section className="reports-card reports-completion" aria-labelledby="reports-completion-title">
-          <h2 id="reports-completion-title">Completion rate</h2>
+          <div className="reports-card-heading">
+            <span className="reports-card-icon" aria-hidden="true"><CircleCheck size={18} /></span>
+            <h2 id="reports-completion-title">Completion rate</h2>
+          </div>
           <strong>{completionRate}%</strong>
           <p>{completed} of {total} submissions completed</p>
         </section>
 
         <section className="reports-card reports-income" aria-labelledby="reports-income-title">
-          <h2 id="reports-income-title">Income trend</h2>
+          <div className="reports-card-heading">
+            <span className="reports-card-icon" aria-hidden="true"><Wallet size={18} /></span>
+            <h2 id="reports-income-title">Income trend</h2>
+          </div>
           <div className="reports-income-empty">
-            Payment trend data isn’t available in the dashboard feed yet.
+            <span className="reports-income-icon" aria-hidden="true"><Wallet size={18} /></span>
+            <span>Payment trend data isn’t available in the dashboard feed yet.</span>
           </div>
           <p>Verified payment history will appear here when connected.</p>
         </section>

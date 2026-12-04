@@ -84,10 +84,5 @@
   },
   "overrides": {
     "undici": "^6.21.1"
-  },
-  "msw": {
-    "workerDirectory": [
-      "public"
-    ]
   }
 }

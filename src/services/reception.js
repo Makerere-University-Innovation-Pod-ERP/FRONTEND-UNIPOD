@@ -2,12 +2,8 @@ import { z } from 'zod';
 import { request } from './api-client';
 
 /**
- * Reception (Assignment 3 - Peter Arnold Mukasa).
- *
- * PROPOSED contract - these /reception/* endpoints are NOT on the deployed
- * backend yet. Until they are, MSW serves them from
- * src/mocks/reception-handlers.js (run with VITE_ENABLE_MOCKS=true).
- * Confirm paths and shapes with the backend team before treating as final.
+ * Reception (Assignment 3) — connected to deployed /reception/* backend endpoints.
+ * Schemas validate the live contract while tolerating additive fields.
  */
 
 const documentSchema = z.object({

@@ -63,7 +63,7 @@ export function OrderBoardPage({ token, onUnauthorized }) {
         <Link className="btn btn-primary" to="/textile/orders/new"><Plus size={15} />New order</Link>
       </PageHeading>
       <ErrorBanner error={orders.error} fallback="Could not load the order board." />
-      {sentBack > 0 && <p className="tx-inline-note">{sentBack} order{sentBack === 1 ? ' was' : 's were'} sent back to reception and {sentBack === 1 ? 'is' : 'are'} not shown.</p>}
+      {sentBack > 0 && <p className="tx-inline-note">{sentBack} order{sentBack === 1 ? ' was' : 's were'} sent back to reception and {sentBack === 1 ? 'is' : 'are'} not shown. <Link to="/textile/review">Open them in Order Review & Quote</Link></p>}
       {orders.isLoading ? <Loading label="Loading orders…" variant="board" columns={columns.length} /> : (
         <>
           <div className="tx-filters">

@@ -9,9 +9,11 @@ import { formatDate } from '@/lib/presentation';
 import {
   useDiscardDraft, useOrderTransition, usePriceList, useRequestDetails, useSendBack, useSendQuote, useStock, useTextileOrder, useTextileOrders,
 } from '@/hooks/useTextile';
+import { CAN_DISCARD_DRAFTS } from '@/services/textile';
 import { ErrorBanner, Loading, OrderStatus, PageHeading, PaymentStatus, PhotoView } from './shared';
-import { DemoPaymentButton } from './DemoPaymentButton';
 import { useUnauthorizedRedirect } from './helpers';
+
+const editPath = (order) => `/textile/orders/new?draft=${encodeURIComponent(order.id)}`;
 
 export function OrderReviewPage({ token, onUnauthorized }) {
   const orders = useTextileOrders(token);
@@ -21,6 +23,7 @@ export function OrderReviewPage({ token, onUnauthorized }) {
   const [query, setQuery] = useState('');
   const queue = useMemo(() => (orders.data ?? []).filter((order) => REVIEW_STATUSES.includes(order.status)), [orders.data]);
   const drafts = useMemo(() => (orders.data ?? []).filter((order) => order.status === 'DRAFT'), [orders.data]);
+  const returned = useMemo(() => (orders.data ?? []).filter((order) => order.status === 'RETURNED'), [orders.data]);
   const visibleQueue = queue.filter((order) => matchesOrderSearch(order, query));
   const selectedId = searchParams.get('order') || queue[0]?.id || '';
 
@@ -55,6 +58,18 @@ export function OrderReviewPage({ token, onUnauthorized }) {
                 <span className="tx-row-status"><OrderStatus status={order.status} />{order.status === 'QUOTED' && <PaymentStatus status={order.payment.status} />}</span>
               </button>
             ))}
+            {returned.length > 0 && (
+              <div className="tx-drafts">
+                <p className="eyebrow">SENT BACK</p>
+                {returned.map((order) => (
+                  <div className="tx-draft-row" key={order.id}>
+                    <Link className="tx-draft-link" to={editPath(order)}>
+                      <b>{order.whatIsWanted || 'Untitled order'}</b><small>{order.customerName} · update and send again</small>
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            )}
             {drafts.length > 0 && (
               <div className="tx-drafts">
                 <p className="eyebrow">DRAFTS</p>
@@ -79,7 +94,7 @@ function DraftRow({ token, order, onUnauthorized }) {
   const title = order.whatIsWanted || 'Untitled order';
   return (
     <div className="tx-draft-row">
-      <Link className="tx-draft-link" to={`/textile/orders/new?draft=${encodeURIComponent(order.id)}`}>
+      <Link className="tx-draft-link" to={editPath(order)}>
         <b>{title}</b><small>{order.customerName} · continue editing</small>
       </Link>
       {confirming ? (
@@ -90,7 +105,7 @@ function DraftRow({ token, order, onUnauthorized }) {
           </button>
           <button type="button" className="btn tx-ghost" disabled={discard.isPending} onClick={() => setConfirming(false)}>Keep</button>
         </div>
-      ) : (
+      ) : CAN_DISCARD_DRAFTS && (
         <button type="button" className="tx-link-button" onClick={() => setConfirming(true)} aria-label={`Discard draft: ${title}`}>
           <Trash2 size={12} />Discard
         </button>
@@ -183,10 +198,14 @@ function ReviewForm({ token, order, stockItems, priceList, onUnauthorized }) {
           <div><dt>Quantity</dt><dd>{order.quantity}</dd></div>
           <div><dt>Size / design</dt><dd>{order.sizeDesign}</dd></div>
           <div><dt>Date needed</dt><dd>{formatDate(order.dateNeeded)}</dd></div>
-          <div><dt>Reference photo</dt><dd><PhotoView photo={order.photo} /></dd></div>
+          <div><dt>Reference photo</dt><dd><PhotoView order={order} token={token} /></dd></div>
         </dl>
         {order.status === 'AWAITING_DETAILS' && (
-          <p className="tx-inline-note">Waiting for the customer: {order.history.at(-1)?.note}</p>
+          <p className="tx-inline-note">Waiting for the customer: {order.history.at(-1)?.note} <Link to={editPath(order)}>Update order details</Link></p>
+        )}
+
+        {order.status === 'RETURNED' && (
+          <p className="tx-inline-note">Sent back to reception: {order.history.at(-1)?.note} <Link to={editPath(order)}>Update and send again</Link></p>
         )}
 
         <h3 className="tx-subhead">Estimated materials</h3>
@@ -253,7 +272,6 @@ function ReviewForm({ token, order, stockItems, priceList, onUnauthorized }) {
               Finance confirms payment against reference <b>{order.code}</b>
               {order.payment.reference ? ` (payment ${order.payment.reference})` : ''}. The order reaches Scheduled only after that.
             </p>
-            <DemoPaymentButton token={token} order={order} />
           </div>
         )}
 

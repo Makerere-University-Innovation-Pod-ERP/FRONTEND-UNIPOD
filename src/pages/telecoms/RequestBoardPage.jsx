@@ -13,7 +13,7 @@ export function RequestBoardPage({ token, onUnauthorized }) {
   const sentBack = (requestsQuery.data ?? []).filter((req) => req.status === 'RETURNED').length;
 
   return (
-    <div className="live-page page-enter">
+    <div className="live-page page-enter telecoms-request-board-page">
       <PageHeading
         eyebrow="TELECOMS · WORKFLOW 6.1"
         title="Telecoms Request Board"
@@ -33,7 +33,7 @@ export function RequestBoardPage({ token, onUnauthorized }) {
       )}
 
       {requestsQuery.isLoading ? (
-        <Loading label="Loading board…" />
+        <Loading label="Loading board…" variant="board" columns={columns.length} />
       ) : (
         <div className="tx-board">
           {columns.map((column) => (

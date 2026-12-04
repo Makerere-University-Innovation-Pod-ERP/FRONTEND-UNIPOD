@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import {
   Receipt,
   Clock,
@@ -18,6 +20,7 @@ import {
   useDownloadPaymentProof,
   useDownloadInvoiceReceipt,
 } from '@/hooks/useInvoices';
+import { invoicesApi } from '@/services/invoices';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
 
 function downloadBlob(file, filename) {
@@ -37,6 +40,7 @@ function downloadBlob(file, filename) {
  * verifying client bank payments, and issuing official gated receipts.
  */
 export function PriceListsInvoicesPage({ token, onUnauthorized }) {
+  const [searchParams] = useSearchParams();
   const { data: overview, isLoading, error, refetch, isFetching } = useInvoicesOverview(token);
   const verifyMutation = useVerifyInvoice(token);
   const rejectMutation = useRejectInvoice(token);
@@ -49,10 +53,25 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
   const [invoiceToVerify, setInvoiceToVerify] = useState(null);
   const [selectedPriceItem, setSelectedPriceItem] = useState(null);
   const [rejectionReason, setRejectionReason] = useState('');
+  const linkedInvoiceId = searchParams.get('invoice');
+  const listedLinkedInvoice = overview?.invoices.find((item) => item.id === linkedInvoiceId);
+  const deepLinkedInvoiceQuery = useQuery({
+    queryKey: ['finance', 'invoice', linkedInvoiceId],
+    queryFn: ({ signal }) => invoicesApi.getInvoice(linkedInvoiceId, token, signal),
+    enabled: Boolean(overview && linkedInvoiceId && !listedLinkedInvoice),
+    retry: false,
+    staleTime: 30_000,
+  });
 
   useEffect(() => {
-    if (error?.status === 401) onUnauthorized?.();
-  }, [error, onUnauthorized]);
+    if (error?.status === 401 || deepLinkedInvoiceQuery.error?.status === 401) onUnauthorized?.();
+  }, [deepLinkedInvoiceQuery.error, error, onUnauthorized]);
+
+  useEffect(() => {
+    if (!linkedInvoiceId || !overview) return;
+    const invoice = listedLinkedInvoice ?? deepLinkedInvoiceQuery.data;
+    if (invoice) setSelectedInvoice(invoice);
+  }, [deepLinkedInvoiceQuery.data, linkedInvoiceId, listedLinkedInvoice, overview]);
 
   if (isLoading && !overview) {
     return <LoadingSkeleton label="Loading authorised prices and invoice queue…" variant="invoices" />;
@@ -249,8 +268,8 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
             : isForest
             ? 'overview-metric-card card-forest'
             : 'overview-metric-card card-default';
-          const labelColor = isBurgundy ? '#c99b8f' : isForest ? '#9ec5b1' : 'var(--muted)';
-          const valueColor = isBurgundy || isForest ? '#ffffff' : 'var(--ink)';
+          const labelColor = isBurgundy || isForest ? '#ffffff' : '#6b7280';
+          const valueColor = isBurgundy || isForest ? '#ffffff' : '#111827';
 
           return (
             <div key={card.id} className={cardClass} style={{ minHeight: '130px' }}>

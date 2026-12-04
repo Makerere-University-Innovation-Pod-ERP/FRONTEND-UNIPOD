@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -17,6 +17,7 @@ import { StockMovementPage } from './StockMovementPage';
 import { ReportFaultPage } from './ReportFaultPage';
 import { WorkshopBookingPage } from './WorkshopBookingPage';
 import { NewOrderPage } from './NewOrderPage';
+import { PhotoView } from './shared';
 
 const token = makeMockToken(['ROLE_TEXTILE_DOMAIN_OWNER'], 'Faith Nabwire');
 
@@ -33,6 +34,33 @@ function renderPage(Page, { path = '/', route = '/' } = {}) {
     </QueryClientProvider>,
   );
 }
+
+describe('Reference photos', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const photoOrder = { id: 'order-id', photo: { name: 'reference.png', url: 'https://elsewhere.example/steal' } };
+
+  it('downloads the photo from the order endpoint, never from the url in the response', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(new Blob(['photo'], { type: 'image/png' }), { headers: { 'Content-Type': 'image/png' } }));
+    URL.createObjectURL = vi.fn(() => 'blob:reference-photo');
+    URL.revokeObjectURL = vi.fn();
+    const { unmount } = render(<PhotoView order={photoOrder} token="session-token" />);
+    expect(await screen.findByRole('img', { name: 'reference.png' })).toHaveAttribute('src', 'blob:reference-photo');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url).toBe(`${API_BASE_URL}/textile/orders/order-id/photo`);
+    expect(new Headers(options.headers).get('Authorization')).toBe('Bearer session-token');
+    unmount();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:reference-photo');
+  });
+
+  it('does not show a file that is not an image', async () => {
+    vi.spyOn(textileApi, 'orderPhoto').mockResolvedValue(new Blob(['<script>'], { type: 'text/html' }));
+    render(<PhotoView order={photoOrder} token="session-token" />);
+    expect(await screen.findByText('reference.png (photo unavailable)')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+});
 
 describe('Order Review & Quote', () => {
   it('keeps an unpaid quoted order out of Scheduled and says why', async () => {
@@ -192,13 +220,16 @@ describe('New Order', () => {
 
   it('uses the Textile rules published in the Rules Manager when there are any', async () => {
     let sentOrder = null;
+    // rulesApi (Assignment 12, Path 1) reads/writes localStorage directly —
+    // there is no real /rules endpoint to override via MSW — so published
+    // rules are seeded the same way the Rules Manager itself persists them.
+    localStorage.setItem('unipod.rules.v1', JSON.stringify([
+      { id: 'r-tx', title: 'Fabric deposit', body: 'Customers pay for special-order fabric up front.', scope: 'SECTOR', scopeId: 'sec-tx', mustAccept: true, version: 2, published: true, updatedAt: '2026-11-20' },
+      { id: 'r-draft', title: 'Unpublished textile rule', body: 'Not live yet.', scope: 'SECTOR', scopeId: 'sec-tx', mustAccept: true, version: 1, published: false, updatedAt: '2026-11-20' },
+      { id: 'r-other', title: 'Technical Assessment turnaround', body: 'Other department.', scope: 'SECTOR', scopeId: 'sec-1', mustAccept: true, version: 1, published: true, updatedAt: '2026-11-20' },
+    ]));
     server.use(
       http.get(`${API_BASE_URL}/sectors`, () => HttpResponse.json([{ id: 'sec-tx', name: 'Textile' }, { id: 'sec-1', name: 'Technical Assessment' }])),
-      http.get(`${API_BASE_URL}/rules`, () => HttpResponse.json([
-        { id: 'r-tx', title: 'Fabric deposit', body: 'Customers pay for special-order fabric up front.', scope: 'SECTOR', scopeId: 'sec-tx', mustAccept: true, version: 2, published: true, updatedAt: '2026-11-20T08:00:00Z' },
-        { id: 'r-draft', title: 'Unpublished textile rule', body: 'Not live yet.', scope: 'SECTOR', scopeId: 'sec-tx', mustAccept: true, version: 1, published: false, updatedAt: '2026-11-20T08:00:00Z' },
-        { id: 'r-other', title: 'Technical Assessment turnaround', body: 'Other department.', scope: 'SECTOR', scopeId: 'sec-1', mustAccept: true, version: 1, published: true, updatedAt: '2026-11-20T08:00:00Z' },
-      ])),
       http.post(`${API_BASE_URL}/textile/orders`, async ({ request }) => {
         sentOrder = JSON.parse(await (await request.formData()).get('order').text());
         return HttpResponse.json({ message: 'stop here' }, { status: 400 });
@@ -219,11 +250,12 @@ describe('New Order', () => {
     await user.click(screen.getByRole('checkbox', { name: /read and accept this rule/i }));
     await user.click(screen.getByRole('button', { name: 'Send order' }));
     await screen.findByText('stop here');
-    expect(sentOrder).toMatchObject({ rulesAccepted: true, acceptedRules: [{ id: 'r-tx', version: 2 }] });
+    expect(sentOrder).toMatchObject({ rulesAccepted: true });
+    expect(sentOrder.acceptedRules).toBeUndefined();
   });
 
-  it('falls back to the built-in Textile rules when the published rules cannot be loaded', async () => {
-    server.use(http.get(`${API_BASE_URL}/rules`, () => HttpResponse.json({ message: 'Forbidden' }, { status: 403 })));
+  it('falls back to the built-in Textile rules when none are published for this department', async () => {
+    localStorage.removeItem('unipod.rules.v1');
     renderPage(NewOrderPage);
     expect(await screen.findByRole('checkbox', { name: /accepts the Textile department/i })).toBeRequired();
     expect(screen.getByText(/Work starts only after the quote is accepted/i)).toBeInTheDocument();
@@ -325,5 +357,55 @@ describe('Collection slip', () => {
     renderPage(OrderPage, { path: '/textile/orders/:id', route: '/textile/orders/TXO-2026-014' });
     expect(await screen.findByRole('heading', { name: /branded tote bags/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /print collection slip/i })).not.toBeInTheDocument();
+  });
+});
+
+describe('Returned and details-requested orders', () => {
+  const fields = { customerName: 'Returned Customer', customerType: 'Public', whatIsWanted: 'Returned banners', quantity: '2', sizeDesign: '2 m', rulesAccepted: true, submit: true };
+
+  it.each([
+    ['a returned order', (id) => textileApi.sendBack(token, id, 'Measurements missing')],
+    ['an order waiting for details', (id) => textileApi.requestDetails(token, id, 'Measurements missing')],
+  ])('updates %s and sends it again', async (_, hold) => {
+    localStorage.removeItem('unipod.rules.v1');
+    const created = await textileApi.createOrder(token, { order: fields, photo: null });
+    await hold(created.id);
+    const user = userEvent.setup();
+    renderPage(NewOrderPage, { path: '/textile/orders/new', route: `/textile/orders/new?draft=${created.id}` });
+    expect(await screen.findByText(/Measurements missing/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /save as draft/i })).not.toBeInTheDocument();
+    const size = screen.getByRole('textbox', { name: /size/i });
+    await user.clear(size);
+    await user.type(size, '3 m');
+    await user.click(await screen.findByRole('button', { name: 'Send again' }));
+    expect(await screen.findByText('Navigated away')).toBeInTheDocument();
+    expect(await textileApi.order(token, created.id)).toMatchObject({ status: 'NEW', sizeDesign: '3 m' });
+  });
+
+  it('lists sent-back orders beside the review queue', async () => {
+    const created = await textileApi.createOrder(token, { order: { ...fields, whatIsWanted: 'Sent back flags' }, photo: null });
+    await textileApi.sendBack(token, created.id, 'Wrong size');
+    renderPage(OrderReviewPage, { path: '/textile/review', route: '/textile/review' });
+    expect(await screen.findByRole('link', { name: /Sent back flags/ })).toHaveAttribute('href', `/textile/orders/new?draft=${created.id}`);
+  });
+
+  it('refuses to edit an order already in the workflow', async () => {
+    const created = await textileApi.createOrder(token, { order: fields, photo: null });
+    await expect(textileApi.updateDraft(token, created.id, { order: fields, photo: null })).rejects.toMatchObject({ status: 409 });
+  });
+});
+
+describe('Starting production', () => {
+  it('deducts the estimated materials once and only offers extra stock', async () => {
+    const scheduled = (await textileApi.orders(token)).find((order) => order.status === 'SCHEDULED' && order.estimate?.materials.length);
+    const [line] = scheduled.estimate.materials;
+    const quantity = async () => (await textileApi.stock(token)).items.find((item) => item.id === line.itemId).quantity;
+    const before = await quantity();
+    const user = userEvent.setup();
+    renderPage(OrderPage, { path: '/textile/orders/:id', route: `/textile/orders/${scheduled.id}` });
+    expect(await screen.findByRole('link', { name: 'Record extra stock used' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /start making/i }));
+    expect(await screen.findByText(/were deducted from stock/)).toBeInTheDocument();
+    expect(await quantity()).toBe(before - line.quantity);
   });
 });

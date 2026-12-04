@@ -5,6 +5,7 @@ import {
   FileText,
   Inbox,
   LockKeyhole,
+  Plus,
   Search,
   X,
 } from 'lucide-react';
@@ -13,6 +14,7 @@ import { ApiError, backendApi } from '@/services/backend-api';
 import { formatDate, formatStage } from '@/lib/presentation';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
+import { useSubmitterCapabilities } from '@/hooks/useSubmitter';
 
 function isSubmitterCapabilities(value) {
   return value !== null
@@ -34,31 +36,39 @@ export function MySubmissionsPage({
   onUnauthorized,
 }) {
   const [result, setResult] = useState(null);
-  const [capabilities, setCapabilities] = useState(null);
   const [page, setPage] = useState(0);
   const [searchTerm, setSearchTerm] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
+  // GET /me/capabilities, shared with BackendWorkspace's nav via the same query cache.
+  const capabilitiesQuery = useSubmitterCapabilities(token);
+  const capabilities = capabilitiesQuery.isSuccess && isSubmitterCapabilities(capabilitiesQuery.data)
+    ? capabilitiesQuery.data
+    : null;
+
+  useEffect(() => {
+    if (capabilitiesQuery.error instanceof ApiError && capabilitiesQuery.error.status === 401) onUnauthorized();
+  }, [capabilitiesQuery.error, onUnauthorized]);
+
+  useEffect(() => {
+    if (capabilitiesQuery.isSuccess && !isSubmitterCapabilities(capabilitiesQuery.data)) {
+      setError('The account capabilities response is invalid. Refresh the page or contact support.');
+    }
+  }, [capabilitiesQuery.isSuccess, capabilitiesQuery.data]);
+
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setError('');
-    void Promise.all([
-      backendApi.submitterSubmissions(token, page, 25, controller.signal),
-      backendApi.submitterCapabilities(token, controller.signal),
-    ]).then(([submissions, currentCapabilities]) => {
-      if (!isSubmitterCapabilities(currentCapabilities)) {
-        throw new Error('The account capabilities response is invalid. Refresh the page or contact support.');
-      }
-      setResult(submissions);
-      setCapabilities(currentCapabilities);
-    }).catch((reason) => {
-      if (reason instanceof ApiError && reason.status === 401) onUnauthorized();
-      else if (!(reason instanceof DOMException && reason.name === 'AbortError')) {
-        setError(reason instanceof Error ? reason.message : 'Could not load your submissions.');
-      }
-    }).finally(() => setLoading(false));
+    backendApi.submitterSubmissions(token, { page, size: 25 }, controller.signal)
+      .then(setResult)
+      .catch((reason) => {
+        if (reason instanceof ApiError && reason.status === 401) onUnauthorized();
+        else if (!(reason instanceof DOMException && reason.name === 'AbortError')) {
+          setError(reason instanceof Error ? reason.message : 'Could not load your submissions.');
+        }
+      }).finally(() => setLoading(false));
     return () => controller.abort();
   }, [token, page, onUnauthorized]);
 
@@ -104,6 +114,9 @@ export function MySubmissionsPage({
           </div>
           <p>Track cases linked to your account. Your case records are read-only.</p>
         </div>
+        <div className="heading-actions">
+          <Link className="btn btn-primary" to="/submissions/new"><Plus size={16} />Submit a brief</Link>
+        </div>
       </div>
       {error && <div className="api-error api-error-banner" role="alert"><CircleAlert size={17} />{error}</div>}
       <section className="my-submissions-panel">
@@ -143,21 +156,27 @@ export function MySubmissionsPage({
                 {loading ? (
                   <tr><td colSpan={5}><LoadingSkeleton label="Loading your submissions…" variant="table" className="my-submissions-table-state" /></td></tr>
                 ) : visibleSubmissions.length ? visibleSubmissions.map((item) => {
-                  const waitingOnYou = item.stage === 'REFINEMENT_REQUESTED';
+                  // Both real stages put the ball back in the submitter's court: reception asking
+                  // for a missing document (AWAITING_INFORMATION) and a reviewer asking for an
+                  // improved version (IMPROVEMENT_REQUESTED) — see SubmissionDetailPage's open
+                  // request banner, which now distinguishes the two instead of hedging between them.
+                  const waitingOnYou = ['AWAITING_INFORMATION', 'IMPROVEMENT_REQUESTED'].includes(item.stage);
+                  const isDraft = item.stage === 'DRAFT';
                   const stageClass = item.stage.toLowerCase().replaceAll('_', '-');
                   return (
                     <tr key={item.id}>
-                      <td>
-                        <Link className="case-title" to={`/submissions/${item.id}`}>
+                      <td data-label="Submission">
+                        <Link className="case-title" to={isDraft ? `/submissions/${item.id}/edit` : `/submissions/${item.id}`}>
                           <b>{item.title}</b>
                           <small>{item.code || 'Draft · no reference yet'}</small>
                         </Link>
+                        {isDraft && <Link to={`/submissions/${item.id}/edit`} className="decision-badge decision-pending my-submissions-response">Continue draft</Link>}
                         {waitingOnYou && <Link to={`/submissions/${item.id}/respond`} className="decision-badge decision-changes_needed my-submissions-response">Waiting on you — respond</Link>}
                       </td>
-                      <td><span className="my-submissions-category">{item.category === 'student' ? 'Student project' : 'General innovation'}</span></td>
-                      <td><span className={`my-submissions-stage my-submissions-stage--${stageClass}`}>{formatStage(item.stage)}</span></td>
-                      <td>{item.receivedAt ? formatDate(item.receivedAt) : 'Not received'}</td>
-                      <td>{formatDate(item.updatedAt)}</td>
+                      <td data-label="Category"><span className="my-submissions-category">{item.category === 'student' ? 'Student project' : 'General innovation'}</span></td>
+                      <td data-label="Current stage"><span className={`my-submissions-stage my-submissions-stage--${stageClass}`}>{formatStage(item.stage)}</span></td>
+                      <td data-label="Received">{item.receivedAt ? formatDate(item.receivedAt) : 'Not received'}</td>
+                      <td data-label="Last updated">{formatDate(item.updatedAt)}</td>
                     </tr>
                   );
                 }) : (

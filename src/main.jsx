@@ -21,14 +21,42 @@ function renderApp() {
   );
 }
 
-const shouldEnableMocks =
-  import.meta.env.VITE_ENABLE_MOCKS === 'true' ||
-  import.meta.env.MODE === 'textile';
+function removeStaleServiceWorker() {
+  if (!('serviceWorker' in navigator)) {
+    renderApp();
+    return;
+  }
 
-if (shouldEnableMocks) {
-  import('./mocks/browser').then(({ worker }) =>
-    worker.start({ onUnhandledFrame: 'bypass' }),
-  ).then(renderApp);
-} else {
-  renderApp();
+  const reloadMarker = 'unipod:stale-service-worker-reloaded';
+  const isStaleWorker = (worker) => (
+    worker && ['/mockServiceWorker.js', '/sw.js'].includes(new URL(worker.scriptURL).pathname)
+  );
+  const controllerIsStale = isStaleWorker(navigator.serviceWorker.controller);
+  navigator.serviceWorker.getRegistrations()
+    .then((registrations) => {
+      const staleRegistrations = registrations.filter((registration) =>
+        [registration.active, registration.waiting, registration.installing].some(isStaleWorker));
+      if (staleRegistrations.length === 0 && !controllerIsStale) {
+        sessionStorage.removeItem(reloadMarker);
+        renderApp();
+        return;
+      }
+
+      return Promise.all(staleRegistrations.map((registration) => registration.unregister()))
+        .then(() => {
+          if (controllerIsStale && sessionStorage.getItem(reloadMarker) !== '1') {
+            sessionStorage.setItem(reloadMarker, '1');
+            window.location.reload();
+            return;
+          }
+          sessionStorage.removeItem(reloadMarker);
+          renderApp();
+        });
+    })
+    .catch((error) => {
+      console.error('Could not remove a stale service worker.', error);
+      renderApp();
+    });
 }
+
+removeStaleServiceWorker();

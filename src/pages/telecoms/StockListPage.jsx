@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, AlertTriangle, ListChecks, LoaderCircle, Pencil, Plus } from 'lucide-react';
+import { Activity, AlertTriangle, Eye, ListChecks, LoaderCircle, Pencil, Plus } from 'lucide-react';
 import { isLowStock, MOVEMENT_TYPE_LABELS, movementDelta } from '@/lib/telecoms';
 import { useTelecomsStock, useTelecomsStockMovements, useUpdateTelecomsStockMinimum } from '@/hooks/useTelecoms';
 import { ErrorBanner, Loading, PageHeading, StatusDot } from './shared';
@@ -15,7 +15,7 @@ export function StockListPage({ token, onUnauthorized }) {
   const lowCount = items.filter(isLowStock).length;
 
   return (
-    <div className="live-page page-enter">
+    <div className="live-page page-enter telecoms-stock-page">
       <PageHeading
         eyebrow="TELECOMS · INVENTORY (TL9)"
         title="Telecoms Parts & Supplies"
@@ -32,7 +32,7 @@ export function StockListPage({ token, onUnauthorized }) {
         <Loading label="Loading stock items…" variant="table" />
       ) : (
         <>
-          <section className="tx-metrics" aria-label="Stock summary">
+          <section className="tx-metrics telecoms-stock-page__metrics" aria-label="Stock summary">
             <article className="live-metric">
               <p>Components Tracked <ListChecks size={14} /></p>
               <strong>{items.length}</strong>
@@ -48,7 +48,7 @@ export function StockListPage({ token, onUnauthorized }) {
             </article>
           </section>
 
-          <section className="live-panel tx-table-panel">
+          <section className="live-panel tx-table-panel telecoms-stock-page__inventory-panel">
             <div className="live-table-wrap">
               <table className="live-table">
                 <thead>
@@ -88,7 +88,7 @@ export function StockListPage({ token, onUnauthorized }) {
         </>
       )}
 
-      <section className="live-panel tx-table-panel">
+      <section className="live-panel tx-table-panel telecoms-stock-page__movements-panel">
         <div className="live-panel-heading">
           <div>
             <p className="eyebrow">AUDIT TRAIL</p>
@@ -153,7 +153,7 @@ function MinimumCell({ token, item, onUnauthorized }) {
   );
 }
 
-export function MovementTable({ movements }) {
+export function MovementTable({ movements, onView }) {
   if (movements.length === 0) return <p className="live-empty">No movements recorded yet.</p>;
 
   return (
@@ -168,6 +168,7 @@ export function MovementTable({ movements }) {
             <th>Balance</th>
             <th>Recorded By</th>
             <th>Notes / Ref</th>
+            {onView && <th>Action</th>}
           </tr>
         </thead>
         <tbody>
@@ -188,6 +189,18 @@ export function MovementTable({ movements }) {
                   {mov.requestId && <span className="tx-mono" style={{ marginRight: 6, color: 'var(--green)' }}>{mov.requestId}</span>}
                   {mov.note || '—'}
                 </td>
+                {onView && (
+                  <td>
+                    <button
+                      type="button"
+                      className="btn btn-outline tx-movement-view"
+                      aria-label={`View stock movement for ${mov.itemName}`}
+                      onClick={() => onView(mov)}
+                    >
+                      <Eye size={14} />View
+                    </button>
+                  </td>
+                )}
               </tr>
             );
           })}

@@ -17,6 +17,30 @@ export function allMustAcceptAccepted(rules, value) {
   return rules.filter((rule) => rule.mustAccept).every((rule) => value.includes(rule.id));
 }
 
+/**
+ * The backend's acceptedRulesVersion field is a single opaque string with a
+ * 32-character limit, not a per-rule {id, version} array. A truncated SHA-256
+ * fingerprint keeps the label within that limit while changing for additions,
+ * edits, and retirements of required rules.
+ * Returns null when there's nothing to accept yet (matches the field's nullable contract).
+ */
+export async function computeAcceptedRulesVersion(rules) {
+  const requiredRules = rules
+    .filter((rule) => rule.mustAccept)
+    .map(({ id, version }) => [id, version])
+    .sort(([leftId], [rightId]) => leftId.localeCompare(rightId));
+  if (requiredRules.length === 0) return null;
+  if (!globalThis.crypto?.subtle) {
+    throw new Error('Secure browser cryptography is required to prepare rules acceptance.');
+  }
+  const bytes = new TextEncoder().encode(JSON.stringify(requiredRules));
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+  const fingerprint = Array.from(new Uint8Array(digest).slice(0, 16), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+  return fingerprint;
+}
+
 export function RulesAcceptance({ rules, value = [], onChange, readOnly = false }) {
   if (rules.length === 0) {
     return <p className="live-empty">No rules are published for this request yet.</p>;

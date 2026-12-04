@@ -79,7 +79,7 @@
 
 .signup-progress li.is-current,
 .signup-progress li.is-complete {
-  border-color: var(--mak-red-600);
+  border-color: var(--mak-green-600);
   color: var(--ink);
 }
 
@@ -98,8 +98,8 @@
 
 .signup-progress .is-current .signup-progress-number,
 .signup-progress .is-complete .signup-progress-number {
-  border-color: var(--mak-red-600);
-  background: var(--mak-red-600);
+  border-color: var(--mak-green-600);
+  background: var(--mak-green-600);
   color: #fff;
 }
 
@@ -133,8 +133,8 @@
 }
 
 .signup-card .signup-form input:not([type='radio']):not([type='checkbox']):focus {
-  border-color: var(--mak-red-600);
-  box-shadow: var(--mak-focus-ring);
+  border-color: var(--mak-green-600);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mak-green-600) 30%, transparent);
 }
 
 .signup-card .signup-form input[aria-invalid='true'] {
@@ -165,14 +165,14 @@
 }
 
 .signup-account-types label.is-selected {
-  border-color: var(--mak-red-600);
-  background: color-mix(in srgb, var(--mak-red-600) 5%, var(--surface));
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--mak-red-600) 10%, transparent);
+  border-color: var(--mak-green-600);
+  background: color-mix(in srgb, var(--mak-green-600) 5%, var(--surface));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--mak-green-600) 10%, transparent);
 }
 
 .signup-account-types input[type='radio'] {
   margin-top: 3px;
-  accent-color: var(--mak-red-600);
+  accent-color: var(--mak-green-600);
 }
 
 .signup-account-types .checklist-item-body {
@@ -196,7 +196,7 @@
   gap: 3px;
   margin: 5px 0 2px;
   padding: 11px 12px;
-  border-left: 3px solid var(--mak-green-600);
+  border-left: 0;
   border-radius: 0 7px 7px 0;
   background: color-mix(in srgb, var(--mak-green-tint) 62%, var(--surface));
 }
@@ -226,7 +226,7 @@
 
 .signup-rules input[type='checkbox'] {
   margin-top: 2px;
-  accent-color: var(--mak-red-600);
+  accent-color: var(--mak-green-600);
 }
 
 .signup-actions {

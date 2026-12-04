@@ -1,9 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CircleAlert, ImageUp, X } from 'lucide-react';
 import { ApiError } from '@/services/api-client';
+import { textileApi } from '@/services/textile';
+import { LoadingSkeleton } from '@/components/LoadingSkeleton';
 import { errorMessage, PHOTO_ACCEPT, validatePhoto } from './helpers';
 import { MACHINE_STATE_LABELS, ORDER_STATUS_LABELS, PAYMENT_STATUS_LABELS } from '@/lib/textile';
-import { LoadingSkeleton } from '@/components/LoadingSkeleton';
 
 /** Error banner that stays quiet for 401s (the session redirect handles those). */
 export function ErrorBanner({ error, fallback }) {
@@ -47,13 +48,46 @@ export function MachineState({ state }) {
   return <StatusDot tone={MACHINE_TONE[state] ?? 'neutral'}>{MACHINE_STATE_LABELS[state] ?? state}</StatusDot>;
 }
 
-/** A stored photo: the image when the server gives a URL, otherwise just its file name. */
-export function PhotoView({ photo }) {
+const PHOTO_TYPES = ['image/jpeg', 'image/png'];
+
+/** An order's reference photo, downloaded through the authenticated API client. */
+export function PhotoView({ order, token }) {
+  const { id: orderId, photo } = order;
+  const photoKey = photo ? `${photo.name}|${photo.url ?? ''}` : null;
+  const [imageUrl, setImageUrl] = useState(null);
+  const [unavailable, setUnavailable] = useState(false);
+
+  useEffect(() => {
+    setImageUrl(null);
+    setUnavailable(false);
+    if (!photoKey || !token) return undefined;
+
+    const controller = new AbortController();
+    let objectUrl;
+    textileApi.orderPhoto(token, orderId, controller.signal)
+      .then((blob) => {
+        if (controller.signal.aborted) return;
+        // Opening a blob runs it in our origin, so never open anything but an image.
+        if (!PHOTO_TYPES.includes(blob.type)) throw new Error('The file is not a JPG or PNG image.');
+        objectUrl = URL.createObjectURL(blob);
+        setImageUrl(objectUrl);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setUnavailable(true);
+      });
+
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [orderId, photoKey, token]);
+
   if (!photo) return 'None';
-  if (!photo.url) return photo.name;
+  if (unavailable) return <span>{photo.name} (photo unavailable)</span>;
+  if (!imageUrl) return <span>Loading {photo.name}…</span>;
   return (
-    <a className="tx-photo-link" href={photo.url} target="_blank" rel="noreferrer">
-      <img className="tx-photo-thumb" src={photo.url} alt={photo.name} />
+    <a className="tx-photo-link" href={imageUrl} target="_blank" rel="noreferrer">
+      <img className="tx-photo-thumb" src={imageUrl} alt={photo.name} />
       <span>{photo.name}</span>
     </a>
   );

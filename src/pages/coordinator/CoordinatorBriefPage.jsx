@@ -30,8 +30,8 @@ import './coordinator.css';
 
 const QUEUE_FILTERS = [
   { id: 'all', label: 'All', stages: null },
-  { id: 'awaiting', label: 'Awaiting assessment', stages: ['FACT_FINDING', 'REFINEMENT_REQUESTED'] },
-  { id: 'in-progress', label: 'In progress', stages: ['UNDER_REVIEW'] },
+  { id: 'awaiting', label: 'Awaiting assessment', stages: ['IN_FACT_FINDING', 'READY_FOR_REVIEW', 'IMPROVEMENT_REQUESTED'] },
+  { id: 'in-progress', label: 'In progress', stages: ['IN_REVIEW'] },
 ];
 
 /**

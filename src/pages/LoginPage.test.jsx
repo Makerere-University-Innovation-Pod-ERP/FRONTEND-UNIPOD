@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { backendApi } from '@/services/backend-api';
 import * as passkeys from '@/lib/passkeys';
+import { makeMockToken } from '@/mocks/jwt';
 import { LoginPage } from './LoginPage';
 
 afterEach(() => {
@@ -69,6 +70,68 @@ describe('LoginPage password visibility', () => {
     expect(challenge).toHaveBeenCalledOnce();
     expect(assertion).toHaveBeenCalledWith({ publicKey: {} });
     expect(onLogin).toHaveBeenCalledWith(expect.objectContaining({ accessToken: 'passkey-token' }));
+  });
+
+  it('resolves a real DEPARTMENT_COORDINATOR\'s department via /me and folds in the matching domain-owner role', async () => {
+    const user = userEvent.setup();
+    const onLogin = vi.fn();
+    vi.spyOn(backendApi, 'login').mockResolvedValue({
+      tokenType: 'Bearer',
+      accessToken: makeMockToken(['ROLE_DEPARTMENT_COORDINATOR'], 'Grace Namuli', 'grace@example.test'),
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      mustChangePassword: false,
+    });
+    const me = vi.spyOn(backendApi, 'me').mockResolvedValue({ departments: ['TEXTILE'] });
+    render(<LoginPage onLogin={onLogin} onCreateAccount={vi.fn()} />);
+
+    await user.type(screen.getByLabelText('Email address'), 'grace@example.test');
+    await user.type(screen.getByLabelText('Password'), 'valid-password{Enter}');
+
+    await waitFor(() => expect(onLogin).toHaveBeenCalled());
+    expect(me).toHaveBeenCalledOnce();
+    const session = onLogin.mock.calls[0][0];
+    expect(session.roles).toEqual(expect.arrayContaining([
+      'ROLE_DEPARTMENT_COORDINATOR',
+      'ROLE_TEXTILE_DOMAIN_OWNER',
+    ]));
+    expect(session.departments).toEqual(['TEXTILE']);
+  });
+
+  it('does not look up /me for roles other than DEPARTMENT_COORDINATOR', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(backendApi, 'login').mockResolvedValue({
+      tokenType: 'Bearer',
+      accessToken: makeMockToken(['ROLE_REVIEWER'], 'Dr. Miriam Nsubuga', 'miriam@example.test'),
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      mustChangePassword: false,
+    });
+    const me = vi.spyOn(backendApi, 'me');
+    render(<LoginPage onLogin={vi.fn()} onCreateAccount={vi.fn()} />);
+
+    await user.type(screen.getByLabelText('Email address'), 'miriam@example.test');
+    await user.type(screen.getByLabelText('Password'), 'valid-password{Enter}');
+
+    await waitFor(() => expect(backendApi.login).toHaveBeenCalled());
+    expect(me).not.toHaveBeenCalled();
+  });
+
+  it('signs in anyway when the /me department lookup fails', async () => {
+    const user = userEvent.setup();
+    const onLogin = vi.fn();
+    vi.spyOn(backendApi, 'login').mockResolvedValue({
+      tokenType: 'Bearer',
+      accessToken: makeMockToken(['ROLE_DEPARTMENT_COORDINATOR'], 'Grace Namuli', 'grace@example.test'),
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      mustChangePassword: false,
+    });
+    vi.spyOn(backendApi, 'me').mockRejectedValue(new Error('network error'));
+    render(<LoginPage onLogin={onLogin} onCreateAccount={vi.fn()} />);
+
+    await user.type(screen.getByLabelText('Email address'), 'grace@example.test');
+    await user.type(screen.getByLabelText('Password'), 'valid-password{Enter}');
+
+    await waitFor(() => expect(onLogin).toHaveBeenCalled());
+    expect(onLogin.mock.calls[0][0].roles).toEqual(['ROLE_DEPARTMENT_COORDINATOR']);
   });
 
   it('requests a password reset and shows the same confirmation message', async () => {
