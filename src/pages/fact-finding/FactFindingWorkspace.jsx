@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowUpRight, CircleAlert, FileCheck2, LoaderCircle, Undo2 } from 'lucide-react';
+import { ArrowUpRight, CircleAlert, CircleHelp, FileCheck2, LoaderCircle, Undo2 } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { PageGuide, usePageGuide } from '@/components/PageGuide';
 import {
   factFindingKeys,
   useFactFindingQueue,
@@ -28,9 +30,33 @@ const CHECK_QUESTIONS = [
   { id: 'relevant', label: 'Is it relevant to the Hub?' },
 ];
 
+const FACT_FINDING_WORKSPACE_GUIDE_KEY = 'fact-finding-workspace-guide-dismissed';
+const FACT_FINDING_WORKSPACE_GUIDE_STEPS = [
+  {
+    target: '#fact-finding-queue',
+    title: 'Pick a case',
+    description: 'Select a case from the queue to load its summary, documents, and completeness checks.',
+  },
+  {
+    target: '#fact-finding-assessment',
+    title: 'Assess the case',
+    description: 'Review the purpose, documents, and four check questions before deciding what happens next.',
+  },
+  {
+    target: '#fact-finding-next-action',
+    title: 'Record the next action',
+    description: 'Add a note if needed, then request improvement or send the case on to review.',
+  },
+];
+
 export function FactFindingWorkspace({ token, onUnauthorized }) {
   const { data: queue, isLoading: queueLoading, error: queueError } = useFactFindingQueue(token);
   const [selectedId, setSelectedId] = useState('');
+  const guide = usePageGuide({
+    storageKey: FACT_FINDING_WORKSPACE_GUIDE_KEY,
+    steps: FACT_FINDING_WORKSPACE_GUIDE_STEPS,
+    ready: !queueLoading && Boolean(queue?.length),
+  });
 
   useEffect(() => {
     if (!selectedId && queue?.length) setSelectedId(queue[0].id);
@@ -44,6 +70,33 @@ export function FactFindingWorkspace({ token, onUnauthorized }) {
     <div className="live-page page-enter">
       <div className="live-page-heading">
         <div><p className="eyebrow">FACT-FINDING OFFICER · FACT-FINDING</p><h1>Assess a case.</h1><p>Check completeness and relevance, then send it on to review or back for improvement.</p></div>
+        <div className="heading-actions">
+          <TooltipProvider delayDuration={0}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  ref={guide.triggerRef}
+                  type="button"
+                  aria-label="How to use this page"
+                  className={`btn btn-outline fact-finding-guide-trigger${guide.dismissed ? ' is-compact' : ''}`}
+                  onClick={guide.openGuide}
+                >
+                  <CircleHelp size={15} aria-hidden="true" />
+                  <span className="guide-trigger-label">How to use this page</span>
+                </button>
+              </TooltipTrigger>
+              <TooltipContent
+                className="page-guide-trigger-tooltip"
+                side="bottom"
+                align="start"
+                sideOffset={8}
+                collisionPadding={12}
+              >
+                Open a guided walkthrough of selecting cases and recording fact-finding actions.
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        </div>
       </div>
       {queueError && !(queueError instanceof ApiError && queueError.status === 401) && (
         <div className="api-error api-error-banner" role="alert"><CircleAlert size={17} />{queueError instanceof Error ? queueError.message : 'Could not load the fact-finding queue.'}</div>
@@ -54,7 +107,7 @@ export function FactFindingWorkspace({ token, onUnauthorized }) {
         <p className="live-empty">Nothing is waiting for fact-finding right now.</p>
       ) : (
         <div className="queue-grid">
-          <nav className="queue-list" aria-label="Fact-finding queue">
+          <nav id="fact-finding-queue" className="queue-list" aria-label="Fact-finding queue">
             {queue.map((item) => (
               <button
                 key={item.id}
@@ -72,6 +125,7 @@ export function FactFindingWorkspace({ token, onUnauthorized }) {
           {selectedId && <AssessmentPanel token={token} id={selectedId} onUnauthorized={onUnauthorized} />}
         </div>
       )}
+      <PageGuide guide={guide} steps={FACT_FINDING_WORKSPACE_GUIDE_STEPS} label="Fact-finding" titleId="fact-finding-workspace-tour" />
     </div>
   );
 }
@@ -141,7 +195,7 @@ function AssessmentPanel({ token, id, onUnauthorized }) {
   }
 
   return (
-    <section className="live-panel">
+    <section id="fact-finding-assessment" className="live-panel">
       <div className="live-panel-heading">
         <div><p className="eyebrow">CASE · {submission.code || 'UNCODED'}</p><h2>{submission.title}</h2></div>
         <Link to={`/fact-finding/cases/${id}`}>Open case file <ArrowUpRight size={14} /></Link>
@@ -186,7 +240,7 @@ function AssessmentPanel({ token, id, onUnauthorized }) {
           ))}
         </div>
       </div>
-      <div className="next-action-card" style={{ marginTop: 16 }}>
+      <div id="fact-finding-next-action" className="next-action-card" style={{ marginTop: 16 }}>
         <p className="form-section-title" style={{ margin: 0 }}>Next action</p>
         <label className="form-field" style={{ margin: '8px 0 0' }}>Note anything missing <span className="field-note">Optional — filled in from the checklist above if left blank</span>
           <textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Describe what's missing or unclear" />

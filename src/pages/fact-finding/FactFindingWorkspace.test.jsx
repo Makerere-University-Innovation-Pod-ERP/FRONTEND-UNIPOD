@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -28,6 +28,19 @@ async function selectCase(user, item) {
 }
 
 describe('FactFindingWorkspace', () => {
+  beforeEach(() => {
+    window.localStorage.setItem('fact-finding-workspace-guide-dismissed', 'true');
+  });
+
+  it('opens the guide on a first visit and remembers dismissal', async () => {
+    window.localStorage.removeItem('fact-finding-workspace-guide-dismissed');
+    renderWorkspace();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText('Pick a case')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Close fact-finding guide' }));
+    expect(window.localStorage.getItem('fact-finding-workspace-guide-dismissed')).toBe('true');
+  });
+
   it('renders the case summary and documents for the selected case', async () => {
     const user = userEvent.setup();
     const target = queueItems[0];

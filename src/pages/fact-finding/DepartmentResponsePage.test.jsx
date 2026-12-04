@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -17,6 +17,10 @@ function renderPage(id) {
 
 describe('DepartmentResponsePage', () => {
   const forwardedCases = submissions.filter((item) => item.stage === 'FORWARDED');
+
+  beforeEach(() => {
+    window.localStorage.setItem('department-response-guide-dismissed', 'true');
+  });
 
   it('blocks decline without a reason, then succeeds once one is entered', async () => {
     const user = userEvent.setup();

@@ -1,9 +1,25 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, Check, CircleAlert, LoaderCircle, Undo2, X } from 'lucide-react';
+import { ArrowLeft, Check, CircleAlert, CircleHelp, LoaderCircle, Undo2, X } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { PageGuide, usePageGuide } from '@/components/PageGuide';
 import { ApiError, backendApi } from '@/services/backend-api';
 import { formatDate, formatStage } from '@/lib/presentation';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
+
+const DEPARTMENT_RESPONSE_GUIDE_KEY = 'department-response-guide-dismissed';
+const DEPARTMENT_RESPONSE_GUIDE_STEPS = [
+  {
+    target: '#department-response-summary',
+    title: 'Review the submission',
+    description: 'Read the project summary before deciding whether your department can take it on.',
+  },
+  {
+    target: '#department-response-form',
+    title: 'Record your response',
+    description: 'Accept the case, or decline and send it back with a reason so the coordinator can reassign it.',
+  },
+];
 
 export function DepartmentResponsePage({ token, onUnauthorized }) {
   const { id = '' } = useParams();
@@ -15,6 +31,11 @@ export function DepartmentResponsePage({ token, onUnauthorized }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [responded, setResponded] = useState(false);
+  const guide = usePageGuide({
+    storageKey: DEPARTMENT_RESPONSE_GUIDE_KEY,
+    steps: DEPARTMENT_RESPONSE_GUIDE_STEPS,
+    ready: !loading && Boolean(caseFile) && !responded,
+  });
 
   const load = useCallback(async (signal) => {
     try {
@@ -91,11 +112,38 @@ export function DepartmentResponsePage({ token, onUnauthorized }) {
       <Link to="/fact-finding/department" className="back-link"><ArrowLeft size={15} />Back to department queue</Link>
       <div className="live-page-heading detail-heading">
         <div><p className="eyebrow">DEPARTMENT RESPONSE · {submission.code || 'UNCODED'}</p><h1>{submission.title}</h1><p>{submission.category === 'student' ? 'Student project' : 'General innovation'} · Forwarded {submission.forwardedAt ? formatDate(submission.forwardedAt) : 'recently'}</p></div>
-        <span className={`stage-pill stage-${submission.stage.toLowerCase()}`}>{formatStage(submission.stage)}</span>
+        <div className="heading-actions">
+          <TooltipProvider delayDuration={0}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  ref={guide.triggerRef}
+                  type="button"
+                  aria-label="How to use this page"
+                  className={`btn btn-outline fact-finding-guide-trigger${guide.dismissed ? ' is-compact' : ''}`}
+                  onClick={guide.openGuide}
+                >
+                  <CircleHelp size={15} aria-hidden="true" />
+                  <span className="guide-trigger-label">How to use this page</span>
+                </button>
+              </TooltipTrigger>
+              <TooltipContent
+                className="page-guide-trigger-tooltip"
+                side="bottom"
+                align="end"
+                sideOffset={8}
+                collisionPadding={12}
+              >
+                Open a guided walkthrough of reviewing and responding to a forwarded case.
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+          <span className={`stage-pill stage-${submission.stage.toLowerCase()}`}>{formatStage(submission.stage)}</span>
+        </div>
       </div>
       {error && <div className="api-error api-error-banner" role="alert"><CircleAlert size={17} />{error}</div>}
       <div className="detail-grid">
-        <section className="live-panel case-summary">
+        <section id="department-response-summary" className="live-panel case-summary">
           <div className="live-panel-heading"><div><p className="eyebrow">SUBMISSION</p><h2>Project summary</h2></div></div>
           <div className="case-fields">
             <Field label="Purpose" value={submission.purpose} />
@@ -103,7 +151,7 @@ export function DepartmentResponsePage({ token, onUnauthorized }) {
           </div>
         </section>
         <aside className="detail-side">
-          <section className="live-panel">
+          <section id="department-response-form" className="live-panel">
             <div className="live-panel-heading"><div><p className="eyebrow">RESPONSE</p><h2>Accept, decline, or send back</h2></div></div>
             <label className="form-field">Reason <span className="field-note">Required for decline or send back; optional for accept</span>
               <textarea rows={3} maxLength={2000} value={reason} onChange={(event) => { setReason(event.target.value); setReasonError(''); }} />
@@ -124,6 +172,7 @@ export function DepartmentResponsePage({ token, onUnauthorized }) {
           </section>
         </aside>
       </div>
+      <PageGuide guide={guide} steps={DEPARTMENT_RESPONSE_GUIDE_STEPS} label="Department response" titleId="department-response-tour" />
     </div>
   );
 }
