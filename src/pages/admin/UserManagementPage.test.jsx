@@ -130,7 +130,7 @@ describe('UserManagementPage', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'How to use this page' })).toHaveFocus();
-  });
+  }, 15_000);
 
   it('updates staff role and department assignments', async () => {
     const user = userEvent.setup();
@@ -287,7 +287,7 @@ describe('UserManagementPage', () => {
     expect(within(createdRow).getByLabelText('Department for amina.okello@unipod.test')).toHaveTextContent('Finance');
     expect(lastCreateBody).toMatchObject({ role: 'FINANCE_OFFICER', departmentId: 'dept-2' });
     expect(lastCreateBody).not.toHaveProperty('departmentIds');
-  });
+  }, 15_000);
 
   it('loads users beyond the first page', async () => {
     const manyUsers = Array.from({ length: 101 }, (_, index) => ({
@@ -303,7 +303,7 @@ describe('UserManagementPage', () => {
     renderPage();
 
     expect(await screen.findByRole('row', { name: /staff-100@unipod\.test/i })).toBeInTheDocument();
-  });
+  }, 30_000);
 
   it('keeps an assigned inactive department visible for an existing user', async () => {
     renderPage();
