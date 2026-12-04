@@ -1,17 +1,21 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Eye, LoaderCircle, Plus, Radio, X } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
+import { CircleAlert, Eye, Pencil, Plus, Radio } from 'lucide-react';
 import { backendApi } from '@/services/backend-api';
 import { useCreateRule, useRetireRule, useRules, useUpdateRule } from '@/hooks/useRules';
 import { RulesAcceptance } from '@/components/RulesAcceptance';
 import {
   AlertDialog,
+  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import './rules-manager.css';
 
 const EMPTY_FORM = { title: '', body: '', scope: 'GENERAL', scopeId: '', mustAccept: false, published: false };
 
@@ -44,23 +48,11 @@ export function RulesManagerPage({ token }) {
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [previewId, setPreviewId] = useState(null);
-  const [retireTargetId, setRetireTargetId] = useState(null);
+  const [retireTarget, setRetireTarget] = useState(null);
 
   const rules = rulesQuery.data ?? [];
   const sectors = sectorsQuery.data ?? [];
   const previewRule = rules.find((rule) => rule.id === previewId);
-  const retireTarget = rules.find((rule) => rule.id === retireTargetId);
-
-  async function confirmRetire() {
-    if (!retireTargetId) return;
-    try {
-      await retireRule.mutateAsync(retireTargetId);
-    } catch {
-      // ErrorBanner above surfaces the mutation error
-    } finally {
-      setRetireTargetId(null);
-    }
-  }
 
   function set(field) {
     return (event) => setForm((prev) => ({ ...prev, [field]: event.target.type === 'checkbox' ? event.target.checked : event.target.value }));
@@ -220,7 +212,7 @@ export function RulesManagerPage({ token }) {
                     <button type="button" className="btn tx-ghost tx-action-preview" aria-haspopup="dialog" onClick={() => setPreviewId(rule.id)}><Eye size={13} />Preview</button>
                     <button type="button" className="btn tx-ghost tx-action-edit" onClick={() => startEdit(rule)}>Edit</button>
                     {rule.published ? (
-                      <button type="button" className="btn tx-ghost" disabled={retireRule.isPending} onClick={() => setRetireTargetId(rule.id)}>Retire</button>
+                      <button type="button" className="btn tx-ghost tx-action-retire" disabled={retireRule.isPending} onClick={() => setRetireTarget(rule)}>Retire</button>
                     ) : (
                       <button type="button" className="btn tx-ghost tx-action-publish" disabled={updateRule.isPending} onClick={() => updateRule.mutateAsync({ id: rule.id, published: true }).catch(() => {})}>
                         <Radio size={13} />Publish
@@ -266,38 +258,24 @@ export function RulesManagerPage({ token }) {
       </section>
 
       <AlertDialog
-        open={Boolean(retireTargetId)}
+        open={Boolean(retireTarget)}
         onOpenChange={(open) => {
-          if (!open && !retireRule.isPending) setRetireTargetId(null);
+          if (!open && !retireRule.isPending) setRetireTarget(null);
         }}
       >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Retire this rule?</AlertDialogTitle>
-            <AlertDialogDescription>
+        <AlertDialogContent className="rules-retire-dialog">
+          <AlertDialogHeader className="rules-retire-header">
+            <span className="rules-retire-icon" aria-hidden="true"><CircleAlert size={20} /></span>
+            <AlertDialogTitle className="rules-retire-title">Retire this rule?</AlertDialogTitle>
+            <AlertDialogDescription className="rules-retire-description">
               {retireTarget
-                ? `"${retireTarget.title}" will stop being shown anywhere it's currently required or referenced. This can't be undone — republish it as a new draft if needed later.`
-                : "This rule will stop being shown anywhere it's currently required or referenced."}
+                ? <><strong>{retireTarget.title}</strong> will be unpublished and no longer shown as an active rule. It will remain in the manager and can be published again later.</>
+                : 'This rule will be unpublished and can be published again later.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
-            <button type="button" className="btn btn-outline" disabled={retireRule.isPending} onClick={() => setRetireTargetId(null)}>
-              Keep published
-            </button>
-            <button type="button" className="btn btn-primary" disabled={retireRule.isPending} onClick={() => void confirmRetire()}>
-              {retireRule.isPending ? <LoaderCircle size={14} className="spin" /> : null}
-              Confirm retire
-            </button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {previewRule && (
-        <div role="dialog" aria-modal="true" className="ops-modal-overlay" onClick={() => setPreviewId(null)}>
-          <div className="ops-modal" onClick={(event) => event.stopPropagation()}>
-            <div className="ops-modal-head">
-              <div><span className="ops-modal-eyebrow">Preview</span><h3>How this rule is shown</h3></div>
-              <button type="button" onClick={() => setPreviewId(null)} className="ops-modal-close" aria-label="Close"><X size={16} /></button>
+          {retireRule.error && (
+            <div className="rules-retire-error" role="alert">
+              {retireRule.error.message || 'Could not retire the rule.'}
             </div>
           )}
           <AlertDialogFooter className="rules-retire-footer">
