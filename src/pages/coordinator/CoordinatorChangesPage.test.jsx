@@ -31,6 +31,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+beforeEach(() => {
+  window.localStorage.setItem('coordinator-changes-guide-dismissed', 'true');
+});
+
 function renderChanges(id = 'IH-26029') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(

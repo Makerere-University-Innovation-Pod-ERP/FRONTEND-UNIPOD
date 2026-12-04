@@ -10,12 +10,15 @@ import {
   CheckCircle2,
   CircleAlert,
   CircleDashed,
+  CircleHelp,
   CircleSlash,
   Clock,
   LoaderCircle,
   RotateCw,
   UserPlus,
 } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { PageGuide, usePageGuide } from '@/components/PageGuide';
 import {
   useAssignReviewers,
   useCoordinatorBrief,
@@ -32,6 +35,25 @@ const QUEUE_FILTERS = [
   { id: 'all', label: 'All', stages: null },
   { id: 'awaiting', label: 'Awaiting assessment', stages: ['IN_FACT_FINDING', 'READY_FOR_REVIEW', 'IMPROVEMENT_REQUESTED'] },
   { id: 'in-progress', label: 'In progress', stages: ['IN_REVIEW'] },
+];
+
+const COORDINATOR_BRIEF_GUIDE_KEY = 'coordinator-brief-guide-dismissed';
+const COORDINATOR_BRIEF_GUIDE_STEPS = [
+  {
+    target: '#coordinator-filters',
+    title: 'Filter the review queue',
+    description: 'Narrow the queue to briefs awaiting assessment or those already in review.',
+  },
+  {
+    target: '#coordinator-queue',
+    title: 'Open a brief',
+    description: 'Choose a case from the queue to see its reviewers, review progress, and the next allowed step.',
+  },
+  {
+    target: '#coordinator-brief-panel',
+    title: 'Work the brief',
+    description: 'Assign reviewers, receive an improved version, or record the coordinator decision when the brief is ready.',
+  },
 ];
 
 /**
@@ -96,6 +118,11 @@ export function CoordinatorBriefPage({ token, onUnauthorized }) {
 
   const briefsQuery = useCoordinatorBriefs(token);
   const briefQuery = useCoordinatorBrief(token, routeId);
+  const guide = usePageGuide({
+    storageKey: COORDINATOR_BRIEF_GUIDE_KEY,
+    steps: COORDINATOR_BRIEF_GUIDE_STEPS,
+    ready: !briefsQuery.isLoading,
+  });
 
   const unauthorized =
     (briefsQuery.error instanceof ApiError && briefsQuery.error.status === 401) ||
@@ -114,9 +141,36 @@ export function CoordinatorBriefPage({ token, onUnauthorized }) {
     <div className="live-page page-enter">
       <div className="live-page-heading">
         <div>
-          <p className="eyebrow">COORDINATOR · REVIEW QUEUE</p>
+          <p className="eyebrow">COORDINATOR � REVIEW QUEUE</p>
           <h1>Coordinator briefs.</h1>
           <p>Assign reviewers, follow review progress and take the next allowed step.</p>
+        </div>
+        <div className="heading-actions">
+          <TooltipProvider delayDuration={0}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  ref={guide.triggerRef}
+                  type="button"
+                  aria-label="How to use this page"
+                  className={`btn btn-outline coordinator-guide-trigger${guide.dismissed ? ' is-compact' : ''}`}
+                  onClick={guide.openGuide}
+                >
+                  <CircleHelp size={15} aria-hidden="true" />
+                  <span className="guide-trigger-label">How to use this page</span>
+                </button>
+              </TooltipTrigger>
+              <TooltipContent
+                className="page-guide-trigger-tooltip"
+                side="bottom"
+                align="start"
+                sideOffset={8}
+                collisionPadding={12}
+              >
+                Open a guided walkthrough of the review queue, filters, and the next allowed step.
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         </div>
       </div>
 
@@ -143,7 +197,7 @@ export function CoordinatorBriefPage({ token, onUnauthorized }) {
       ) : (
         <div className="queue-grid">
           <section aria-label="Case queue">
-            <div className="coordinator-queue-filters" role="group" aria-label="Filter by stage">
+            <div id="coordinator-filters" className="coordinator-queue-filters" role="group" aria-label="Filter by stage">
               {QUEUE_FILTERS.map((filter) => (
                 <button
                   key={filter.id}
@@ -157,7 +211,7 @@ export function CoordinatorBriefPage({ token, onUnauthorized }) {
               ))}
             </div>
             {visibleBriefs.length ? (
-              <nav className="queue-list" aria-label="Briefs waiting on the coordinator">
+              <nav id="coordinator-queue" className="queue-list" aria-label="Briefs waiting on the coordinator">
                 {visibleBriefs.map((brief) => (
                   <Link
                     key={brief.id}
@@ -183,20 +237,23 @@ export function CoordinatorBriefPage({ token, onUnauthorized }) {
             )}
           </section>
 
-          {routeId ? (
-            <BriefPanel
-              token={token}
-              id={routeId}
-              query={briefQuery}
-              unauthorized={unauthorized}
-            />
-          ) : (
-            <section className="live-panel">
-              <p className="live-empty">Select a brief to open it.</p>
-            </section>
-          )}
+          <div id="coordinator-brief-panel">
+            {routeId ? (
+              <BriefPanel
+                token={token}
+                id={routeId}
+                query={briefQuery}
+                unauthorized={unauthorized}
+              />
+            ) : (
+              <section className="live-panel">
+                <p className="live-empty">Select a brief to open it.</p>
+              </section>
+            )}
+          </div>
         </div>
       )}
+      <PageGuide guide={guide} steps={COORDINATOR_BRIEF_GUIDE_STEPS} label="Coordinator" titleId="coordinator-brief-tour" />
     </div>
   );
 }

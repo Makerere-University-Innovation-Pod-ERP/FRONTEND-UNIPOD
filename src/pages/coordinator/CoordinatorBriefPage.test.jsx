@@ -9,7 +9,7 @@
  * here. Treat every assertion below as unconfirmed until the toolchain is
  * repaired — see the handover notes.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -37,6 +37,19 @@ function renderPage(initialPath = '/coordinator/briefs/IH-26031') {
 }
 
 describe('CoordinatorBriefPage', () => {
+  beforeEach(() => {
+    window.localStorage.setItem('coordinator-brief-guide-dismissed', 'true');
+  });
+
+  it('opens the guide on a first visit and remembers dismissal', async () => {
+    window.localStorage.removeItem('coordinator-brief-guide-dismissed');
+    renderPage();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText('Filter the review queue')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Close coordinator guide' }));
+    expect(window.localStorage.getItem('coordinator-brief-guide-dismissed')).toBe('true');
+  });
+
   it('shows the review progress line for the selected brief', async () => {
     renderPage();
     expect(await screen.findByText('1 of 2 reviews done')).toBeInTheDocument();

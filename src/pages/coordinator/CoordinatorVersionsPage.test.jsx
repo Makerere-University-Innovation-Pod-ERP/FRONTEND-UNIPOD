@@ -16,7 +16,7 @@
  * Note on ordering: these tests mutate shared mock fixtures. IH-26029 is read
  * before anything records against it.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -38,6 +38,10 @@ function renderVersions(id = 'IH-26029') {
     </QueryClientProvider>,
   );
 }
+
+beforeEach(() => {
+  window.localStorage.setItem('coordinator-versions-guide-dismissed', 'true');
+});
 
 describe('CoordinatorVersionsPage — reading', () => {
   it('shows the brief summary and how many versions are on record', async () => {

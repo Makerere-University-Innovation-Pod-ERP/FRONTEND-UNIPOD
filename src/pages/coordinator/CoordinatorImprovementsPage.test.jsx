@@ -31,6 +31,7 @@ function renderPage() {
 
 describe('CoordinatorImprovementsPage', () => {
   beforeEach(() => {
+    window.localStorage.setItem('coordinator-improvements-guide-dismissed', 'true');
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date(2026, 10, 13, 9, 0));
   });
