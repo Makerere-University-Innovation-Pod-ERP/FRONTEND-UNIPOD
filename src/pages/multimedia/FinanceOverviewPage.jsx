@@ -13,25 +13,8 @@ import {
   Clock,
   Building2,
 } from 'lucide-react';
-import { accountFullName, useMe } from '@/hooks/useMe';
 import { useFinanceOverview } from '@/hooks/useOverview';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
-
-/**
- * Replaces the name in a backend greeting ("Good morning, Daniel.") with the
- * signed-in account's full name, while keeping the backend's salutation.
- */
-function greetingWithFullName(greeting, fullName) {
-  const name = fullName.trim();
-  if (!name) {
-    const comma = greeting.indexOf(',');
-    const greetingName = comma === -1 ? '' : greeting.slice(comma + 1).trim();
-    return greetingName.includes('@') ? `${greeting.slice(0, comma).trim()}.` : greeting;
-  }
-  const comma = greeting.indexOf(',');
-  if (comma === -1) return `${greeting.replace(/[.\s]+$/, '')}, ${name}.`;
-  return `${greeting.slice(0, comma + 1)} ${name}.`;
-}
 
 /**
  * Finance Officer - Overview Page
@@ -41,7 +24,6 @@ function greetingWithFullName(greeting, fullName) {
  */
 export function FinanceOverviewPage({ token, onUnauthorized }) {
   const { data: overview, isLoading, isError, error, refetch } = useFinanceOverview(token);
-  const { data: me } = useMe(token);
 
   // Modal interaction states
   const [selectedAttentionItem, setSelectedAttentionItem] = useState(null);
@@ -81,20 +63,6 @@ export function FinanceOverviewPage({ token, onUnauthorized }) {
     facilities,
     recentActivities,
   } = overview;
-    eyebrow = 'FINANCE OFFICER',
-    greeting = 'Good morning, Daniel.',
-    subtitle = "Here's what's moving across the innovation pipeline and UniPod operations today.",
-    metrics = [],
-    pipelineStages = [],
-    needsAttention = [],
-    income = {},
-    facilities = [],
-    recentActivities = [],
-  } = overview || {};
-  const greetingText = greetingWithFullName(greeting, accountFullName(me));
-  const maxPipelineStageCount = Math.max(0, ...pipelineStages.map((stage) => Number(stage.count) || 0));
-  const maxIncomeBarValue = Math.max(0, ...(income.bars ?? []).map((bar) => bar.value));
-  const hasRawIncomeBarValues = maxIncomeBarValue > 100;
 
   // Render metric icon dynamically based on card spec
   const renderMetricIcon = (iconName, variant) => {
@@ -152,46 +120,38 @@ export function FinanceOverviewPage({ token, onUnauthorized }) {
 
   return (
     <div style={{ maxWidth: '1440px', margin: '0 auto', paddingBottom: '32px' }}>
-      <header className="finance-overview-hero">
-        <div className="finance-overview-hero-copy">
-          <p className="finance-overview-hero-eyebrow">
-            <span className="finance-overview-hero-mark" aria-hidden="true" />
-            <span>{eyebrow}</span>
-            <span className="finance-overview-hero-divider" aria-hidden="true" />
-            <span className="finance-overview-hero-context">DAILY OPERATIONS</span>
-          </p>
-          <h1>{greetingText}</h1>
-          <p className="finance-overview-hero-subtitle">{subtitle}</p>
-          <div className="finance-overview-hero-caption">
-            <span className="finance-overview-hero-caption-icon"><CheckCircle size={14} /></span>
-            <span>Finance overview</span>
-            <span className="finance-overview-hero-caption-separator" aria-hidden="true">·</span>
-            <span>UniPod operations</span>
-          </div>
-        </div>
-
-        <div className="finance-overview-hero-art" aria-hidden="true">
-          <div className="finance-overview-hero-art-header">
-            <span>FINANCE · OVERVIEW</span>
-            <span className="finance-overview-hero-art-icon"><TrendingUp size={17} /></span>
-          </div>
-          <div className="finance-overview-hero-art-chart">
-            <span />
-            <span />
-            <span />
-            <span />
-            <span />
-            <span />
-            <svg viewBox="0 0 260 74" preserveAspectRatio="none">
-              <path d="M2 62 C28 56 36 42 61 48 S97 64 122 42 S158 36 177 27 S218 35 258 8" />
-            </svg>
-          </div>
-          <div className="finance-overview-hero-art-footer">
-            <span>Operations, in focus</span>
-            <span className="finance-overview-hero-art-dot" />
-          </div>
-        </div>
-      </header>
+      {/* Page Header */}
+      <div style={{ marginBottom: '24px' }}>
+        <p
+          className="eyebrow"
+          style={{
+            color: 'var(--green)',
+            fontSize: '11px',
+            fontWeight: 700,
+            letterSpacing: '0.08em',
+            textTransform: 'uppercase',
+            marginBottom: '6px',
+          }}
+        >
+          {eyebrow}
+        </p>
+        <h1
+          style={{
+            fontFamily: 'Newsreader, Georgia, serif',
+            fontSize: '34px',
+            fontWeight: 400,
+            color: 'var(--ink)',
+            letterSpacing: '-0.02em',
+            margin: '0 0 6px 0',
+            lineHeight: 1.15,
+          }}
+        >
+          {greeting}
+        </h1>
+        <p style={{ color: 'var(--muted)', fontSize: '13px', margin: 0, fontWeight: 400 }}>
+          {subtitle}
+        </p>
+      </div>
 
       {/* Row 1: 5 KPI Metric Cards */}
       <section aria-label="Key Performance Indicators" className="overview-metric-grid">
@@ -250,82 +210,148 @@ export function FinanceOverviewPage({ token, onUnauthorized }) {
       {/* Row 2: Pipeline at a glance & Needs attention */}
       <section aria-label="Operations Pipeline and Action Items" className="overview-middle-grid">
         {/* Left: Pipeline at a glance */}
-        <div className="overview-panel-card finance-overview-section-card finance-pipeline-card">
-          <div className="finance-overview-section-heading">
-            <div>
-              <p className="finance-overview-section-eyebrow">INNOVATION PIPELINE</p>
-              <h2>Pipeline at a glance</h2>
-              <p className="finance-overview-section-description">
-                A flexible guide, not a fixed sequence.
-              </p>
+        <div className="overview-panel-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '18px' }}>
+              <div>
+                <h2 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--ink)', margin: '0 0 3px 0' }}>
+                  Pipeline at a glance
+                </h2>
+                <p style={{ fontSize: '12px', color: 'var(--muted)', margin: 0 }}>
+                  A flexible guide, not a fixed sequence.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowReportsModal(true)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: 0,
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  color: 'var(--green)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                }}
+              >
+                Open reports <ArrowRight size={13} />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowReportsModal(true)}
-              className="finance-reports-link"
-            >
-              Open reports <ArrowRight size={14} />
-            </button>
-          </div>
 
-          <div className="overview-pipeline-subgrid">
-            {pipelineStages.map((stage) => {
-              const stageCount = Number(stage.count) || 0;
-              const relativeCount = maxPipelineStageCount
-                ? (stageCount / maxPipelineStageCount) * 100
-                : 0;
-
-              return (
-                <div key={stage.key} className="overview-subbox finance-pipeline-stage">
-                  <div className="finance-pipeline-stage-heading">
-                    <span className="finance-pipeline-stage-label">{stage.label}</span>
-                    <span className="finance-pipeline-stage-count">{stage.count}</span>
-                  </div>
-                  <span className="finance-pipeline-stage-meter" aria-hidden="true">
-                    <span style={{ width: `${relativeCount}%` }} />
+            {/* 6 Sub-boxes */}
+            <div className="overview-pipeline-subgrid">
+              {pipelineStages.map((stage) => (
+                <div key={stage.key} className="overview-subbox">
+                  <span
+                    style={{
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      letterSpacing: '0.05em',
+                      color: 'var(--muted)',
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    {stage.label}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: '24px',
+                      fontWeight: 700,
+                      color: 'var(--ink)',
+                      marginTop: '6px',
+                      lineHeight: 1,
+                    }}
+                  >
+                    {stage.count}
                   </span>
                 </div>
-              );
-            })}
+              ))}
+            </div>
           </div>
         </div>
 
         {/* Right: Needs attention */}
-        <div className="overview-panel-card finance-overview-section-card finance-attention-card">
-          <div className="finance-overview-section-heading finance-attention-heading">
-            <div>
-              <p className="finance-overview-section-eyebrow">ACTION QUEUE</p>
-              <h2>Needs attention</h2>
-              <p className="finance-overview-section-description">
-                {needsAttention.length} items with an open next step
-              </p>
-            </div>
-            <span className="finance-attention-badge">
-              <AlertCircle size={14} />
-              {needsAttention.length} open
-            </span>
+        <div className="overview-panel-card">
+          <div style={{ marginBottom: '14px' }}>
+            <h2 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--ink)', margin: '0 0 3px 0' }}>
+              Needs attention
+            </h2>
+            <p style={{ fontSize: '12px', color: 'var(--muted)', margin: 0 }}>
+              {needsAttention.length} items with an open next step
+            </p>
           </div>
 
-          <div className="finance-attention-list">
-            {needsAttention.map((item, index) => (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            {needsAttention.map((item) => (
               <button
                 type="button"
                 key={item.id}
                 onClick={() => setSelectedAttentionItem(item)}
-                className="finance-attention-item"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  width: '100%',
+                  padding: '9px 10px',
+                  borderRadius: '10px',
+                  border: '1px solid transparent',
+                  background: 'transparent',
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  transition: 'background-color .12s ease, border-color .12s ease',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.backgroundColor = 'var(--surface-raised)';
+                  e.currentTarget.style.borderColor = 'var(--border)';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.backgroundColor = 'transparent';
+                  e.currentTarget.style.borderColor = 'transparent';
+                }}
               >
-                <span className="finance-attention-index">
-                  {String(item.index ?? index + 1).padStart(2, '0')}
-                </span>
-                <span className="finance-attention-copy">
-                  <span className="finance-attention-title">
+                {/* Index Pill */}
+                <div
+                  style={{
+                    width: 26,
+                    height: 26,
+                    borderRadius: '50%',
+                    background: 'var(--green-bg)',
+                    color: 'var(--green)',
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                    marginRight: '12px',
+                  }}
+                >
+                  {item.index}
+                </div>
+
+                {/* Content */}
+                <div style={{ flex: 1, minWidth: 0, paddingRight: '8px' }}>
+                  <div
+                    style={{
+                      fontSize: '13px',
+                      fontWeight: 600,
+                      color: 'var(--ink)',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
                     {item.title}
-                  </span>
-                  <span className="finance-attention-subtext">
+                  </div>
+                  <div style={{ fontSize: '11px', color: 'var(--muted)', marginTop: '2px' }}>
                     {item.subtext}
-                  </span>
-                </span>
-                <ChevronRight className="finance-attention-chevron" size={16} />
+                  </div>
+                </div>
+
+                {/* Chevron */}
+                <ChevronRight size={15} style={{ color: 'var(--muted)', flexShrink: 0 }} />
               </button>
             ))}
           </div>
@@ -336,146 +362,155 @@ export function FinanceOverviewPage({ token, onUnauthorized }) {
       <section aria-label="Financials, Facilities, and Activity" className="overview-bottom-grid">
         {/* Card 1: Income (month to date) */}
         <div
-          className="overview-panel-card finance-insight-card finance-income-card"
-          role="button"
-          tabIndex={0}
+          className="overview-panel-card"
+          style={{ cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
           onClick={() => setShowIncomeModal(true)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault();
-              setShowIncomeModal(true);
-            }
-          }}
           title="Click to view detailed invoices breakdown"
         >
-          <div className="finance-insight-heading">
-            <div>
-              <span className="finance-insight-kicker">FINANCE SNAPSHOT</span>
-              <h2 id="finance-income-title">Income this month</h2>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+              <h2 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--ink)', margin: 0 }}>
+                Income (month to date)
+              </h2>
+              <DollarSign size={16} style={{ color: 'var(--green)' }} />
             </div>
-            <span className="finance-insight-icon finance-insight-icon--income" aria-hidden="true">
-              <DollarSign size={19} />
-            </span>
-          </div>
 
-          <div className="finance-income-total">
-            <span className="finance-income-amount">
+            <div
+              style={{
+                fontSize: '26px',
+                fontWeight: 700,
+                color: 'var(--ink)',
+                letterSpacing: '-0.02em',
+                margin: '8px 0 18px',
+              }}
+            >
               {income.amountFormatted}
-            </span>
-            <span className="finance-income-period">MONTH TO DATE</span>
+            </div>
+
+            {/* Mini Bar Chart */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'flex-end',
+                gap: '8px',
+                height: '70px',
+                paddingBottom: '4px',
+              }}
+            >
+              {income.bars?.map((bar, idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    flex: 1,
+                    height: `${bar.value}%`,
+                    backgroundColor: bar.color,
+                    borderRadius: '4px',
+                    transition: 'transform .12s ease',
+                  }}
+                  title={`${bar.label}: ${bar.value}% volume`}
+                />
+              ))}
+            </div>
           </div>
 
-          <div className="finance-income-chart" role="img" aria-label="Income volume by week">
-            {income.bars?.map((bar, idx) => {
-              const value = Math.max(0, bar.value);
-              const height = hasRawIncomeBarValues
-                ? (value / maxIncomeBarValue) * 100
-                : Math.min(value, 100);
-
-              return (
-                <span className="finance-income-column" key={idx} title={
-                  hasRawIncomeBarValues
-                    ? `${bar.label}: ${bar.value.toLocaleString()} volume`
-                    : `${bar.label}: ${bar.value}% volume`
-                }>
-                  <span className="finance-income-column-track">
-                    <span
-                      className={[
-                        'finance-income-bar',
-                        height === 0 ? 'finance-income-bar--empty' : '',
-                        bar.label.toLowerCase() === 'current' ? 'finance-income-bar--current' : '',
-                      ].filter(Boolean).join(' ')}
-                      style={{ height: `${height}%` }}
-                    />
-                  </span>
-                  <span className="finance-income-column-label">{bar.label}</span>
-                </span>
-              );
-            })}
-          </div>
-
-          <div className="finance-insight-footer">
+          <div style={{ fontSize: '12px', color: 'var(--muted)', marginTop: '14px', fontWeight: 500 }}>
             {income.subtext}
-            <span className="finance-insight-link">View breakdown <ArrowRight size={14} /></span>
           </div>
         </div>
 
         {/* Card 2: Facilities right now */}
-        <div className="overview-panel-card finance-insight-card finance-facilities-card">
-          <div className="finance-insight-heading">
-            <div>
-              <span className="finance-insight-kicker">SPACE & CAPACITY</span>
-              <h2>Facilities right now</h2>
-            </div>
-            <span className="finance-insight-icon" aria-hidden="true">
-              <Building2 size={19} />
-            </span>
+        <div className="overview-panel-card">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
+            <h2 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--ink)', margin: 0 }}>
+              Facilities right now
+            </h2>
+            <Building2 size={16} style={{ color: 'var(--muted)' }} />
           </div>
 
-          <div className="finance-facility-list">
-            {facilities.map((facility) => {
-              const percentage = Math.min(100, Math.max(0, facility.percentage));
-
-              return (
-                <button
-                  type="button"
-                  className="finance-facility-row"
-                  key={facility.id}
-                  onClick={() => setSelectedFacility(facility)}
-                  title={`Click to view ${facility.name} bookings`}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            {facilities.map((facility) => (
+              <div
+                key={facility.id}
+                onClick={() => setSelectedFacility(facility)}
+                style={{ cursor: 'pointer' }}
+                title="Click to view facility bookings"
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    fontSize: '12px',
+                    marginBottom: '5px',
+                  }}
                 >
-                  <span className="finance-facility-row-heading">
-                    <span className="finance-facility-name">{facility.name}</span>
-                    <span className="finance-facility-bookings">
-                      {facility.bookings} {facility.bookings === 1 ? 'booking' : 'bookings'}
-                    </span>
+                  <span style={{ fontWeight: 600, color: 'var(--ink)' }}>{facility.name}</span>
+                  <span style={{ color: 'var(--muted)' }}>
+                    {facility.bookings} {facility.bookings === 1 ? 'booking' : 'bookings'}
                   </span>
-                  <span className="finance-facility-progress">
-                    <span
-                      className="finance-facility-progress-value"
-                      role="progressbar"
-                      aria-label={`${facility.name} capacity used`}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={percentage}
-                      style={{ width: `${percentage}%` }}
-                    />
-                  </span>
-                  <span className="finance-facility-caption">{percentage}% capacity used</span>
-                </button>
-              );
-            })}
+                </div>
+
+                {/* Progress bar */}
+                <div
+                  style={{
+                    width: '100%',
+                    height: 5,
+                    borderRadius: 9999,
+                    background: 'var(--surface-raised)',
+                    overflow: 'hidden',
+                  }}
+                >
+                  <div
+                    style={{
+                      height: '100%',
+                      width: `${facility.percentage}%`,
+                      background: facility.percentage > 0 ? 'var(--green)' : 'transparent',
+                      borderRadius: 9999,
+                      transition: 'width .2s ease',
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
           </div>
         </div>
 
         {/* Card 3: Recent activity */}
-        <div className="overview-panel-card finance-overview-section-card finance-activity-card">
-          <div className="finance-overview-section-heading finance-activity-heading">
-            <div>
-              <p className="finance-overview-section-eyebrow">LATEST UPDATES</p>
-              <h2>Recent activity</h2>
-            </div>
-            <span className="finance-activity-clock"><Clock size={16} /></span>
+        <div className="overview-panel-card">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
+            <h2 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--ink)', margin: 0 }}>
+              Recent activity
+            </h2>
+            <Clock size={16} style={{ color: 'var(--muted)' }} />
           </div>
 
-          <ol className="finance-activity-list">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             {recentActivities.map((act) => (
-              <li key={act.id} className="finance-activity-item">
-                <span className="finance-activity-marker" aria-hidden="true" />
-                <div className="finance-activity-copy">
-                  <p>
-                    <strong>{act.actor}</strong>{' '}
-                    <span>{act.action}</span>{' '}
-                    <strong>{act.target}</strong>
-                    {act.actionSuffix && (
-                      <span>{` ${act.actionSuffix}`}</span>
-                    )}
-                  </p>
-                  <time>{act.timestamp}</time>
+              <div key={act.id} style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+                <span
+                  style={{
+                    width: 7,
+                    height: 7,
+                    borderRadius: '50%',
+                    background: 'var(--green)',
+                    marginTop: '5px',
+                    flexShrink: 0,
+                  }}
+                />
+                <div style={{ fontSize: '12px', lineHeight: 1.45 }}>
+                  <span style={{ fontWeight: 600, color: 'var(--ink)' }}>{act.actor}</span>{' '}
+                  <span style={{ color: 'var(--ink-soft)' }}>{act.action}</span>{' '}
+                  <span style={{ fontWeight: 600, color: 'var(--ink)' }}>{act.target}</span>
+                  {act.actionSuffix && (
+                    <span style={{ color: 'var(--ink-soft)' }}> {act.actionSuffix}</span>
+                  )}
+                  <div style={{ fontSize: '11px', color: 'var(--muted)', marginTop: '2px' }}>
+                    {act.timestamp}
+                  </div>
                 </div>
-              </li>
+              </div>
             ))}
-          </ol>
+          </div>
         </div>
       </section>
 
