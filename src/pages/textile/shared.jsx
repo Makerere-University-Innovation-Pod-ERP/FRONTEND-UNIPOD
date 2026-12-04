@@ -3,8 +3,12 @@ import { CircleAlert, ImageUp, X } from 'lucide-react';
 import { ApiError } from '@/services/api-client';
 import { textileApi } from '@/services/textile';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
+import { StatusDot } from '@/components/StatusDot';
+import { PageHeading } from '@/components/PageHeading';
 import { errorMessage, PHOTO_ACCEPT, validatePhoto } from './helpers';
 import { MACHINE_STATE_LABELS, ORDER_STATUS_LABELS, PAYMENT_STATUS_LABELS } from '@/lib/textile';
+
+export { StatusDot, PageHeading };
 
 /** Error banner that stays quiet for 401s (the session redirect handles those). */
 export function ErrorBanner({ error, fallback }) {
@@ -16,25 +20,12 @@ export function Loading({ label, variant = 'list', columns }) {
   return <LoadingSkeleton label={label} variant={variant} columns={columns} />;
 }
 
-export function PageHeading({ eyebrow, title, intro, children }) {
-  return (
-    <div className="live-page-heading">
-      <div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1>{intro && <p>{intro}</p>}</div>
-      {children && <div className="heading-actions">{children}</div>}
-    </div>
-  );
-}
-
 const ORDER_TONE = {
   DRAFT: 'neutral', NEW: 'neutral', AWAITING_DETAILS: 'attention', RETURNED: 'danger', QUOTED: 'attention',
   SCHEDULED: 'progress', BEING_MADE: 'attention', READY: 'positive', COLLECTED: 'positive',
 };
 const PAYMENT_TONE = { NOT_REQUESTED: 'neutral', AWAITING_PROOF: 'attention', PROOF_SUBMITTED: 'progress', CONFIRMED: 'positive', REJECTED: 'danger' };
 const MACHINE_TONE = { WORKING: 'positive', FAULT_REPORTED: 'danger', SERVICE_DUE: 'attention', BEING_REPAIRED: 'danger' };
-
-export function StatusDot({ tone, children }) {
-  return <span className={`tx-status tx-${tone}`}><i aria-hidden="true" />{children}</span>;
-}
 
 export function OrderStatus({ status }) {
   return <StatusDot tone={ORDER_TONE[status] ?? 'neutral'}>{ORDER_STATUS_LABELS[status] ?? status}</StatusDot>;
