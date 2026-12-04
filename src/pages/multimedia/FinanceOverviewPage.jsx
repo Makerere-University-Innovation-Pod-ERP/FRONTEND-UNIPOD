@@ -82,6 +82,7 @@ export function FinanceOverviewPage({ token, onUnauthorized }) {
     recentActivities = [],
   } = overview || {};
   const greetingText = greetingWithFullName(greeting, accountFullName(me));
+  const maxPipelineStageCount = Math.max(0, ...pipelineStages.map((stage) => Number(stage.count) || 0));
   const maxIncomeBarValue = Math.max(0, ...(income.bars ?? []).map((bar) => bar.value));
   const hasRawIncomeBarValues = maxIncomeBarValue > 100;
 
@@ -239,148 +240,82 @@ export function FinanceOverviewPage({ token, onUnauthorized }) {
       {/* Row 2: Pipeline at a glance & Needs attention */}
       <section aria-label="Operations Pipeline and Action Items" className="overview-middle-grid">
         {/* Left: Pipeline at a glance */}
-        <div className="overview-panel-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '18px' }}>
-              <div>
-                <h2 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--ink)', margin: '0 0 3px 0' }}>
-                  Pipeline at a glance
-                </h2>
-                <p style={{ fontSize: '12px', color: 'var(--muted)', margin: 0 }}>
-                  A flexible guide, not a fixed sequence.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowReportsModal(true)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  padding: 0,
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  color: 'var(--green)',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                }}
-              >
-                Open reports <ArrowRight size={13} />
-              </button>
+        <div className="overview-panel-card finance-overview-section-card finance-pipeline-card">
+          <div className="finance-overview-section-heading">
+            <div>
+              <p className="finance-overview-section-eyebrow">INNOVATION PIPELINE</p>
+              <h2>Pipeline at a glance</h2>
+              <p className="finance-overview-section-description">
+                A flexible guide, not a fixed sequence.
+              </p>
             </div>
+            <button
+              type="button"
+              onClick={() => setShowReportsModal(true)}
+              className="finance-reports-link"
+            >
+              Open reports <ArrowRight size={14} />
+            </button>
+          </div>
 
-            {/* 6 Sub-boxes */}
-            <div className="overview-pipeline-subgrid">
-              {pipelineStages.map((stage) => (
-                <div key={stage.key} className="overview-subbox">
-                  <span
-                    style={{
-                      fontSize: '10px',
-                      fontWeight: 700,
-                      letterSpacing: '0.05em',
-                      color: 'var(--muted)',
-                      textTransform: 'uppercase',
-                    }}
-                  >
-                    {stage.label}
-                  </span>
-                  <span
-                    style={{
-                      fontSize: '24px',
-                      fontWeight: 700,
-                      color: 'var(--ink)',
-                      marginTop: '6px',
-                      lineHeight: 1,
-                    }}
-                  >
-                    {stage.count}
+          <div className="overview-pipeline-subgrid">
+            {pipelineStages.map((stage) => {
+              const stageCount = Number(stage.count) || 0;
+              const relativeCount = maxPipelineStageCount
+                ? (stageCount / maxPipelineStageCount) * 100
+                : 0;
+
+              return (
+                <div key={stage.key} className="overview-subbox finance-pipeline-stage">
+                  <div className="finance-pipeline-stage-heading">
+                    <span className="finance-pipeline-stage-label">{stage.label}</span>
+                    <span className="finance-pipeline-stage-count">{stage.count}</span>
+                  </div>
+                  <span className="finance-pipeline-stage-meter" aria-hidden="true">
+                    <span style={{ width: `${relativeCount}%` }} />
                   </span>
                 </div>
-              ))}
-            </div>
+              );
+            })}
           </div>
         </div>
 
         {/* Right: Needs attention */}
-        <div className="overview-panel-card">
-          <div style={{ marginBottom: '14px' }}>
-            <h2 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--ink)', margin: '0 0 3px 0' }}>
-              Needs attention
-            </h2>
-            <p style={{ fontSize: '12px', color: 'var(--muted)', margin: 0 }}>
-              {needsAttention.length} items with an open next step
-            </p>
+        <div className="overview-panel-card finance-overview-section-card finance-attention-card">
+          <div className="finance-overview-section-heading finance-attention-heading">
+            <div>
+              <p className="finance-overview-section-eyebrow">ACTION QUEUE</p>
+              <h2>Needs attention</h2>
+              <p className="finance-overview-section-description">
+                {needsAttention.length} items with an open next step
+              </p>
+            </div>
+            <span className="finance-attention-badge">
+              <AlertCircle size={14} />
+              {needsAttention.length} open
+            </span>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {needsAttention.map((item) => (
+          <div className="finance-attention-list">
+            {needsAttention.map((item, index) => (
               <button
                 type="button"
                 key={item.id}
                 onClick={() => setSelectedAttentionItem(item)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  width: '100%',
-                  padding: '9px 10px',
-                  borderRadius: '10px',
-                  border: '1px solid transparent',
-                  background: 'transparent',
-                  textAlign: 'left',
-                  cursor: 'pointer',
-                  transition: 'background-color .12s ease, border-color .12s ease',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = 'var(--surface-raised)';
-                  e.currentTarget.style.borderColor = 'var(--border)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = 'transparent';
-                  e.currentTarget.style.borderColor = 'transparent';
-                }}
+                className="finance-attention-item"
               >
-                {/* Index Pill */}
-                <div
-                  style={{
-                    width: 26,
-                    height: 26,
-                    borderRadius: '50%',
-                    background: 'var(--green-bg)',
-                    color: 'var(--green)',
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                    marginRight: '12px',
-                  }}
-                >
-                  {item.index}
-                </div>
-
-                {/* Content */}
-                <div style={{ flex: 1, minWidth: 0, paddingRight: '8px' }}>
-                  <div
-                    style={{
-                      fontSize: '13px',
-                      fontWeight: 600,
-                      color: 'var(--ink)',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
+                <span className="finance-attention-index">
+                  {String(item.index ?? index + 1).padStart(2, '0')}
+                </span>
+                <span className="finance-attention-copy">
+                  <span className="finance-attention-title">
                     {item.title}
-                  </div>
-                  <div style={{ fontSize: '11px', color: 'var(--muted)', marginTop: '2px' }}>
+                  </span>
+                  <span className="finance-attention-subtext">
                     {item.subtext}
-                  </div>
-                </div>
-
-                {/* Chevron */}
-                <ChevronRight size={15} style={{ color: 'var(--muted)', flexShrink: 0 }} />
+                  </span>
+                </span>
+                <ChevronRight className="finance-attention-chevron" size={16} />
               </button>
             ))}
           </div>
@@ -504,41 +439,33 @@ export function FinanceOverviewPage({ token, onUnauthorized }) {
         </div>
 
         {/* Card 3: Recent activity */}
-        <div className="overview-panel-card">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-            <h2 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--ink)', margin: 0 }}>
-              Recent activity
-            </h2>
-            <Clock size={16} style={{ color: 'var(--muted)' }} />
+        <div className="overview-panel-card finance-overview-section-card finance-activity-card">
+          <div className="finance-overview-section-heading finance-activity-heading">
+            <div>
+              <p className="finance-overview-section-eyebrow">LATEST UPDATES</p>
+              <h2>Recent activity</h2>
+            </div>
+            <span className="finance-activity-clock"><Clock size={16} /></span>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <ol className="finance-activity-list">
             {recentActivities.map((act) => (
-              <div key={act.id} style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-                <span
-                  style={{
-                    width: 7,
-                    height: 7,
-                    borderRadius: '50%',
-                    background: 'var(--green)',
-                    marginTop: '5px',
-                    flexShrink: 0,
-                  }}
-                />
-                <div style={{ fontSize: '12px', lineHeight: 1.45 }}>
-                  <span style={{ fontWeight: 600, color: 'var(--ink)' }}>{act.actor}</span>{' '}
-                  <span style={{ color: 'var(--ink-soft)' }}>{act.action}</span>{' '}
-                  <span style={{ fontWeight: 600, color: 'var(--ink)' }}>{act.target}</span>
-                  {act.actionSuffix && (
-                    <span style={{ color: 'var(--ink-soft)' }}> {act.actionSuffix}</span>
-                  )}
-                  <div style={{ fontSize: '11px', color: 'var(--muted)', marginTop: '2px' }}>
-                    {act.timestamp}
-                  </div>
+              <li key={act.id} className="finance-activity-item">
+                <span className="finance-activity-marker" aria-hidden="true" />
+                <div className="finance-activity-copy">
+                  <p>
+                    <strong>{act.actor}</strong>{' '}
+                    <span>{act.action}</span>{' '}
+                    <strong>{act.target}</strong>
+                    {act.actionSuffix && (
+                      <span>{` ${act.actionSuffix}`}</span>
+                    )}
+                  </p>
+                  <time>{act.timestamp}</time>
                 </div>
-              </div>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
       </section>
 

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
@@ -38,6 +38,8 @@ describe('PriceListsInvoicesPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Price Lists & Invoices' })).toBeInTheDocument();
     expect(screen.getByText('FINANCE · BILLING & RECEIPTS')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'How to use this page' }))
+      .toHaveClass('invoices-hero-guide-trigger');
     expect(await screen.findByRole('heading', { name: 'Refresh data or open this guide' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Next' }));
@@ -55,6 +57,24 @@ describe('PriceListsInvoicesPage', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('keeps guide focus on the active control when the spotlight is repositioned', async () => {
+    const user = userEvent.setup();
+    window.localStorage.removeItem('finance-invoices-guide-dismissed');
+
+    renderPage();
+
+    expect(await screen.findByRole('heading', { name: 'Refresh data or open this guide' })).toBeInTheDocument();
+    expect(await screen.findByText('INVOICES GUIDE · 1 OF 4')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    const backButton = screen.getByRole('button', { name: /back/i });
+    backButton.focus();
+
+    fireEvent.resize(window);
+    fireEvent.scroll(document);
+
+    expect(backButton).toHaveFocus();
+  });
+
   it('shows backend load failures with a retry instead of a blank finance screen', async () => {
     server.use(
       http.get(`${API_BASE_URL}/finance/summary`, () =>
@@ -66,6 +86,7 @@ describe('PriceListsInvoicesPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Finance service unavailable.');
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.getByText('Invoice totals unavailable')).toBeInTheDocument();
     expect(screen.queryByText('No authorised price list is currently published.')).not.toBeInTheDocument();
   });
 

@@ -155,7 +155,7 @@ describe('FinanceOverviewPage', () => {
     const secondBar = screen.getByTitle('W5: 75,000 volume');
     expect(screen.getByTitle('W1: 0 volume').querySelector('.finance-income-bar'))
       .toHaveClass('finance-income-bar--empty');
-    expect(parseFloat(firstBar.querySelector('.finance-income-bar').style.height)).toBeLessThanOrEqual(100);
+    expect(parseFloat(firstBar.querySelector('.finance-income-bar').style.height)).toBeCloseTo(86.67, 1);
     expect(parseFloat(secondBar.querySelector('.finance-income-bar').style.height)).toBe(100);
   });
 

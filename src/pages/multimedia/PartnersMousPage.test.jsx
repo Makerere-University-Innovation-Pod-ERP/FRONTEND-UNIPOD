@@ -60,6 +60,8 @@ describe('PartnersMousPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Partners & MOUs' })).toBeInTheDocument();
     expect(screen.getByText('OPERATIONS · PARTNER RELATIONS')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'How to use this page' }))
+      .toHaveClass('partners-hero-guide-trigger');
     expect(screen.getByRole('button', { name: 'Add partner' })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Manage partner relationships' })).toBeInTheDocument();
 

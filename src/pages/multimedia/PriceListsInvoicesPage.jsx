@@ -1,10 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { createPortal } from 'react-dom';
 import {
-  ArrowLeft,
-  ArrowRight,
   CircleHelp,
   Receipt,
   Clock,
@@ -26,9 +23,9 @@ import {
   useDownloadPaymentProof,
   useDownloadInvoiceReceipt,
 } from '@/hooks/useInvoices';
+import { PageGuide } from '@/components/PageGuide';
 import { invoicesApi } from '@/services/invoices';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
-import '../../components/PageGuide.css';
 import '../notifications.css';
 import './PriceListsInvoicesPage.css';
 
@@ -94,7 +91,6 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
     () => window.localStorage.getItem(INVOICES_GUIDE_KEY) === 'true',
   );
   const [guideStep, setGuideStep] = useState(0);
-  const [spotlightRect, setSpotlightRect] = useState(null);
   const guideTriggerRef = useRef(null);
   const priceItemTriggerRef = useRef(null);
   const priceItemCloseButtonRef = useRef(null);
@@ -126,56 +122,9 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
     invoices = [],
   } = overview || {};
   const guideSteps = overview ? INVOICES_GUIDE_STEPS : INVOICES_GUIDE_LOADING_STEPS;
-
-  useLayoutEffect(() => {
-    if (!guideOpen) return undefined;
-
-    const target = document.querySelector(guideSteps[guideStep].target);
-    if (!target) return undefined;
-
-    target.scrollIntoView?.({ block: 'center', inline: 'nearest' });
-
-    const updateSpotlight = () => {
-      const bounds = target.getBoundingClientRect();
-      const left = Math.min(Math.max(8, bounds.left - 7), window.innerWidth - 16);
-      const top = Math.min(Math.max(8, bounds.top - 7), window.innerHeight - 16);
-      const right = Math.max(left + 1, Math.min(window.innerWidth - 8, bounds.right + 7));
-      const bottom = Math.max(top + 1, Math.min(window.innerHeight - 8, bounds.bottom + 7));
-      const popoverWidth = Math.max(1, Math.min(380, window.innerWidth - 32));
-      const popoverHeight = 230;
-
-      setSpotlightRect({
-        left,
-        top,
-        right,
-        bottom,
-        viewportWidth: window.innerWidth,
-        viewportHeight: window.innerHeight,
-        popoverLeft: Math.min(
-          Math.max(16, left),
-          Math.max(16, window.innerWidth - popoverWidth - 16),
-        ),
-        popoverTop: bottom + popoverHeight + 16 <= window.innerHeight
-          ? bottom + 16
-          : Math.max(16, top - popoverHeight - 16),
-        popoverWidth,
-      });
-    };
-
-    updateSpotlight();
-    window.addEventListener('resize', updateSpotlight);
-    document.addEventListener('scroll', updateSpotlight, true);
-    return () => {
-      window.removeEventListener('resize', updateSpotlight);
-      document.removeEventListener('scroll', updateSpotlight, true);
-    };
-  }, [guideOpen, guideStep, guideSteps]);
-
-  useEffect(() => {
-    if (guideOpen && spotlightRect) {
-      document.querySelector('.page-guide__next')?.focus();
-    }
-  }, [guideOpen, guideStep, spotlightRect]);
+  const totalInvoiceCount = overview
+    ? metrics.find((metric) => metric.label === 'TOTAL INVOICES')?.value ?? invoices.length
+    : null;
 
   useEffect(() => {
     if (!selectedPriceItem) return undefined;
@@ -213,7 +162,6 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
     window.localStorage.setItem(INVOICES_GUIDE_KEY, 'true');
     setGuideDismissed(true);
     setGuideOpen(false);
-    setSpotlightRect(null);
     guideTriggerRef.current?.focus();
   }
 
@@ -359,7 +307,9 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
               <i />
               {isLoading && !overview
                 ? 'Loading finance data'
-                : `${metrics.find((metric) => metric.label === 'TOTAL INVOICES')?.value ?? invoices.length} total invoices`}
+                : totalInvoiceCount === null
+                  ? 'Invoice totals unavailable'
+                  : `${totalInvoiceCount} total invoices`}
             </span>
             <span>Rates · payment verification · receipts</span>
           </div>
@@ -368,7 +318,7 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
               ref={guideTriggerRef}
               type="button"
               aria-label="How to use this page"
-              className={`inbox-hero-guide-trigger${guideDismissed ? ' is-compact' : ''}`}
+              className={`inbox-hero-guide-trigger invoices-hero-guide-trigger${guideDismissed ? ' is-compact' : ''}`}
               onClick={openGuide}
             >
               <CircleHelp size={15} aria-hidden="true" />
@@ -393,8 +343,12 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
           <div className="inbox-float-card">
             <span className="inbox-float-icon"><DollarSign size={14} /></span>
             <span>
-              <b>{metrics.find((metric) => metric.label === 'TOTAL INVOICES')?.value ?? invoices.length}</b>
-              <small>total invoices</small>
+              <b>{totalInvoiceCount ?? '—'}</b>
+              <small>
+                {totalInvoiceCount === null
+                  ? isLoading ? 'loading invoices' : 'data unavailable'
+                  : 'total invoices'}
+              </small>
             </span>
           </div>
           <span className="inbox-spark inbox-spark-one">✦</span>
@@ -985,115 +939,18 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
           </section>
         </div>
       )}
-      {guideOpen && spotlightRect && createPortal(
-        <div className="page-guide" aria-label="Finance invoices guide">
-          <div
-            className="page-guide__shade"
-            style={{ top: 0, left: 0, width: spotlightRect.viewportWidth, height: spotlightRect.top }}
-            aria-hidden="true"
-          />
-          <div
-            className="page-guide__shade"
-            style={{
-              top: spotlightRect.top,
-              left: 0,
-              width: spotlightRect.left,
-              height: spotlightRect.bottom - spotlightRect.top,
-            }}
-            aria-hidden="true"
-          />
-          <div
-            className="page-guide__shade"
-            style={{
-              top: spotlightRect.top,
-              left: spotlightRect.right,
-              width: spotlightRect.viewportWidth - spotlightRect.right,
-              height: spotlightRect.bottom - spotlightRect.top,
-            }}
-            aria-hidden="true"
-          />
-          <div
-            className="page-guide__shade"
-            style={{
-              top: spotlightRect.bottom,
-              left: 0,
-              width: spotlightRect.viewportWidth,
-              height: spotlightRect.viewportHeight - spotlightRect.bottom,
-            }}
-            aria-hidden="true"
-          />
-          <div
-            className="page-guide__spotlight"
-            style={{
-              top: spotlightRect.top,
-              left: spotlightRect.left,
-              width: spotlightRect.right - spotlightRect.left,
-              height: spotlightRect.bottom - spotlightRect.top,
-            }}
-            aria-hidden="true"
-          />
-          <section
-            className="page-guide__card"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="finance-invoices-guide-title"
-            aria-describedby="finance-invoices-guide-description"
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                closeGuide();
-                return;
-              }
-              if (event.key !== 'Tab') return;
-
-              const controls = Array.from(
-                event.currentTarget.querySelectorAll('button:not(:disabled)'),
-              );
-              const first = controls[0];
-              const last = controls[controls.length - 1];
-              if (event.shiftKey && document.activeElement === first) {
-                event.preventDefault();
-                last.focus();
-              } else if (!event.shiftKey && document.activeElement === last) {
-                event.preventDefault();
-                first.focus();
-              }
-            }}
-            style={{
-              top: spotlightRect.popoverTop,
-              left: spotlightRect.popoverLeft,
-              width: spotlightRect.popoverWidth,
-            }}
-          >
-            <header className="page-guide__header">
-              <span>INVOICES GUIDE · {guideStep + 1} OF {guideSteps.length}</span>
-              <button type="button" onClick={closeGuide} aria-label="Close invoices guide">
-                <X size={16} aria-hidden="true" />
-              </button>
-            </header>
-            <h2 id="finance-invoices-guide-title">{guideSteps[guideStep].title}</h2>
-            <p id="finance-invoices-guide-description">{guideSteps[guideStep].description}</p>
-            <footer>
-              <button type="button" className="page-guide__skip" onClick={closeGuide}>
-                Skip guide
-              </button>
-              <div>
-                <button
-                  type="button"
-                  className="page-guide__back"
-                  onClick={() => moveGuide(-1)}
-                  disabled={guideStep === 0}
-                >
-                  <ArrowLeft size={14} aria-hidden="true" />Back
-                </button>
-                <button type="button" className="page-guide__next" onClick={() => moveGuide(1)}>
-                  {guideStep === guideSteps.length - 1 ? 'Finish' : 'Next'}
-                  {guideStep < guideSteps.length - 1 && <ArrowRight size={14} aria-hidden="true" />}
-                </button>
-              </div>
-            </footer>
-          </section>
-        </div>,
-        document.body,
+      {guideOpen && (
+        <PageGuide
+          stepIndex={guideStep}
+          steps={guideSteps}
+          label="Finance invoices guide"
+          stepLabel="INVOICES GUIDE"
+          titleId="finance-invoices-guide-title"
+          descriptionId="finance-invoices-guide-description"
+          closeLabel="Close invoices guide"
+          onClose={closeGuide}
+          onMove={moveGuide}
+        />
       )}
     </div>
   );

@@ -1,14 +1,13 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, AlertTriangle, Building2, Calendar as CalendarIcon, CheckCircle2, CircleHelp, FileText, Handshake, Mail, Plus, RefreshCw, Search, Sparkles, User, X } from 'lucide-react';
+import { AlertTriangle, Building2, Calendar as CalendarIcon, CheckCircle2, CircleHelp, FileText, Handshake, Mail, Plus, RefreshCw, Search, Sparkles, User, X } from 'lucide-react';
 import { Calendar as DateCalendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { PageGuide } from '@/components/PageGuide';
 import { useCreatePartner, usePartnersOverview, useRenewPartnerMOU } from '@/hooks/usePartners';
 import { normalizePartnerStatus } from '@/services/partners';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
-import '../../components/PageGuide.css';
 import '../notifications.css';
 import './PartnersMousPage.css';
 
@@ -161,7 +160,6 @@ export function PartnersMousPage({ token, roles = [] }) {
     () => window.localStorage.getItem(PARTNERS_GUIDE_KEY) === 'true',
   );
   const [guideStep, setGuideStep] = useState(0);
-  const [spotlightRect, setSpotlightRect] = useState(null);
   const guideTriggerRef = useRef(null);
   const canManagePartner = roles.includes('ROLE_ADMINISTRATOR')
     || roles.includes('ROLE_DEPARTMENT_COORDINATOR');
@@ -185,61 +183,10 @@ export function PartnersMousPage({ token, roles = [] }) {
       partner.notes,
     ].some((value) => value?.toLowerCase().includes(normalizedSearch));
   }) ?? [];
-  useLayoutEffect(() => {
-    if (!guideOpen) return undefined;
-
-    const target = document.querySelector(guideSteps[guideStep].target);
-    if (!target) return undefined;
-
-    target.scrollIntoView?.({ block: 'center', inline: 'nearest' });
-
-    const updateSpotlight = () => {
-      const bounds = target.getBoundingClientRect();
-      const left = Math.min(Math.max(8, bounds.left - 7), window.innerWidth - 16);
-      const top = Math.min(Math.max(8, bounds.top - 7), window.innerHeight - 16);
-      const right = Math.max(left + 1, Math.min(window.innerWidth - 8, bounds.right + 7));
-      const bottom = Math.max(top + 1, Math.min(window.innerHeight - 8, bounds.bottom + 7));
-      const popoverWidth = Math.max(1, Math.min(380, window.innerWidth - 32));
-      const popoverHeight = 230;
-
-      setSpotlightRect({
-        left,
-        top,
-        right,
-        bottom,
-        viewportWidth: window.innerWidth,
-        viewportHeight: window.innerHeight,
-        popoverLeft: Math.min(
-          Math.max(16, left),
-          Math.max(16, window.innerWidth - popoverWidth - 16),
-        ),
-        popoverTop: bottom + popoverHeight + 16 <= window.innerHeight
-          ? bottom + 16
-          : Math.max(16, top - popoverHeight - 16),
-        popoverWidth,
-      });
-    };
-
-    updateSpotlight();
-    window.addEventListener('resize', updateSpotlight);
-    document.addEventListener('scroll', updateSpotlight, true);
-    return () => {
-      window.removeEventListener('resize', updateSpotlight);
-      document.removeEventListener('scroll', updateSpotlight, true);
-    };
-  }, [guideOpen, guideStep, guideSteps]);
-
-  useEffect(() => {
-    if (guideOpen && spotlightRect) {
-      document.querySelector('.page-guide__next')?.focus();
-    }
-  }, [guideOpen, guideStep, spotlightRect]);
-
   function closeGuide() {
     window.localStorage.setItem(PARTNERS_GUIDE_KEY, 'true');
     setGuideDismissed(true);
     setGuideOpen(false);
-    setSpotlightRect(null);
     guideTriggerRef.current?.focus();
   }
 
@@ -327,7 +274,7 @@ export function PartnersMousPage({ token, roles = [] }) {
               ref={guideTriggerRef}
               type="button"
               aria-label="How to use this page"
-              className={`inbox-hero-guide-trigger${guideDismissed ? ' is-compact' : ''}`}
+              className={`inbox-hero-guide-trigger partners-hero-guide-trigger${guideDismissed ? ' is-compact' : ''}`}
               onClick={openGuide}
             >
               <CircleHelp size={15} aria-hidden="true" />
@@ -1224,115 +1171,18 @@ export function PartnersMousPage({ token, roles = [] }) {
           </div>
         </div>
       )}
-      {guideOpen && spotlightRect && createPortal(
-        <div className="page-guide" aria-label="Partners and MOUs guide">
-          <div
-            className="page-guide__shade"
-            style={{ top: 0, left: 0, width: spotlightRect.viewportWidth, height: spotlightRect.top }}
-            aria-hidden="true"
-          />
-          <div
-            className="page-guide__shade"
-            style={{
-              top: spotlightRect.top,
-              left: 0,
-              width: spotlightRect.left,
-              height: spotlightRect.bottom - spotlightRect.top,
-            }}
-            aria-hidden="true"
-          />
-          <div
-            className="page-guide__shade"
-            style={{
-              top: spotlightRect.top,
-              left: spotlightRect.right,
-              width: spotlightRect.viewportWidth - spotlightRect.right,
-              height: spotlightRect.bottom - spotlightRect.top,
-            }}
-            aria-hidden="true"
-          />
-          <div
-            className="page-guide__shade"
-            style={{
-              top: spotlightRect.bottom,
-              left: 0,
-              width: spotlightRect.viewportWidth,
-              height: spotlightRect.viewportHeight - spotlightRect.bottom,
-            }}
-            aria-hidden="true"
-          />
-          <div
-            className="page-guide__spotlight"
-            style={{
-              top: spotlightRect.top,
-              left: spotlightRect.left,
-              width: spotlightRect.right - spotlightRect.left,
-              height: spotlightRect.bottom - spotlightRect.top,
-            }}
-            aria-hidden="true"
-          />
-          <section
-            className="page-guide__card"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="partners-guide-title"
-            aria-describedby="partners-guide-description"
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                closeGuide();
-                return;
-              }
-              if (event.key !== 'Tab') return;
-
-              const controls = Array.from(
-                event.currentTarget.querySelectorAll('button:not(:disabled)'),
-              );
-              const first = controls[0];
-              const last = controls[controls.length - 1];
-              if (event.shiftKey && document.activeElement === first) {
-                event.preventDefault();
-                last.focus();
-              } else if (!event.shiftKey && document.activeElement === last) {
-                event.preventDefault();
-                first.focus();
-              }
-            }}
-            style={{
-              top: spotlightRect.popoverTop,
-              left: spotlightRect.popoverLeft,
-              width: spotlightRect.popoverWidth,
-            }}
-          >
-            <header className="page-guide__header">
-              <span>PARTNERS GUIDE · {guideStep + 1} OF {guideSteps.length}</span>
-              <button type="button" onClick={closeGuide} aria-label="Close partners guide">
-                <X size={16} aria-hidden="true" />
-              </button>
-            </header>
-            <h2 id="partners-guide-title">{guideSteps[guideStep].title}</h2>
-            <p id="partners-guide-description">{guideSteps[guideStep].description}</p>
-            <footer>
-              <button type="button" className="page-guide__skip" onClick={closeGuide}>
-                Skip guide
-              </button>
-              <div>
-                <button
-                  type="button"
-                  className="page-guide__back"
-                  onClick={() => moveGuide(-1)}
-                  disabled={guideStep === 0}
-                >
-                  <ArrowLeft size={14} aria-hidden="true" />Back
-                </button>
-                <button type="button" className="page-guide__next" onClick={() => moveGuide(1)}>
-                  {guideStep === guideSteps.length - 1 ? 'Finish' : 'Next'}
-                  {guideStep < guideSteps.length - 1 && <ArrowRight size={14} aria-hidden="true" />}
-                </button>
-              </div>
-            </footer>
-          </section>
-        </div>,
-        document.body,
+      {guideOpen && (
+        <PageGuide
+          stepIndex={guideStep}
+          steps={guideSteps}
+          label="Partners and MOUs guide"
+          stepLabel="PARTNERS GUIDE"
+          titleId="partners-guide-title"
+          descriptionId="partners-guide-description"
+          closeLabel="Close partners guide"
+          onClose={closeGuide}
+          onMove={moveGuide}
+        />
       )}
     </div>
   );
