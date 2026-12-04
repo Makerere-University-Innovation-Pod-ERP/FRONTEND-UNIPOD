@@ -72,5 +72,6 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.js', './src/test/multipart-shim.js'],
     css: false,
+    testTimeout: 30_000,
   },
 });

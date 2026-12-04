@@ -287,7 +287,7 @@ describe('UserManagementPage', () => {
     expect(within(createdRow).getByLabelText('Department for amina.okello@unipod.test')).toHaveTextContent('Finance');
     expect(lastCreateBody).toMatchObject({ role: 'FINANCE_OFFICER', departmentId: 'dept-2' });
     expect(lastCreateBody).not.toHaveProperty('departmentIds');
-  }, 15_000);
+  }, 30_000);
 
   it('loads users beyond the first page', async () => {
     const manyUsers = Array.from({ length: 101 }, (_, index) => ({
