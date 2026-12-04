@@ -100,14 +100,34 @@ describe('RulesManagerPage', () => {
     expect(within(dialog).getByText(revisedWording)).toBeInTheDocument();
   });
 
-  it('retires a published rule', async () => {
+  it('asks for confirmation before retiring a published rule', async () => {
     const user = userEvent.setup();
     renderPage();
 
     const row = await screen.findByRole('row', { name: /good-faith participation/i });
     await user.click(within(row).getByRole('button', { name: /retire/i }));
 
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText(/good-faith participation/i)).toBeInTheDocument();
+    expect(within(row).getByText('Published')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: /confirm retire/i }));
+
     expect(await within(row).findByText('Draft')).toBeInTheDocument();
+  });
+
+  it('keeps a rule published when retirement is cancelled', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const row = await screen.findByRole('row', { name: /good-faith participation/i });
+    await user.click(within(row).getByRole('button', { name: /retire/i }));
+
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(within(dialog).getByRole('button', { name: /keep published/i }));
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(within(row).getByText('Published')).toBeInTheDocument();
   });
 
   it('previews a rule the way submitters and reviewers will see it', async () => {

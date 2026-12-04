@@ -1,9 +1,17 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Eye, Plus, Radio, X } from 'lucide-react';
+import { Eye, LoaderCircle, Plus, Radio, X } from 'lucide-react';
 import { backendApi } from '@/services/backend-api';
 import { useCreateRule, useRetireRule, useRules, useUpdateRule } from '@/hooks/useRules';
 import { RulesAcceptance } from '@/components/RulesAcceptance';
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 const EMPTY_FORM = { title: '', body: '', scope: 'GENERAL', scopeId: '', mustAccept: false, published: false };
 
@@ -36,10 +44,23 @@ export function RulesManagerPage({ token }) {
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [previewId, setPreviewId] = useState(null);
+  const [retireTargetId, setRetireTargetId] = useState(null);
 
   const rules = rulesQuery.data ?? [];
   const sectors = sectorsQuery.data ?? [];
   const previewRule = rules.find((rule) => rule.id === previewId);
+  const retireTarget = rules.find((rule) => rule.id === retireTargetId);
+
+  async function confirmRetire() {
+    if (!retireTargetId) return;
+    try {
+      await retireRule.mutateAsync(retireTargetId);
+    } catch {
+      // ErrorBanner above surfaces the mutation error
+    } finally {
+      setRetireTargetId(null);
+    }
+  }
 
   function set(field) {
     return (event) => setForm((prev) => ({ ...prev, [field]: event.target.type === 'checkbox' ? event.target.checked : event.target.value }));
@@ -168,7 +189,7 @@ export function RulesManagerPage({ token }) {
                     <button type="button" className="btn tx-ghost" onClick={() => setPreviewId(rule.id)}><Eye size={13} />Preview</button>
                     <button type="button" className="btn tx-ghost" onClick={() => startEdit(rule)}>Edit</button>
                     {rule.published ? (
-                      <button type="button" className="btn tx-ghost" disabled={retireRule.isPending} onClick={() => retireRule.mutateAsync(rule.id).catch(() => {})}>Retire</button>
+                      <button type="button" className="btn tx-ghost" disabled={retireRule.isPending} onClick={() => setRetireTargetId(rule.id)}>Retire</button>
                     ) : (
                       <button type="button" className="btn tx-ghost" disabled={updateRule.isPending} onClick={() => updateRule.mutateAsync({ id: rule.id, published: true }).catch(() => {})}>
                         <Radio size={13} />Publish
@@ -185,6 +206,33 @@ export function RulesManagerPage({ token }) {
           </table>
         </div>
       </section>
+
+      <AlertDialog
+        open={Boolean(retireTargetId)}
+        onOpenChange={(open) => {
+          if (!open && !retireRule.isPending) setRetireTargetId(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Retire this rule?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {retireTarget
+                ? `"${retireTarget.title}" will stop being shown anywhere it's currently required or referenced. This can't be undone — republish it as a new draft if needed later.`
+                : "This rule will stop being shown anywhere it's currently required or referenced."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <button type="button" className="btn btn-outline" disabled={retireRule.isPending} onClick={() => setRetireTargetId(null)}>
+              Keep published
+            </button>
+            <button type="button" className="btn btn-primary" disabled={retireRule.isPending} onClick={() => void confirmRetire()}>
+              {retireRule.isPending ? <LoaderCircle size={14} className="spin" /> : null}
+              Confirm retire
+            </button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {previewRule && (
         <div role="dialog" aria-modal="true" className="ops-modal-overlay" onClick={() => setPreviewId(null)}>
