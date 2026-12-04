@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -25,7 +25,36 @@ function renderPage(route = '/finance/invoices') {
   );
 }
 
+beforeEach(() => {
+  window.localStorage.setItem('finance-invoices-guide-dismissed', 'true');
+});
+
 describe('PriceListsInvoicesPage', () => {
+  it('shows the shared finance hero and a first-visit invoice walkthrough', async () => {
+    const user = userEvent.setup();
+    window.localStorage.removeItem('finance-invoices-guide-dismissed');
+
+    renderPage();
+
+    expect(await screen.findByRole('heading', { name: 'Price Lists & Invoices' })).toBeInTheDocument();
+    expect(screen.getByText('FINANCE · BILLING & RECEIPTS')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Refresh data or open this guide' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('heading', { name: 'Read the finance snapshot' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('heading', { name: 'Check authorised service rates' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('heading', { name: 'Review payments and issue receipts' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Finish' }));
+
+    expect(window.localStorage.getItem('finance-invoices-guide-dismissed')).toBe('true');
+    await user.click(screen.getByRole('button', { name: 'How to use this page' }));
+    expect(await screen.findByRole('heading', { name: 'Refresh data or open this guide' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Close invoices guide' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('shows backend load failures with a retry instead of a blank finance screen', async () => {
     server.use(
       http.get(`${API_BASE_URL}/finance/summary`, () =>
@@ -55,10 +84,10 @@ describe('PriceListsInvoicesPage', () => {
   it('renders page eyebrow, title, and subtitle matching the design', async () => {
     renderPage();
 
-    expect(await screen.findByText('FINANCE')).toBeInTheDocument();
+    expect(await screen.findByText('FINANCE · BILLING & RECEIPTS')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: /price lists & invoices/i })).toBeInTheDocument();
     expect(
-      screen.getByText(/invoice status, payment verification and collected income\./i),
+      screen.getByText(/authorised service charges, verification queue and receipts\./i),
     ).toBeInTheDocument();
   });
 
@@ -85,6 +114,27 @@ describe('PriceListsInvoicesPage', () => {
     expect(priceList.getByText('Facility booking — half day')).toBeInTheDocument();
     expect(priceList.getByText('UGX 40,000')).toBeInTheDocument();
     expect(screen.queryByText('No authorised price list is currently published.')).not.toBeInTheDocument();
+  });
+
+  it('opens accessible rate details when a price-list service is selected', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const rateButton = await screen.findByRole('button', {
+      name: /view details for Facility booking — half day/i,
+    });
+    await user.click(rateButton);
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Facility booking — half day',
+    });
+    expect(within(dialog).getByText('UGX 40,000')).toBeInTheDocument();
+    expect(within(dialog).getByText('per session')).toBeInTheDocument();
+    expect(within(dialog).getByText('No additional service details are available for this rate.')).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Facility booking — half day' })).not.toBeInTheDocument();
+    expect(rateButton).toHaveFocus();
   });
 
   it('renders the invoices returned by the finance API', async () => {

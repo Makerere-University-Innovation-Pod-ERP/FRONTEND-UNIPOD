@@ -15,8 +15,21 @@ import {
   Building2,
   AlertCircle,
 } from 'lucide-react';
+import { accountFullName, useMe } from '@/hooks/useMe';
 import { useFinanceOverview } from '@/hooks/useOverview';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
+
+/**
+ * Replaces the name in a backend greeting ("Good morning, Daniel.") with the
+ * signed-in account's full name, while keeping the backend's salutation.
+ */
+function greetingWithFullName(greeting, fullName) {
+  const name = fullName.trim();
+  if (!name) return greeting;
+  const comma = greeting.indexOf(',');
+  if (comma === -1) return `${greeting.replace(/[.\s]+$/, '')}, ${name}.`;
+  return `${greeting.slice(0, comma + 1)} ${name}.`;
+}
 
 /**
  * Finance Officer - Overview Page
@@ -26,6 +39,7 @@ import { LoadingSkeleton } from '@/components/LoadingSkeleton';
  */
 export function FinanceOverviewPage({ token, onUnauthorized }) {
   const { data: overview, isLoading, isError, error, refetch } = useFinanceOverview(token);
+  const { data: me } = useMe(token);
 
   // Modal interaction states
   const [selectedAttentionItem, setSelectedAttentionItem] = useState(null);
@@ -63,6 +77,9 @@ export function FinanceOverviewPage({ token, onUnauthorized }) {
     facilities = [],
     recentActivities = [],
   } = overview || {};
+  const greetingText = greetingWithFullName(greeting, accountFullName(me));
+  const maxIncomeBarValue = Math.max(0, ...(income.bars ?? []).map((bar) => bar.value));
+  const hasRawIncomeBarValues = maxIncomeBarValue > 100;
 
   // Render metric icon dynamically based on card spec
   const renderMetricIcon = (iconName, variant) => {
@@ -146,7 +163,7 @@ export function FinanceOverviewPage({ token, onUnauthorized }) {
             lineHeight: 1.15,
           }}
         >
-          {greeting}
+          {greetingText}
         </h1>
         <p style={{ color: 'var(--muted)', fontSize: '13px', margin: 0, fontWeight: 400 }}>
           {subtitle}
@@ -362,116 +379,115 @@ export function FinanceOverviewPage({ token, onUnauthorized }) {
       <section aria-label="Financials, Facilities, and Activity" className="overview-bottom-grid">
         {/* Card 1: Income (month to date) */}
         <div
-          className="overview-panel-card"
-          style={{ cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+          className="overview-panel-card finance-insight-card finance-income-card"
+          role="button"
+          tabIndex={0}
           onClick={() => setShowIncomeModal(true)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              setShowIncomeModal(true);
+            }
+          }}
           title="Click to view detailed invoices breakdown"
         >
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-              <h2 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--ink)', margin: 0 }}>
-                Income (month to date)
-              </h2>
-              <DollarSign size={16} style={{ color: 'var(--green)' }} />
+          <div className="finance-insight-heading">
+            <div>
+              <span className="finance-insight-kicker">FINANCE SNAPSHOT</span>
+              <h2 id="finance-income-title">Income this month</h2>
             </div>
-
-            <div
-              style={{
-                fontSize: '26px',
-                fontWeight: 700,
-                color: 'var(--ink)',
-                letterSpacing: '-0.02em',
-                margin: '8px 0 18px',
-              }}
-            >
-              {income.amountFormatted}
-            </div>
-
-            {/* Mini Bar Chart */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'flex-end',
-                gap: '8px',
-                height: '70px',
-                paddingBottom: '4px',
-              }}
-            >
-              {income.bars?.map((bar, idx) => (
-                <div
-                  key={idx}
-                  style={{
-                    flex: 1,
-                    height: `${bar.value}%`,
-                    backgroundColor: bar.color,
-                    borderRadius: '4px',
-                    transition: 'transform .12s ease',
-                  }}
-                  title={`${bar.label}: ${bar.value}% volume`}
-                />
-              ))}
-            </div>
+            <span className="finance-insight-icon finance-insight-icon--income" aria-hidden="true">
+              <DollarSign size={19} />
+            </span>
           </div>
 
-          <div style={{ fontSize: '12px', color: 'var(--muted)', marginTop: '14px', fontWeight: 500 }}>
+          <div className="finance-income-total">
+            <span className="finance-income-amount">
+              {income.amountFormatted}
+            </span>
+            <span className="finance-income-period">MONTH TO DATE</span>
+          </div>
+
+          <div className="finance-income-chart" role="img" aria-label="Income volume by week">
+            {income.bars?.map((bar, idx) => {
+              const value = Math.max(0, bar.value);
+              const height = hasRawIncomeBarValues
+                ? (value / maxIncomeBarValue) * 100
+                : Math.min(value, 100);
+
+              return (
+                <span className="finance-income-column" key={idx} title={
+                  hasRawIncomeBarValues
+                    ? `${bar.label}: ${bar.value.toLocaleString()} volume`
+                    : `${bar.label}: ${bar.value}% volume`
+                }>
+                  <span className="finance-income-column-track">
+                    <span
+                      className={[
+                        'finance-income-bar',
+                        height === 0 ? 'finance-income-bar--empty' : '',
+                        bar.label.toLowerCase() === 'current' ? 'finance-income-bar--current' : '',
+                      ].filter(Boolean).join(' ')}
+                      style={{ height: `${height}%` }}
+                    />
+                  </span>
+                  <span className="finance-income-column-label">{bar.label}</span>
+                </span>
+              );
+            })}
+          </div>
+
+          <div className="finance-insight-footer">
             {income.subtext}
+            <span className="finance-insight-link">View breakdown <ArrowRight size={14} /></span>
           </div>
         </div>
 
         {/* Card 2: Facilities right now */}
-        <div className="overview-panel-card">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-            <h2 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--ink)', margin: 0 }}>
-              Facilities right now
-            </h2>
-            <Building2 size={16} style={{ color: 'var(--muted)' }} />
+        <div className="overview-panel-card finance-insight-card finance-facilities-card">
+          <div className="finance-insight-heading">
+            <div>
+              <span className="finance-insight-kicker">SPACE & CAPACITY</span>
+              <h2>Facilities right now</h2>
+            </div>
+            <span className="finance-insight-icon" aria-hidden="true">
+              <Building2 size={19} />
+            </span>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            {facilities.map((facility) => (
-              <div
-                key={facility.id}
-                onClick={() => setSelectedFacility(facility)}
-                style={{ cursor: 'pointer' }}
-                title="Click to view facility bookings"
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    fontSize: '12px',
-                    marginBottom: '5px',
-                  }}
-                >
-                  <span style={{ fontWeight: 600, color: 'var(--ink)' }}>{facility.name}</span>
-                  <span style={{ color: 'var(--muted)' }}>
-                    {facility.bookings} {facility.bookings === 1 ? 'booking' : 'bookings'}
-                  </span>
-                </div>
+          <div className="finance-facility-list">
+            {facilities.map((facility) => {
+              const percentage = Math.min(100, Math.max(0, facility.percentage));
 
-                {/* Progress bar */}
-                <div
-                  style={{
-                    width: '100%',
-                    height: 5,
-                    borderRadius: 9999,
-                    background: 'var(--surface-raised)',
-                    overflow: 'hidden',
-                  }}
+              return (
+                <button
+                  type="button"
+                  className="finance-facility-row"
+                  key={facility.id}
+                  onClick={() => setSelectedFacility(facility)}
+                  title={`Click to view ${facility.name} bookings`}
                 >
-                  <div
-                    style={{
-                      height: '100%',
-                      width: `${facility.percentage}%`,
-                      background: facility.percentage > 0 ? 'var(--green)' : 'transparent',
-                      borderRadius: 9999,
-                      transition: 'width .2s ease',
-                    }}
-                  />
-                </div>
-              </div>
-            ))}
+                  <span className="finance-facility-row-heading">
+                    <span className="finance-facility-name">{facility.name}</span>
+                    <span className="finance-facility-bookings">
+                      {facility.bookings} {facility.bookings === 1 ? 'booking' : 'bookings'}
+                    </span>
+                  </span>
+                  <span className="finance-facility-progress">
+                    <span
+                      className="finance-facility-progress-value"
+                      role="progressbar"
+                      aria-label={`${facility.name} capacity used`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={percentage}
+                      style={{ width: `${percentage}%` }}
+                    />
+                  </span>
+                  <span className="finance-facility-caption">{percentage}% capacity used</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
