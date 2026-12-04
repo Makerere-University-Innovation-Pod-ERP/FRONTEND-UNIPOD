@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { PageGuide, usePageGuide } from '@/components/PageGuide';
+import { PageHeroBanner } from '@/components/PageHeroBanner';
 import { useChangesView, useSaveChangeRequest } from '@/hooks/useCoordinator';
 import { ApiError } from '@/services/api-client';
 import { formatDate, formatStage } from '@/lib/presentation';
@@ -104,44 +105,51 @@ export function CoordinatorChangesPage({ token, onUnauthorized }) {
 
   return (
     <div className="live-page page-enter">
-      <div className="live-page-heading">
-        <div>
-          <p className="eyebrow">COORDINATOR · ASK FOR CHANGES</p>
-          <h1>Improvement request.</h1>
-          <p>What the applicant needs to change, and when the improved version is expected.</p>
-        </div>
-        <div className="heading-actions">
-          <TooltipProvider delayDuration={0}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  ref={guide.triggerRef}
-                  type="button"
-                  aria-label="How to use this page"
-                  className={`btn btn-outline coordinator-guide-trigger${guide.dismissed ? ' is-compact' : ''}`}
-                  onClick={guide.openGuide}
+      <PageHeroBanner
+        id="coordinator-changes-title"
+        className="coordinator-hero"
+        eyebrow="COORDINATOR · ASK FOR CHANGES"
+        title={<>Improvement <em>request.</em></>}
+        description="What the applicant needs to change, and when the improved version is expected."
+        metaPrimary={data?.brief ? `v${data.brief.versions} · ${formatStage(data.brief.stage)}` : 'Change request'}
+        metaSecondary={data?.brief?.submitterName ? `Applicant: ${data.brief.submitterName}` : 'Specify required improvements & deadline'}
+        icon={CalendarClock}
+        statValue={data?.refinement?.changes?.length ?? data?.suggestedChanges?.length ?? '—'}
+        statLabel="requested changes"
+        actions={(
+          <>
+            <TooltipProvider delayDuration={0}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    ref={guide.triggerRef}
+                    type="button"
+                    aria-label="How to use this page"
+                    className={`btn btn-outline inbox-hero-guide-trigger${guide.dismissed ? ' is-compact' : ''}`}
+                    onClick={guide.openGuide}
+                  >
+                    <CircleHelp size={15} aria-hidden="true" />
+                    <span className="guide-trigger-label">How to use this page</span>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent
+                  className="page-guide-trigger-tooltip"
+                  side="bottom"
+                  align="start"
+                  sideOffset={8}
+                  collisionPadding={12}
                 >
-                  <CircleHelp size={15} aria-hidden="true" />
-                  <span className="guide-trigger-label">How to use this page</span>
-                </button>
-              </TooltipTrigger>
-              <TooltipContent
-                className="page-guide-trigger-tooltip"
-                side="bottom"
-                align="start"
-                sideOffset={8}
-                collisionPadding={12}
-              >
-                Open a guided walkthrough of reviewing a brief and writing its improvement request.
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-          <Link className="btn btn-outline" to="/coordinator/improvements">
-            <ArrowLeft size={15} aria-hidden="true" />
-            Back to Ideas Being Improved
-          </Link>
-        </div>
-      </div>
+                  Open a guided walkthrough of reviewing a brief and writing its improvement request.
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+            <Link className="btn btn-outline" to="/coordinator/improvements">
+              <ArrowLeft size={15} aria-hidden="true" />
+              Back to Ideas Being Improved
+            </Link>
+          </>
+        )}
+      />
 
       {isLoading && (
         <LoadingSkeleton label="Loading the improvement request…" variant="detail" />

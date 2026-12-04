@@ -37,6 +37,7 @@ describe('CoordinatorDecisionPage', () => {
 
   it('summarises every reviewer choice and their written comment', async () => {
     renderDecision();
+    expect(screen.getByRole('region', { name: /record the decision/i })).toHaveClass('inbox-hero', 'coordinator-hero');
     expect(await screen.findByText('Amina Ssemanda')).toBeInTheDocument();
     expect(screen.getByText('Daniel Kato')).toBeInTheDocument();
     expect(screen.getByText('Recommended')).toBeInTheDocument();

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { PageGuide, usePageGuide } from '@/components/PageGuide';
+import { PageHeroBanner } from '@/components/PageHeroBanner';
 import { useImprovementQueue } from '@/hooks/useCoordinator';
 import { ApiError } from '@/services/api-client';
 import { formatDate } from '@/lib/presentation';
@@ -105,13 +106,18 @@ export function CoordinatorImprovementsPage({ token, onUnauthorized }) {
 
   return (
     <div className="live-page page-enter">
-      <div className="live-page-heading">
-        <div>
-          <p className="eyebrow">COORDINATOR � REFINEMENT</p>
-          <h1>Ideas being improved.</h1>
-          <p>Briefs waiting on an improved version from the submitter.</p>
-        </div>
-        <div className="heading-actions">
+      <PageHeroBanner
+        id="coordinator-improvements-title"
+        className="coordinator-hero"
+        eyebrow="COORDINATOR · REFINEMENT"
+        title={<>Ideas being <em>improved.</em></>}
+        description="Briefs waiting on an improved version from the submitter."
+        metaPrimary={isLoading ? 'Loading queue' : `${cases.length} awaiting improvement`}
+        metaSecondary={`${overdueCount} overdue · ${dueSoonCount} due within 7 days`}
+        icon={CalendarClock}
+        statValue={isLoading ? '—' : cases.length}
+        statLabel="in refinement"
+        actions={(
           <TooltipProvider delayDuration={0}>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -119,7 +125,7 @@ export function CoordinatorImprovementsPage({ token, onUnauthorized }) {
                   ref={guide.triggerRef}
                   type="button"
                   aria-label="How to use this page"
-                  className={`btn btn-outline coordinator-guide-trigger${guide.dismissed ? ' is-compact' : ''}`}
+                  className={`btn btn-outline inbox-hero-guide-trigger${guide.dismissed ? ' is-compact' : ''}`}
                   onClick={guide.openGuide}
                 >
                   <CircleHelp size={15} aria-hidden="true" />
@@ -137,8 +143,8 @@ export function CoordinatorImprovementsPage({ token, onUnauthorized }) {
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
-        </div>
-      </div>
+        )}
+      />
 
       {error && !unauthorized && (
         <div className="api-error api-error-banner" role="alert">

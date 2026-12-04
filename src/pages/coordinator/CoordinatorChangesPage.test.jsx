@@ -54,6 +54,7 @@ function renderChanges(id = 'IH-26029') {
 describe('CoordinatorChangesPage — recorded request', () => {
   it('shows the brief summary with applicant, version and status', async () => {
     renderChanges();
+    expect(screen.getByRole('region', { name: /improvement request/i })).toHaveClass('inbox-hero', 'coordinator-hero');
     expect(await screen.findByText('Maternal Health Follow-up Platform')).toBeInTheDocument();
     expect(screen.getByText('IH-26029 · STU-2026-002')).toBeInTheDocument();
     expect(screen.getByText('Brian Ssekandi')).toBeInTheDocument();

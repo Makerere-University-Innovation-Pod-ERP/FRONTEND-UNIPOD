@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { PageGuide, usePageGuide } from '@/components/PageGuide';
+import { PageHeroBanner } from '@/components/PageHeroBanner';
 import { useRecordVersion, useVersionsView } from '@/hooks/useCoordinator';
 import { ApiError } from '@/services/api-client';
 import { formatDate, formatStage } from '@/lib/presentation';
@@ -95,44 +96,51 @@ export function CoordinatorVersionsPage({ token, onUnauthorized }) {
 
   return (
     <div className="live-page page-enter">
-      <div className="live-page-heading">
-        <div>
-          <p className="eyebrow">COORDINATOR · IMPROVED VERSION</p>
-          <h1>Versions and resubmission.</h1>
-          <p>Compare what changed, record the improved version, and send it back to review.</p>
-        </div>
-        <div className="heading-actions">
-          <TooltipProvider delayDuration={0}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  ref={guide.triggerRef}
-                  type="button"
-                  aria-label="How to use this page"
-                  className={`btn btn-outline coordinator-guide-trigger${guide.dismissed ? ' is-compact' : ''}`}
-                  onClick={guide.openGuide}
+      <PageHeroBanner
+        id="coordinator-versions-title"
+        className="coordinator-hero"
+        eyebrow="COORDINATOR · IMPROVED VERSION"
+        title={<>Versions and <em>resubmission.</em></>}
+        description="Compare what changed, record the improved version, and send it back to review."
+        metaPrimary={data ? `${data.versions?.length ?? 0} versions on record` : 'Version history'}
+        metaSecondary={data?.brief ? `${data.brief.id} · ${formatStage(data.brief.stage)}` : 'Compare revisions & archive rounds'}
+        icon={History}
+        statValue={data ? `v${data.brief.versions}` : '—'}
+        statLabel="current version"
+        actions={(
+          <>
+            <TooltipProvider delayDuration={0}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    ref={guide.triggerRef}
+                    type="button"
+                    aria-label="How to use this page"
+                    className={`btn btn-outline inbox-hero-guide-trigger${guide.dismissed ? ' is-compact' : ''}`}
+                    onClick={guide.openGuide}
+                  >
+                    <CircleHelp size={15} aria-hidden="true" />
+                    <span className="guide-trigger-label">How to use this page</span>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent
+                  className="page-guide-trigger-tooltip"
+                  side="bottom"
+                  align="start"
+                  sideOffset={8}
+                  collisionPadding={12}
                 >
-                  <CircleHelp size={15} aria-hidden="true" />
-                  <span className="guide-trigger-label">How to use this page</span>
-                </button>
-              </TooltipTrigger>
-              <TooltipContent
-                className="page-guide-trigger-tooltip"
-                side="bottom"
-                align="start"
-                sideOffset={8}
-                collisionPadding={12}
-              >
-                Open a guided walkthrough of comparing versions and recording an improved version.
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-          <Link className="btn btn-outline" to={id ? `/coordinator/briefs/${id}/changes` : '/coordinator/improvements'}>
-            <ArrowLeft size={15} aria-hidden="true" />
-            Back to the request
-          </Link>
-        </div>
-      </div>
+                  Open a guided walkthrough of comparing versions and recording an improved version.
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+            <Link className="btn btn-outline" to={id ? `/coordinator/briefs/${id}/changes` : '/coordinator/improvements'}>
+              <ArrowLeft size={15} aria-hidden="true" />
+              Back to the request
+            </Link>
+          </>
+        )}
+      />
 
       {isLoading && (
         <LoadingSkeleton label="Loading the version history…" variant="detail" />

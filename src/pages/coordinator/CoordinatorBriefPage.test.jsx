@@ -52,6 +52,7 @@ describe('CoordinatorBriefPage', () => {
 
   it('shows the review progress line for the selected brief', async () => {
     renderPage();
+    expect(screen.getByRole('region', { name: /coordinator briefs/i })).toHaveClass('inbox-hero', 'coordinator-hero');
     expect(await screen.findByText('1 of 2 reviews done')).toBeInTheDocument();
   });
 

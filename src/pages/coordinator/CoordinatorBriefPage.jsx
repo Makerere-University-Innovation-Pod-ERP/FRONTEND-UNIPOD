@@ -16,9 +16,11 @@ import {
   LoaderCircle,
   RotateCw,
   UserPlus,
+  Workflow,
 } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { PageGuide, usePageGuide } from '@/components/PageGuide';
+import { PageHeroBanner } from '@/components/PageHeroBanner';
 import {
   useAssignReviewers,
   useCoordinatorBrief,
@@ -139,13 +141,18 @@ export function CoordinatorBriefPage({ token, onUnauthorized }) {
 
   return (
     <div className="live-page page-enter">
-      <div className="live-page-heading">
-        <div>
-          <p className="eyebrow">COORDINATOR � REVIEW QUEUE</p>
-          <h1>Coordinator briefs.</h1>
-          <p>Assign reviewers, follow review progress and take the next allowed step.</p>
-        </div>
-        <div className="heading-actions">
+      <PageHeroBanner
+        id="coordinator-briefs-title"
+        className="coordinator-hero"
+        eyebrow="COORDINATOR · REVIEW QUEUE"
+        title={<>Coordinator <em>briefs.</em></>}
+        description="Assign reviewers, follow review progress and take the next allowed step."
+        metaPrimary={briefsQuery.isLoading ? 'Loading briefs' : `${briefsQuery.data?.length ?? 0} briefs in queue`}
+        metaSecondary={`${visibleBriefs.length} shown · ${activeFilter.label}`}
+        icon={Workflow}
+        statValue={briefsQuery.isLoading ? '—' : (briefsQuery.data?.length ?? 0)}
+        statLabel="briefs in queue"
+        actions={(
           <TooltipProvider delayDuration={0}>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -153,7 +160,7 @@ export function CoordinatorBriefPage({ token, onUnauthorized }) {
                   ref={guide.triggerRef}
                   type="button"
                   aria-label="How to use this page"
-                  className={`btn btn-outline coordinator-guide-trigger${guide.dismissed ? ' is-compact' : ''}`}
+                  className={`btn btn-outline inbox-hero-guide-trigger${guide.dismissed ? ' is-compact' : ''}`}
                   onClick={guide.openGuide}
                 >
                   <CircleHelp size={15} aria-hidden="true" />
@@ -171,8 +178,8 @@ export function CoordinatorBriefPage({ token, onUnauthorized }) {
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
-        </div>
-      </div>
+        )}
+      />
 
       {briefsQuery.error && !unauthorized && (
         <div className="api-error api-error-banner" role="alert">

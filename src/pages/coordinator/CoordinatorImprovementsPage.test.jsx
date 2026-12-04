@@ -42,6 +42,7 @@ describe('CoordinatorImprovementsPage', () => {
 
   it('lists both refinement cases with applicant, dates and version', async () => {
     renderPage();
+    expect(screen.getByRole('region', { name: /ideas being improved/i })).toHaveClass('inbox-hero', 'coordinator-hero');
     expect(await screen.findByText('Maternal Health Follow-up Platform')).toBeInTheDocument();
     expect(screen.getByText('Inclusive Learning Audio Notes')).toBeInTheDocument();
     expect(screen.getByText('Brian Ssekandi')).toBeInTheDocument();

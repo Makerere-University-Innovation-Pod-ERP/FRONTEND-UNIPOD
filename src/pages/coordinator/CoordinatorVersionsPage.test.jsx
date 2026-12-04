@@ -46,6 +46,7 @@ beforeEach(() => {
 describe('CoordinatorVersionsPage — reading', () => {
   it('shows the brief summary and how many versions are on record', async () => {
     renderVersions();
+    expect(screen.getByRole('region', { name: /versions and resubmission/i })).toHaveClass('inbox-hero', 'coordinator-hero');
     expect(await screen.findByText('Maternal Health Follow-up Platform')).toBeInTheDocument();
     // The submitter's name and the version number also appear per-entry in
     // the version history further down the page — scope to the summary panel.
