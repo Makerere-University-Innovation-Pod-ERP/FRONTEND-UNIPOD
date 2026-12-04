@@ -1645,7 +1645,18 @@ export const handlers = [
     return HttpResponse.json(partners);
   }),
 
-  http.post(`${API_BASE_URL}/operations/partners/:id/renew`, async ({ params, request }) => {
+  http.post(`${API_BASE_URL}/operations/partners`, async ({ request }) => {
+    const body = await request.json();
+    const partner = {
+      id: `partner-${Date.now()}`,
+      status: 'Active',
+      ...body,
+    };
+    partners.push(partner);
+    return HttpResponse.json(partner, { status: 201 });
+  }),
+
+  http.put(`${API_BASE_URL}/operations/partners/:id/mou`, async ({ params, request }) => {
     const { id } = params;
     const body = await request.json();
     const index = partners.findIndex((p) => p.id === id);
@@ -1653,7 +1664,7 @@ export const handlers = [
 
     partners[index] = {
       ...partners[index],
-      renewalDate: body.renewalDate || '12 Nov 2027',
+      renewalDate: body.renewalDate,
       status: 'Active',
     };
     return HttpResponse.json(partners[index]);
