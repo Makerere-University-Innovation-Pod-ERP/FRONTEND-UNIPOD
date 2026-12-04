@@ -23,7 +23,7 @@ import {
   useDownloadPaymentProof,
   useDownloadInvoiceReceipt,
 } from '@/hooks/useInvoices';
-import { PageGuide } from '@/components/PageGuide';
+import { PageGuide, usePageGuide } from '@/components/PageGuide';
 import { invoicesApi } from '@/services/invoices';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
 import '../notifications.css';
@@ -84,14 +84,6 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
   const [invoiceToVerify, setInvoiceToVerify] = useState(null);
   const [selectedPriceItem, setSelectedPriceItem] = useState(null);
   const [rejectionReason, setRejectionReason] = useState('');
-  const [guideOpen, setGuideOpen] = useState(
-    () => window.localStorage.getItem(INVOICES_GUIDE_KEY) !== 'true',
-  );
-  const [guideDismissed, setGuideDismissed] = useState(
-    () => window.localStorage.getItem(INVOICES_GUIDE_KEY) === 'true',
-  );
-  const [guideStep, setGuideStep] = useState(0);
-  const guideTriggerRef = useRef(null);
   const priceItemTriggerRef = useRef(null);
   const priceItemCloseButtonRef = useRef(null);
   const linkedInvoiceId = searchParams.get('invoice');
@@ -122,6 +114,11 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
     invoices = [],
   } = overview || {};
   const guideSteps = overview ? INVOICES_GUIDE_STEPS : INVOICES_GUIDE_LOADING_STEPS;
+  const guide = usePageGuide({
+    storageKey: INVOICES_GUIDE_KEY,
+    steps: guideSteps,
+    ready: Boolean(overview),
+  });
   const totalInvoiceCount = overview
     ? metrics.find((metric) => metric.label === 'TOTAL INVOICES')?.value ?? invoices.length
     : null;
@@ -157,28 +154,6 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
       trigger?.focus();
     };
   }, [selectedPriceItem]);
-
-  function closeGuide() {
-    window.localStorage.setItem(INVOICES_GUIDE_KEY, 'true');
-    setGuideDismissed(true);
-    setGuideOpen(false);
-    guideTriggerRef.current?.focus();
-  }
-
-  function openGuide() {
-    setGuideStep(0);
-    setGuideOpen(true);
-  }
-
-  function moveGuide(direction) {
-    const nextStep = guideStep + direction;
-    if (nextStep < 0) return;
-    if (nextStep >= guideSteps.length) {
-      closeGuide();
-      return;
-    }
-    setGuideStep(nextStep);
-  }
 
   // Handle Verify Confirmation
   const handleConfirmVerify = async (invoiceId) => {
@@ -315,11 +290,11 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
           </div>
           <div className="inbox-hero-actions invoices-hero-actions" id="invoices-hero-actions">
             <button
-              ref={guideTriggerRef}
+              ref={guide.triggerRef}
               type="button"
               aria-label="How to use this page"
-              className={`inbox-hero-guide-trigger invoices-hero-guide-trigger${guideDismissed ? ' is-compact' : ''}`}
-              onClick={openGuide}
+              className={`inbox-hero-guide-trigger invoices-hero-guide-trigger${guide.dismissed ? ' is-compact' : ''}`}
+              onClick={guide.openGuide}
             >
               <CircleHelp size={15} aria-hidden="true" />
               <span className="guide-trigger-label">How to use this page</span>
@@ -939,19 +914,7 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
           </section>
         </div>
       )}
-      {guideOpen && (
-        <PageGuide
-          stepIndex={guideStep}
-          steps={guideSteps}
-          label="Finance invoices guide"
-          stepLabel="INVOICES GUIDE"
-          titleId="finance-invoices-guide-title"
-          descriptionId="finance-invoices-guide-description"
-          closeLabel="Close invoices guide"
-          onClose={closeGuide}
-          onMove={moveGuide}
-        />
-      )}
+      <PageGuide guide={guide} steps={guideSteps} label="Invoices" titleId="finance-invoices-guide-tour" />
     </div>
   );
 }
