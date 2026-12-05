@@ -33,8 +33,8 @@ const STAGES = ['DRAFT', 'SUBMITTED', 'IN_FACT_FINDING', 'IN_REVIEW', 'COMPLETED
 function stageIndex(stage) {
   if (STAGES.includes(stage)) return STAGES.indexOf(stage);
   if (stage === 'AWAITING_INFORMATION') return STAGES.indexOf('SUBMITTED');
-  if (stage === 'FORWARDED' || stage === 'RESUBMITTED') return STAGES.indexOf('IN_FACT_FINDING');
-  if (stage === 'READY_FOR_REVIEW' || stage === 'IMPROVEMENT_REQUESTED') return STAGES.indexOf('IN_REVIEW');
+  if (stage === 'FORWARDED') return STAGES.indexOf('IN_FACT_FINDING');
+  if (stage === 'READY_FOR_REVIEW' || stage === 'RESUBMITTED' || stage === 'IMPROVEMENT_REQUESTED') return STAGES.indexOf('IN_REVIEW');
   if (['CONFIRMED_AS_PROJECT', 'AWAITING_PAYMENT', 'IN_PROGRESS', 'CLOSED'].includes(stage)) {
     return STAGES.indexOf('COMPLETED');
   }
@@ -44,8 +44,8 @@ function stageIndex(stage) {
 function stageLabel(stage) {
   if (stage === 'DRAFT') return 'Draft';
   if (stage === 'SUBMITTED' || stage === 'AWAITING_INFORMATION') return 'Received';
-  if (stage === 'FORWARDED' || stage === 'IN_FACT_FINDING' || stage === 'RESUBMITTED') return 'Fact-finding';
-  if (stage === 'READY_FOR_REVIEW' || stage === 'IN_REVIEW' || stage === 'IMPROVEMENT_REQUESTED') return 'Under review';
+  if (stage === 'FORWARDED' || stage === 'IN_FACT_FINDING') return 'Fact-finding';
+  if (stage === 'READY_FOR_REVIEW' || stage === 'IN_REVIEW' || stage === 'RESUBMITTED' || stage === 'IMPROVEMENT_REQUESTED') return 'Under review';
   if (stage === 'COMPLETED' || stage === 'CONFIRMED_AS_PROJECT' || stage === 'AWAITING_PAYMENT' || stage === 'IN_PROGRESS') {
     return 'Decision';
   }

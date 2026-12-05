@@ -74,27 +74,35 @@ export const factFindingApi = {
   },
   caseFile: (token, id, signal) =>
     backendApi.caseFile(token, id, signal),
+  /**
+   * A newly forwarded case has to be moved into IN_FACT_FINDING before the
+   * backend will accept any check answers or improvement requests for it.
+   */
+  startFactFinding: async (token, id, caseFile) => {
+    const submission = caseFile?.submission;
+    if (!submission) throw new Error('The case could not be loaded.');
+    if (submission.stage !== 'FORWARDED') {
+      throw new Error('Only a newly forwarded case can start fact-finding.');
+    }
+    return backendApi.transition(token, id, {
+      to_stage: 'IN_FACT_FINDING',
+      version: submission.version,
+    });
+  },
   completeFactFinding: async (token, id, body) => {
     const check = await saveAnswers(token, id, body.answers);
     await backendApi.completeFactFinding(token, id, { version: check.version });
     return backendApi.caseFile(token, id);
   },
   /**
-   * The officer's "needs more information" outcome. Saving the answers starts
-   * the check, and the combined endpoint records the result and the refinement
-   * request in one transaction. A case still FORWARDED must first be moved into
-   * IN_FACT_FINDING, which the backend requires before it can be sent back.
+   * The officer's "needs more information" outcome. The combined endpoint
+   * records the result and the refinement request in one transaction, and the
+   * backend only accepts it while the case is IN_FACT_FINDING.
    */
   requestImprovement: async (token, id, body) => {
-    let caseFile = body.caseFile;
-    if (caseFile?.submission?.stage === 'FORWARDED') {
-      caseFile = await backendApi.transition(token, id, {
-        to_stage: 'IN_FACT_FINDING',
-        version: caseFile.submission.version,
-      });
-    }
+    const caseFile = body.caseFile;
     if (caseFile?.submission?.stage !== 'IN_FACT_FINDING') {
-      throw new Error('This case must be in fact-finding before requesting improvement.');
+      throw new Error('Start fact-finding before requesting improvement.');
     }
     const check = await saveAnswers(token, id, body.answers);
     if (check.version == null || caseFile.submission.version == null) {

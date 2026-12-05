@@ -283,7 +283,6 @@ export function BackendWorkspace({
         ] : []),
         ...(isFactFindingOfficer(session.roles) ? [
           { label: 'Fact-Finding', href: '/fact-finding/queue', icon: ClipboardList, badge: factFindingBadge },
-          { label: 'Department Queue', href: '/fact-finding/department', icon: ClipboardList },
         ] : []),
         ...(canReview ? [{ label: 'Reviews', href: '/reviewer/workspace', icon: Users, badge: reviewBadge }] : []),
         ...(isInnovationCoordinator(session.roles) ? [

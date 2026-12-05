@@ -103,11 +103,10 @@ export const COORDINATOR_TRANSITIONS = {
   READY_FOR_REVIEW: ['IN_REVIEW'],
   IN_REVIEW: ['CONFIRMED_AS_PROJECT', 'IMPROVEMENT_REQUESTED', 'CLOSED'],
   IMPROVEMENT_REQUESTED: ['RESUBMITTED'],
-  // "Resubmitted -> Fact-finding; Under review" (SRS 8.2) — both are valid
-  // next stops. This app routes a resubmission back through fact-finding
-  // first (IN_FACT_FINDING), the same re-check every first-time brief gets,
-  // rather than assuming the prior review panel still applies unchanged.
-  RESUBMITTED: ['IN_FACT_FINDING'],
+  // Resubmissions go back to the coordinator, not through fact-finding
+  // again: the backend only allows RESUBMITTED -> IN_REVIEW or
+  // IMPROVEMENT_REQUESTED.
+  RESUBMITTED: ['IN_REVIEW', 'IMPROVEMENT_REQUESTED'],
   CONFIRMED_AS_PROJECT: [],
   AWAITING_PAYMENT: [],
   IN_PROGRESS: [],
@@ -255,7 +254,7 @@ export function coordinatorNextStep(stage, panel) {
     case 'RESUBMITTED':
       return {
         kind: 'none',
-        note: 'An improved version has been received; fact-finding is checking it again.',
+        note: 'An improved version has been received; decide whether to resume review or ask for another improvement.',
       };
     case 'CONFIRMED_AS_PROJECT':
       return { kind: 'none', note: 'This brief has moved on to the responsible department.' };
