@@ -68,6 +68,7 @@ const COORDINATOR_BRIEF_GUIDE_STEPS = [
  */
 const DECISION_PRESENTATION = {
   pending: { label: 'Pending', Icon: CircleDashed },
+  submitted: { label: 'Submitted', Icon: CheckCircle2 },
   recommended: { label: 'Recommended', Icon: CheckCircle2 },
   changes_needed: { label: 'Changes needed', Icon: CircleAlert },
   not_recommended: { label: 'Not recommended', Icon: CircleSlash },
