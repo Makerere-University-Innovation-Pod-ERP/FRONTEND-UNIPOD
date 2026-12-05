@@ -12,7 +12,9 @@ import { submissions } from '@/mocks/fixtures/submissions';
 // Each mutating test below picks its own distinct case: the underlying
 // fixture is shared, mutable module state, and submitting a fact-finding
 // action for one case must not affect another test's selection.
-const queueItems = submissions.filter((item) => ['FORWARDED', 'IN_FACT_FINDING'].includes(item.stage));
+const inFactFindingCases = submissions.filter((item) => item.stage === 'IN_FACT_FINDING');
+const forwardedCases = submissions.filter((item) => item.stage === 'FORWARDED');
+const queueItems = [...inFactFindingCases, ...forwardedCases];
 
 function renderWorkspace() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -55,9 +57,26 @@ describe('FactFindingWorkspace', () => {
     expect(screen.getByText('Project brief')).toBeInTheDocument();
   });
 
+  it('starts fact-finding before showing the assessment actions', async () => {
+    const user = userEvent.setup();
+    const target = forwardedCases[0];
+    renderWorkspace();
+    await selectCase(user, target);
+
+    expect(screen.getByRole('button', { name: /start fact-finding/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /send to review/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /request improvement/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /start fact-finding/i }));
+
+    expect(await screen.findByText(/fact-finding started/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /send to review/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /request improvement/i })).toBeInTheDocument();
+  });
+
   it('sends a case to review', async () => {
     const user = userEvent.setup();
-    const target = queueItems[1];
+    const target = inFactFindingCases[1];
     renderWorkspace();
     await selectCase(user, target);
 
@@ -69,21 +88,9 @@ describe('FactFindingWorkspace', () => {
     expect(await screen.findByText(/recorded/i)).toBeInTheDocument();
   });
 
-  it('requests improvement with a note', async () => {
-    const user = userEvent.setup();
-    const target = queueItems[2];
-    renderWorkspace();
-    await selectCase(user, target);
-
-    await user.type(screen.getByPlaceholderText(/describe what's missing/i), 'Missing supporting evidence.');
-    await user.click(screen.getByRole('button', { name: /request improvement/i }));
-
-    expect(await screen.findByText(/recorded/i)).toBeInTheDocument();
-  });
-
   it('answers the four check questions and lets an all-clear case go to review', async () => {
     const user = userEvent.setup();
-    const target = queueItems[3];
+    const target = inFactFindingCases[0];
     renderWorkspace();
     await selectCase(user, target);
 
@@ -98,6 +105,18 @@ describe('FactFindingWorkspace', () => {
       await user.click(screen.getByRole('checkbox', { name: question }));
     }
     expect(screen.getByRole('button', { name: /request improvement/i })).toBeDisabled();
+  });
+
+  it('requests improvement with a note', async () => {
+    const user = userEvent.setup();
+    const target = inFactFindingCases[0];
+    renderWorkspace();
+    await selectCase(user, target);
+
+    await user.type(screen.getByPlaceholderText(/describe what's missing/i), 'Missing supporting evidence.');
+    await user.click(screen.getByRole('button', { name: /request improvement/i }));
+
+    expect(await screen.findByText(/recorded/i)).toBeInTheDocument();
   });
 });
 

@@ -11,6 +11,7 @@ import {
   useFactFindingCase,
   useCompleteFactFinding,
   useRequestImprovement,
+  useStartFactFinding,
 } from '@/hooks/useFactFinding';
 import { backendApi } from '@/services/backend-api';
 import { ApiError } from '@/services/api-client';
@@ -154,6 +155,7 @@ export function FactFindingWorkspace({ token, onUnauthorized }) {
 function AssessmentPanel({ token, id, onUnauthorized }) {
   const queryClient = useQueryClient();
   const { data: caseFile, isLoading, error } = useFactFindingCase(token, id);
+  const startFactFinding = useStartFactFinding(token, id);
   const completeFactFinding = useCompleteFactFinding(token, id);
   const requestImprovement = useRequestImprovement(token, id);
   const [today] = useState(() => formatDateInput(new Date()));
@@ -178,7 +180,10 @@ function AssessmentPanel({ token, id, onUnauthorized }) {
   if (!caseFile) return <section className="live-panel"><p className="live-empty">Select a case to begin.</p></section>;
 
   const { submission, documents, capabilities } = caseFile;
-  const busy = completeFactFinding.isPending || requestImprovement.isPending;
+  const stage = submission.stage;
+  const isInFactFinding = stage === 'IN_FACT_FINDING';
+  const canStartFactFinding = stage === 'FORWARDED';
+  const busy = startFactFinding.isPending || completeFactFinding.isPending || requestImprovement.isPending;
   const uncheckedQuestions = checklist.filter((question) => !question.checked);
   // "Needs more information requires at least one missing item or note" (F2).
   const canRequestImprovement = uncheckedQuestions.length > 0 || note.trim().length > 0;
@@ -271,63 +276,103 @@ function AssessmentPanel({ token, id, onUnauthorized }) {
           </ul>
         ) : <p className="live-empty">No documents have been added to this case.</p>}
       </div>
-      <div className="requirement-block" style={{ marginTop: 16 }}>
-        <h3 style={{ margin: '0 0 10px', fontSize: 11, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.08em' }}>Completeness check</h3>
-        <div className="checklist">
-          {checklist.map((question) => (
-            <label className="checklist-item" key={question.id}>
-              <input type="checkbox" checked={question.checked} onChange={() => toggleCheck(question.id)} />
-              <span className="checklist-item-body"><b>{question.label}</b></span>
-            </label>
-          ))}
-        </div>
-      </div>
-      <div id="fact-finding-next-action" className="next-action-card" style={{ marginTop: 16 }}>
-        <p className="form-section-title" style={{ margin: 0 }}>Next action</p>
-        <label className="form-field" style={{ margin: '8px 0 0' }}>Note anything missing <span className="field-note">Optional — filled in from the checklist above if left blank</span>
-          <textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Describe what's missing or unclear" />
-        </label>
-        <label className="form-field" style={{ margin: '8px 0 0' }}>Deadline for the applicant <span className="field-note">Required when requesting improvement</span>
-          <input type="date" min={today} value={dueDate} onChange={(event) => setDueDate(event.target.value)} />
-        </label>
-        {(completeFactFinding.isError || requestImprovement.isError) && (
-          <div className="api-error api-error-banner" role="alert">
-            <CircleAlert size={17} />
-            {(completeFactFinding.error ?? requestImprovement.error) instanceof Error
-              ? (completeFactFinding.error ?? requestImprovement.error).message
-              : 'Could not record this action.'}
+      {startFactFinding.isSuccess && startFactFinding.data?.submission?.id === submission.id && (
+        <p className="live-note" role="status">Fact-finding started.</p>
+      )}
+      {canStartFactFinding && (
+        <div id="fact-finding-next-action" className="next-action-card" style={{ marginTop: 16 }}>
+          <p className="form-section-title" style={{ margin: 0 }}>Next action</p>
+          <p className="live-empty" style={{ margin: '8px 0 0' }}>
+            This case has been forwarded but fact-finding has not started. Start the check before recording an outcome.
+          </p>
+          {startFactFinding.isError && (
+            <div className="api-error api-error-banner" role="alert">
+              <CircleAlert size={17} />
+              {startFactFinding.error instanceof Error ? startFactFinding.error.message : 'Could not start fact-finding.'}
+            </div>
+          )}
+          <div className="form-actions">
+            <button
+              className="btn btn-primary"
+              type="button"
+              disabled={busy}
+              onClick={() => void startFactFinding.mutateAsync(caseFile)}
+            >
+              {startFactFinding.isPending ? <LoaderCircle size={15} className="spin" /> : <FileCheck2 size={15} />}
+              Start fact-finding
+            </button>
           </div>
-        )}
-        {(completeFactFinding.isSuccess || requestImprovement.isSuccess) && <p className="live-note" role="status">Recorded.</p>}
-        <div className="form-actions">
-          <button
-            className="btn btn-outline"
-            type="button"
-            disabled={busy || !canRequestImprovement || !dueDate}
-            title={canRequestImprovement ? undefined : 'Tick what needs attention, or add a note, before requesting improvement.'}
-            onClick={() => void requestImprovement.mutateAsync({
-              caseFile,
-              answers: factFindingAnswers(),
-              guidanceNote: composedNote(),
-              dueDate,
-              requestedChanges: requestedChanges(),
-            })}
-          >
-            {requestImprovement.isPending ? <LoaderCircle size={15} className="spin" /> : <Undo2 size={15} />}
-            Request improvement
-          </button>
-          <button
-            className="btn btn-primary"
-            type="button"
-            disabled={busy || uncheckedQuestions.length > 0}
-            title={uncheckedQuestions.length ? 'Clear all four checks before sending the case to review.' : undefined}
-            onClick={() => void completeFactFinding.mutateAsync({ answers: factFindingAnswers() })}
-          >
-            {completeFactFinding.isPending ? <LoaderCircle size={15} className="spin" /> : <FileCheck2 size={15} />}
-            Send to review
-          </button>
         </div>
-      </div>
+      )}
+      {isInFactFinding && (
+        <>
+          <div className="requirement-block" style={{ marginTop: 16 }}>
+            <h3 style={{ margin: '0 0 10px', fontSize: 11, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.08em' }}>Completeness check</h3>
+            <div className="checklist">
+              {checklist.map((question) => (
+                <label className="checklist-item" key={question.id}>
+                  <input type="checkbox" checked={question.checked} onChange={() => toggleCheck(question.id)} />
+                  <span className="checklist-item-body"><b>{question.label}</b></span>
+                </label>
+              ))}
+            </div>
+          </div>
+          <div id="fact-finding-next-action" className="next-action-card" style={{ marginTop: 16 }}>
+            <p className="form-section-title" style={{ margin: 0 }}>Next action</p>
+            <label className="form-field" style={{ margin: '8px 0 0' }}>Note anything missing <span className="field-note">Optional — filled in from the checklist above if left blank</span>
+              <textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Describe what's missing or unclear" />
+            </label>
+            <label className="form-field" style={{ margin: '8px 0 0' }}>Deadline for the applicant <span className="field-note">Required when requesting improvement</span>
+              <input type="date" min={today} value={dueDate} onChange={(event) => setDueDate(event.target.value)} />
+            </label>
+            {(completeFactFinding.isError || requestImprovement.isError) && (
+              <div className="api-error api-error-banner" role="alert">
+                <CircleAlert size={17} />
+                {(completeFactFinding.error ?? requestImprovement.error) instanceof Error
+                  ? (completeFactFinding.error ?? requestImprovement.error).message
+                  : 'Could not record this action.'}
+              </div>
+            )}
+            {(completeFactFinding.isSuccess || requestImprovement.isSuccess) && <p className="live-note" role="status">Recorded.</p>}
+            <div className="form-actions">
+              <button
+                className="btn btn-outline"
+                type="button"
+                disabled={busy || !canRequestImprovement || !dueDate}
+                title={canRequestImprovement ? undefined : 'Tick what needs attention, or add a note, before requesting improvement.'}
+                onClick={() => void requestImprovement.mutateAsync({
+                  caseFile,
+                  answers: factFindingAnswers(),
+                  guidanceNote: composedNote(),
+                  dueDate,
+                  requestedChanges: requestedChanges(),
+                })}
+              >
+                {requestImprovement.isPending ? <LoaderCircle size={15} className="spin" /> : <Undo2 size={15} />}
+                Request improvement
+              </button>
+              <button
+                className="btn btn-primary"
+                type="button"
+                disabled={busy || uncheckedQuestions.length > 0}
+                title={uncheckedQuestions.length ? 'Clear all four checks before sending the case to review.' : undefined}
+                onClick={() => void completeFactFinding.mutateAsync({ answers: factFindingAnswers() })}
+              >
+                {completeFactFinding.isPending ? <LoaderCircle size={15} className="spin" /> : <FileCheck2 size={15} />}
+                Send to review
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+      {!canStartFactFinding && !isInFactFinding && (
+        <div className="next-action-card" style={{ marginTop: 16 }}>
+          <p className="form-section-title" style={{ margin: 0 }}>Next action</p>
+          <p className="live-empty" style={{ margin: '8px 0 0' }}>
+            This case is not awaiting fact-finding, so no fact-finding action can be recorded.
+          </p>
+        </div>
+      )}
     </section>
   );
 }

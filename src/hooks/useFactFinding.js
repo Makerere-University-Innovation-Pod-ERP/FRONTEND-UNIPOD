@@ -29,6 +29,14 @@ function onCaseActionSettled(queryClient, token, id) {
   };
 }
 
+export function useStartFactFinding(token, id) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (caseFile) => factFindingApi.startFactFinding(token, id, caseFile),
+    onSuccess: onCaseActionSettled(queryClient, token, id),
+  });
+}
+
 export function useCompleteFactFinding(token, id) {
   const queryClient = useQueryClient();
   return useMutation({
