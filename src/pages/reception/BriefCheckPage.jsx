@@ -69,20 +69,22 @@ export function BriefCheckPage({ token, onUnauthorized }) {
               <Link className="btn btn-outline" to="/reception/home"><ArrowLeft size={15} />Back to reception home</Link>
             )}
           />
-          <BriefDetails brief={brief} />
-          {brief.openRequest && <OpenRequestNotice request={brief.openRequest} />}
-          {brief.stage === 'SUBMITTED' ? (
-            <>
-              <ForwardPanel token={token} brief={brief} onUnauthorized={onUnauthorized} />
-              <MissingInfoPanel token={token} brief={brief} onUnauthorized={onUnauthorized} />
-            </>
-          ) : (
-            <section className="live-panel" role="status">
-              <p>This brief has left reception{brief.forwardedTo ? ` and was forwarded to ${brief.forwardedTo}` : ''}.</p>
-            </section>
-          )}
-          <CommentPanel token={token} brief={brief} onUnauthorized={onUnauthorized} />
-          <HistoryPanel history={brief.history} />
+          <div className="brief-check">
+            <BriefDetails brief={brief} />
+            {brief.openRequest && <OpenRequestNotice request={brief.openRequest} />}
+            {brief.stage === 'SUBMITTED' ? (
+              <>
+                <ForwardPanel token={token} brief={brief} onUnauthorized={onUnauthorized} />
+                <MissingInfoPanel token={token} brief={brief} onUnauthorized={onUnauthorized} />
+              </>
+            ) : (
+              <section className="live-panel brief-check-card brief-check-full brief-check-left" role="status">
+                <p>This brief has left reception{brief.forwardedTo ? ` and was forwarded to ${brief.forwardedTo}` : ''}.</p>
+              </section>
+            )}
+            <CommentPanel token={token} brief={brief} onUnauthorized={onUnauthorized} />
+            <HistoryPanel history={brief.history} />
+          </div>
         </>
       )}
     </div>
@@ -92,23 +94,30 @@ export function BriefCheckPage({ token, onUnauthorized }) {
 /** Read-only: the receptionist can see the submitter's content but never edit it. */
 function BriefDetails({ brief }) {
   return (
-    <section className="live-panel" aria-labelledby="brief-details-heading">
+    <section className="live-panel brief-check-card brief-check-full" aria-labelledby="brief-details-heading">
       <div className="live-panel-heading"><div><p className="eyebrow">READ ONLY</p><h2 id="brief-details-heading">Brief details</h2></div></div>
-      <dl className="form-grid">
+      <dl className="brief-check-facts">
         <div><dt>Type</dt><dd>{categoryLabel(brief.category)}</dd></div>
         <div><dt>Submitted</dt><dd>{formatDate(brief.submittedAt)}</dd></div>
         <div><dt>Submitter</dt><dd>{brief.submitter.name} ({brief.submitter.type})</dd></div>
         <div><dt>Email</dt><dd>{brief.submitter.email}</dd></div>
       </dl>
-      <h3>Purpose</h3>
-      <p>{brief.purpose}</p>
-      <h3>Problem addressed</h3>
-      <p>{brief.problemAddressed}</p>
-      <h3>Documents</h3>
-      <ul>
+      <div className="brief-check-prose">
+        <div className="brief-check-block">
+          <h3>Purpose</h3>
+          <p>{brief.purpose}</p>
+        </div>
+        <div className="brief-check-block">
+          <h3>Problem addressed</h3>
+          <p>{brief.problemAddressed}</p>
+        </div>
+      </div>
+      <h3 className="brief-check-subheading">Documents</h3>
+      <ul className="brief-check-docs">
         {brief.documents.map((document) => (
-          <li key={document.id}>
-            {document.name} — <b>{document.status === 'MISSING' ? 'Missing' : 'Attached'}</b>
+          <li key={document.id} className={document.status === 'MISSING' ? 'is-missing' : 'is-attached'}>
+            <span className="brief-check-doc-name">{document.name}</span>
+            <b className="brief-check-pill">{document.status === 'MISSING' ? 'Missing' : 'Attached'}</b>
           </li>
         ))}
       </ul>
@@ -118,10 +127,10 @@ function BriefDetails({ brief }) {
 
 function OpenRequestNotice({ request }) {
   return (
-    <section className="live-panel" aria-label="Open request to the submitter">
-      <p><TriangleAlert size={15} /> <b>Waiting on the submitter</b> — due {formatDate(request.dueDate)}</p>
-      <ul>{request.items.map((item) => <li key={item}>{item}</li>)}</ul>
-      {request.note && <p>{request.note}</p>}
+    <section className="live-panel brief-check-card brief-check-full brief-check-notice" aria-label="Open request to the submitter">
+      <p className="brief-check-notice-title"><TriangleAlert size={15} /> <b>Waiting on the submitter</b> — due {formatDate(request.dueDate)}</p>
+      <ul className="brief-check-notice-items">{request.items.map((item) => <li key={item}>{item}</li>)}</ul>
+      {request.note && <p className="brief-check-notice-note">{request.note}</p>}
       <small>Asked by {request.requestedBy} on {formatDate(request.requestedAt)}</small>
     </section>
   );
@@ -152,19 +161,19 @@ function ForwardPanel({ token, brief, onUnauthorized }) {
   }
 
   return (
-    <section className="live-panel" aria-labelledby="forward-heading">
+    <section className="live-panel brief-check-card" aria-labelledby="forward-heading">
       <div className="live-panel-heading"><div><p className="eyebrow">STEP 1</p><h2 id="forward-heading">Check and forward</h2></div></div>
-      <form className="api-form" onSubmit={handleSubmit(onSubmit)}>
-        <fieldset className="checklist reception-fieldset">
+      <form className="api-form brief-check-form" onSubmit={handleSubmit(onSubmit)}>
+        <fieldset className="checklist reception-fieldset brief-check-checklist">
           <legend>Check list</legend>
           {brief.checklist.map((item) => (
-            <label className="checklist-item reception-choice" key={item.id}>
+            <label className={`checklist-item reception-choice brief-check-choice${checked[item.id] ? ' is-checked' : ''}`} key={item.id}>
               <input type="checkbox" {...register(`checked.${item.id}`)} />
               <span className="checklist-item-body">{item.label}</span>
             </label>
           ))}
         </fieldset>
-        <p className="live-note" aria-live="polite">
+        <p className={`live-note brief-check-status${allTicked ? ' is-ready' : ''}`} aria-live="polite">
           {allTicked ? 'All checks done — you can forward.' : `Tick every item to unlock Forward (${tickedCount} of ${brief.checklist.length} done).`}
         </p>
 
@@ -181,7 +190,7 @@ function ForwardPanel({ token, brief, onUnauthorized }) {
         <textarea id="forward-comment" rows={2} {...register('comment')} />
 
         <ErrorBanner error={forward.error} fallback="Could not forward this brief." />
-        <div className="action-row">
+        <div className="action-row brief-check-actions">
           <button type="submit" className="btn btn-primary" disabled={!allTicked || forward.isPending}>
             <Send size={15} />{forward.isPending ? 'Forwarding…' : 'Forward'}
           </button>
@@ -217,13 +226,13 @@ function MissingInfoPanel({ token, brief, onUnauthorized }) {
   }
 
   return (
-    <section className="live-panel" aria-labelledby="missing-heading">
+    <section className={`live-panel brief-check-card brief-check-missing${open ? ' is-open' : ''}`} aria-labelledby="missing-heading">
       <div className="live-panel-heading">
         <div><p className="eyebrow">OR</p><h2 id="missing-heading">Ask for missing information</h2></div>
         {!open && <button type="button" className="btn btn-outline" onClick={() => setOpen(true)}>Ask the submitter</button>}
       </div>
       {open && (
-        <form className="api-form" onSubmit={handleSubmit(onSubmit)}>
+        <form className="api-form brief-check-form" onSubmit={handleSubmit(onSubmit)}>
           <label htmlFor="missing-items">What is missing? (one item per line)</label>
           <textarea id="missing-items" rows={3} {...register('items')} />
           {errors.items && <p className="api-error" role="alert">{errors.items.message}</p>}
@@ -236,7 +245,7 @@ function MissingInfoPanel({ token, brief, onUnauthorized }) {
           {errors.dueDate && <p className="api-error" role="alert">{errors.dueDate.message}</p>}
 
           <ErrorBanner error={ask.error} fallback="Could not send the request." />
-          <div className="action-row">
+          <div className="action-row brief-check-actions">
             <button type="button" className="btn btn-outline" onClick={() => setOpen(false)}>Cancel</button>
             <button type="submit" className="btn btn-primary" disabled={ask.isPending}>
               {ask.isPending ? 'Sending…' : 'Send request'}
@@ -261,14 +270,14 @@ function CommentPanel({ token, brief, onUnauthorized }) {
   }
 
   return (
-    <section className="live-panel" aria-labelledby="comment-heading">
+    <section className="live-panel brief-check-card" aria-labelledby="comment-heading">
       <div className="live-panel-heading"><div><p className="eyebrow">NOTES</p><h2 id="comment-heading">Add a comment</h2></div></div>
-      <form className="api-form" onSubmit={handleSubmit(onSubmit)}>
+      <form className="api-form brief-check-form" onSubmit={handleSubmit(onSubmit)}>
         <label htmlFor="reception-comment">Comment</label>
         <textarea id="reception-comment" rows={2} {...register('note')} />
         {errors.note && <p className="api-error" role="alert">{errors.note.message}</p>}
         <ErrorBanner error={comment.error} fallback="Could not save the comment." />
-        <div className="action-row">
+        <div className="action-row brief-check-actions">
           <button type="submit" className="btn btn-outline" disabled={comment.isPending}>
             <MessageSquare size={15} />{comment.isPending ? 'Saving…' : 'Add comment'}
           </button>
@@ -280,9 +289,9 @@ function CommentPanel({ token, brief, onUnauthorized }) {
 
 function HistoryPanel({ history }) {
   return (
-    <section className="live-panel" aria-labelledby="history-heading">
+    <section className="live-panel brief-check-card" aria-labelledby="history-heading">
       <div className="live-panel-heading"><div><p className="eyebrow">HISTORY</p><h2 id="history-heading">What has happened</h2></div></div>
-      <ol className="history-list">
+      <ol className="history-list brief-check-timeline">
         {[...history].reverse().map((entry) => (
           <li key={entry.id}>
             <span className="history-dot" />
