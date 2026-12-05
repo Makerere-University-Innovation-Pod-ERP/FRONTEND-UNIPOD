@@ -1,8 +1,10 @@
-import { useState } from 'react';
-import { CheckCircle2, Clock, LoaderCircle, ShieldAlert } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Calendar, CheckCircle2, Clock, LoaderCircle, Mic, Plus, ShieldAlert, Sparkles, X } from 'lucide-react';
 import { useBookings, useCreateBooking, useFacilities, useTimetable } from '@/hooks/useBookings';
 import { BLOCKING_BOOKING_STATUSES, rangesOverlap } from '@/services/bookings';
 import { ErrorBanner, Loading } from './shared';
+import '../notifications.css';
+import './PodcastBookingPage.css';
 
 // NOT payment-gated, unlike MediaServicesPage's service requests (src/lib/media.js)
 // and every other paid board/booking in this app. The use-case document's own
@@ -42,7 +44,9 @@ export function PodcastBookingPage({ token }) {
   const createBooking = useCreateBooking(token);
   const [form, setForm] = useState(EMPTY_FORM);
   const [confirmed, setConfirmed] = useState(null);
+  const [showBookingForm, setShowBookingForm] = useState(false);
   const [pageOpenedAt] = useState(() => new Date().toISOString());
+  const bookingCloseRef = useRef(null);
 
   const facilities = facilitiesQuery.data ?? [];
   const studios = facilities.filter((facility) => STUDIO_PATTERN.test(facility.name));
@@ -82,6 +86,23 @@ export function PodcastBookingPage({ token }) {
       && BLOCKING_BOOKING_STATUSES.includes(booking.status) && booking.endsAt >= pageOpenedAt)
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 
+  useEffect(() => {
+    if (!showBookingForm) return undefined;
+    const previouslyFocused = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    bookingCloseRef.current?.focus();
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setShowBookingForm(false);
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', closeOnEscape);
+      if (previouslyFocused instanceof HTMLElement) previouslyFocused.focus();
+    };
+  }, [showBookingForm]);
+
   function set(field) {
     return (event) => {
       setConfirmed(null);
@@ -110,20 +131,51 @@ export function PodcastBookingPage({ token }) {
   }
 
   return (
-    <div className="live-page page-enter">
-      <div className="live-page-heading">
-        <div>
-          <p className="eyebrow">OPERATIONS · MULTIMEDIA</p>
-          <h1>Book a Podcast Slot</h1>
-          <p>Reserve the podcast studio without clashing with another recording or a class.</p>
+    <div className="live-page page-enter podcast-booking-page">
+      <section className="inbox-hero podcast-booking-hero" aria-labelledby="podcast-booking-title">
+        <div className="inbox-hero-copy">
+          <p className="inbox-eyebrow"><Sparkles size={13} aria-hidden="true" /> MULTIMEDIA · PODCAST STUDIO</p>
+          <h1 id="podcast-booking-title">Book a <em>podcast slot</em></h1>
+          <p className="inbox-hero-description">
+            Reserve your studio time with a clear view of upcoming sessions and schedule conflicts.
+          </p>
+          <div className="inbox-hero-meta">
+            <span><i /> {upcoming.length} upcoming bookings</span>
+            <span>Studio, show and producer in one request</span>
+          </div>
+          <div className="podcast-booking-hero-actions">
+            <button type="button" className="btn btn-primary" onClick={() => setShowBookingForm(true)}>
+              <Plus size={15} />New studio booking
+            </button>
+          </div>
         </div>
-      </div>
+        <div className="inbox-hero-art" aria-hidden="true">
+          <div className="inbox-orbit inbox-orbit-one" />
+          <div className="inbox-orbit inbox-orbit-two" />
+          <div className="podcast-hero-mark"><Mic size={35} strokeWidth={1.5} /></div>
+          <div className="inbox-float-card podcast-hero-float">
+            <span className="inbox-float-icon"><Calendar size={14} /></span>
+            <span><b>{studioOptions.length}</b><small>studio options</small></span>
+          </div>
+          <span className="inbox-spark inbox-spark-one">✦</span>
+          <span className="inbox-spark inbox-spark-two">✧</span>
+        </div>
+      </section>
 
-      <ErrorBanner error={facilitiesQuery.error || upcomingQuery.error || createBooking.error} fallback="Could not book the podcast slot." />
+      <ErrorBanner
+        error={facilitiesQuery.error || upcomingQuery.error || (!showBookingForm && createBooking.error)}
+        fallback="Could not book the podcast slot."
+      />
+      {confirmed && !showBookingForm && (
+        <p className="tx-success podcast-booking-notice">
+          <CheckCircle2 size={15} />Requested {confirmed.reference}: {confirmed.purpose} on {formatDay(confirmed.startsAt)} ({formatTime(confirmed.startsAt)}–{formatTime(confirmed.endsAt)}). It is waiting for approval.
+        </p>
+      )}
 
       <div className="detail-grid">
         <section className="live-panel tx-table-panel">
-          <h3 className="tx-panel-title">Upcoming studio bookings</h3>
+          <h3 className="tx-panel-title"><Calendar size={17} aria-hidden="true" />Upcoming studio bookings</h3>
+          <p className="podcast-panel-note">A quick view of confirmed and pending sessions in the studio.</p>
           {upcomingQuery.isPending ? <Loading label="Loading bookings…" variant="table" /> : (
             <div className="live-table-wrap">
               <table className="live-table">
@@ -154,50 +206,76 @@ export function PodcastBookingPage({ token }) {
             </div>
           )}
         </section>
+      </div>
 
-        <section className="live-panel">
-          <h3 className="tx-panel-title">Reserve the studio</h3>
-          {confirmed && (
-            <p className="tx-success">
-              <CheckCircle2 size={15} />Requested {confirmed.reference}: {confirmed.purpose} on {formatDay(confirmed.startsAt)} ({formatTime(confirmed.startsAt)}–{formatTime(confirmed.endsAt)}). It is waiting for approval.
-            </p>
-          )}
-          <form className="tx-form" onSubmit={onSubmit}>
-            <div className="form-field">
-              <label htmlFor="pod-studio">Studio*</label>
-              <select id="pod-studio" required value={facilityId} onChange={set('facilityId')} disabled={facilitiesQuery.isPending}>
-                {facilitiesQuery.isPending && <option value="">Loading studios…</option>}
-                {studioOptions.map((facility) => (
-                  <option key={facility.id} value={facility.id}>{facility.name}{facility.status === 'MAINTENANCE' ? ' (maintenance)' : ''}</option>
-                ))}
-              </select>
+      {showBookingForm && (
+        <div
+          className="podcast-booking-modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="podcast-booking-modal-title"
+          aria-describedby="podcast-booking-modal-description"
+          onClick={() => setShowBookingForm(false)}
+        >
+          <section className="podcast-booking-modal" onClick={(event) => event.stopPropagation()}>
+            <div className="podcast-booking-modal-heading">
+              <div>
+                <p className="eyebrow">NEW STUDIO SESSION</p>
+                <h2 id="podcast-booking-modal-title">Reserve the studio</h2>
+                <p id="podcast-booking-modal-description">Add the recording details below. Required fields are marked with an asterisk.</p>
+              </div>
+              <button
+                ref={bookingCloseRef}
+                type="button"
+                className="podcast-booking-modal-close"
+                aria-label="Close studio booking"
+                onClick={() => setShowBookingForm(false)}
+              >
+                <X size={17} />
+              </button>
             </div>
-            <div className="form-field">
-              <label htmlFor="pod-date">Date*</label>
-              <input id="pod-date" type="date" required min={todayIso()} value={form.date} onChange={set('date')} />
-            </div>
-            <div className="form-grid">
+            <form className="tx-form podcast-booking-modal-form" onSubmit={onSubmit}>
+              {confirmed && (
+                <p className="tx-success">
+                  <CheckCircle2 size={15} />Requested {confirmed.reference}: {confirmed.purpose} on {formatDay(confirmed.startsAt)} ({formatTime(confirmed.startsAt)}–{formatTime(confirmed.endsAt)}). It is waiting for approval.
+                </p>
+              )}
+              {createBooking.error && <ErrorBanner error={createBooking.error} fallback="Could not book the podcast slot." />}
               <div className="form-field">
-                <label htmlFor="pod-start">Start time*</label>
-                <input id="pod-start" type="time" required value={form.start} onChange={set('start')} />
+                <label htmlFor="pod-studio">Studio*</label>
+                <select id="pod-studio" required value={facilityId} onChange={set('facilityId')} disabled={facilitiesQuery.isPending}>
+                  {facilitiesQuery.isPending && <option value="">Loading studios…</option>}
+                  {studioOptions.map((facility) => (
+                    <option key={facility.id} value={facility.id}>{facility.name}{facility.status === 'MAINTENANCE' ? ' (maintenance)' : ''}</option>
+                  ))}
+                </select>
               </div>
               <div className="form-field">
-                <label htmlFor="pod-end">End time*</label>
-                <input id="pod-end" type="time" required value={form.end} onChange={set('end')} />
+                <label htmlFor="pod-date">Date*</label>
+                <input id="pod-date" type="date" required min={todayIso()} value={form.date} onChange={set('date')} />
               </div>
-            </div>
-            <div className="form-field">
-              <label htmlFor="pod-show">Show name*</label>
-              <input id="pod-show" required value={form.showName} onChange={set('showName')} placeholder="e.g. Innovation Spotlight Ep.14" />
-            </div>
-            <div className="form-field">
-              <label htmlFor="pod-participants">Who is taking part* (comma separated)</label>
-              <input id="pod-participants" required value={form.participants} onChange={set('participants')} placeholder="e.g. Joan Nakazzi, Arthur Kanyike" />
-            </div>
-            <div className="form-field">
-              <label htmlFor="pod-producer">Producer*</label>
-              <input id="pod-producer" required value={form.producer} onChange={set('producer')} />
-            </div>
+              <div className="form-grid">
+                <div className="form-field">
+                  <label htmlFor="pod-start">Start time*</label>
+                  <input id="pod-start" type="time" required value={form.start} onChange={set('start')} />
+                </div>
+                <div className="form-field">
+                  <label htmlFor="pod-end">End time*</label>
+                  <input id="pod-end" type="time" required value={form.end} onChange={set('end')} />
+                </div>
+              </div>
+              <div className="form-field">
+                <label htmlFor="pod-show">Show name*</label>
+                <input id="pod-show" required value={form.showName} onChange={set('showName')} placeholder="e.g. Innovation Spotlight Ep.14" />
+              </div>
+              <div className="form-field">
+                <label htmlFor="pod-participants">Who is taking part* (comma separated)</label>
+                <input id="pod-participants" required value={form.participants} onChange={set('participants')} placeholder="e.g. Joan Nakazzi, Arthur Kanyike" />
+              </div>
+              <div className="form-field">
+                <label htmlFor="pod-producer">Producer*</label>
+                <input id="pod-producer" required value={form.producer} onChange={set('producer')} />
+              </div>
 
             {clashes.length > 0 && (
               <div className="tx-clash" role="alert">
@@ -213,10 +291,12 @@ export function PodcastBookingPage({ token }) {
               <button type="submit" className="btn btn-primary" disabled={!ready || clashes.length > 0 || createBooking.isPending}>
                 {createBooking.isPending ? <LoaderCircle className="spin" size={15} /> : <Clock size={15} />}Request booking
               </button>
+              <button type="button" className="btn btn-outline" onClick={() => setShowBookingForm(false)}>Close</button>
             </div>
           </form>
-        </section>
-      </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,8 +1,9 @@
-import { useState } from 'react';
-import { Activity, Calendar, CheckCircle2, ChevronRight, GraduationCap, MapPin, Plus, ShieldCheck, User, Users, Wallet, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Activity, BookOpen, Calendar, CalendarDays, CheckCircle2, ChevronRight, Clock3, GraduationCap, MapPin, Plus, ShieldCheck, Sparkles, User, Users, Wallet, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useRules } from '@/hooks/useRules';
 import { allMustAcceptAccepted, computeAcceptedRulesVersion, RulesAcceptance } from '@/components/RulesAcceptance';
+import { SubmissionDatePicker } from '@/components/SubmissionDatePicker';
 import { useFacilities } from '@/hooks/useBookings';
 import {
   useCreateSession,
@@ -16,6 +17,7 @@ import {
   useTrainingOverview,
 } from '@/hooks/useTraining';
 import { ErrorBanner, Loading } from './shared';
+import './TrainingMentorshipPage.css';
 
 const NEW_SESSION_DEFAULTS = {
   title: '', facilitator: '', date: '', endsAt: '', venue: '', capacity: '', departmentId: '',
@@ -86,6 +88,7 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
 
   const [selectedSessionId, setSelectedSessionId] = useState(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [showAvailabilityModal, setShowAvailabilityModal] = useState(false);
   const [newSession, setNewSession] = useState(NEW_SESSION_DEFAULTS);
   const [createError, setCreateError] = useState('');
   const [newParticipant, setNewParticipant] = useState(NEW_PARTICIPANT_DEFAULTS);
@@ -93,6 +96,18 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
   const [acceptedRuleIds, setAcceptedRuleIds] = useState([]);
   const [availabilityForm, setAvailabilityForm] = useState(AVAILABILITY_DEFAULTS);
   const [availabilityError, setAvailabilityError] = useState('');
+
+  useEffect(() => {
+    if (!showCreateForm && !showAvailabilityModal) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') {
+        setShowCreateForm(false);
+        setShowAvailabilityModal(false);
+      }
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [showCreateForm, showAvailabilityModal]);
 
   const canBookMachine = roles.includes('ROLE_CNC_DOMAIN_OWNER') || roles.includes('ROLE_ADMINISTRATOR');
   const overview = overviewQuery.data;
@@ -253,7 +268,7 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
   const sessionFull = selectedSession ? activeParticipants.length >= selectedSession.capacity : false;
 
   return (
-    <div className={`live-page page-enter${safety ? ' cnc-safety-page' : ''}`}>
+    <div className={`live-page page-enter training-page${safety ? ' cnc-safety-page training-page--safety' : ''}`}>
       {safety && bookingReturn && (
         <div className="cnc-safety-booking-return" role="status">
           <p>
@@ -309,118 +324,249 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
       </div>
 
       <ErrorBanner error={overviewQuery.error} fallback="Could not load training sessions." />
+      <section
+        className={`live-metrics tx-metrics training-kpi-grid${safety ? ' cnc-safety-metrics' : ''}`}
+        aria-label={safety ? 'Safety course metrics' : 'Training KPI metrics'}
+      >
+        <article className="live-metric training-metric-card training-metric-card--sessions">
+          <div className="training-metric-card__top">
+            <p>UPCOMING SESSIONS</p>
+            <span className="training-metric-card__icon"><GraduationCap size={19} aria-hidden="true" /></span>
+          </div>
+          <strong>{upcomingCount}</strong>
+          <small>{safety ? 'Published safety training' : 'Published and in-progress training'}</small>
+        </article>
+        <article className="live-metric training-metric-card training-metric-card--seats">
+          <div className="training-metric-card__top">
+            <p>SEATS FILLED</p>
+            <span className="training-metric-card__icon"><User size={18} aria-hidden="true" /></span>
+          </div>
+          <strong>{seatsFilled}/{totalSeats}</strong>
+          <small>{safety ? 'Enrolled across all sessions' : 'Enrolled participants / total capacity'}</small>
+        </article>
+        {safety
+          ? (
+            <article className="live-metric training-metric-card training-metric-card--passed">
+              <div className="training-metric-card__top">
+                <p>PASSED</p>
+                <span className="training-metric-card__icon"><Activity size={18} aria-hidden="true" /></span>
+              </div>
+              <strong>{passedCount}</strong>
+              <small>Verified course completions</small>
+            </article>
+          )
+          : (
+            <article className="live-metric training-metric-card training-metric-card--mentorship">
+              <div className="training-metric-card__top">
+                <p>MENTORSHIP FOLLOW-UPS</p>
+                <span className="training-metric-card__icon"><Activity size={18} aria-hidden="true" /></span>
+              </div>
+              <strong>{overview?.mentorshipFollowUps ?? 0}</strong>
+              <small>Tracked student follow-up records</small>
+            </article>
+          )}
+      </section>
       {canManage && !safety && (
-        <section className="live-panel" aria-label="Recurring instructor availability">
-          <div className="ops-modal-head">
-            <div>
-              <span className="ops-modal-eyebrow">MULTIMEDIA · SCHEDULING</span>
-              <h2>Instructor availability</h2>
-              <p>Set recurring weekly hours before scheduling a Multimedia course. Sessions outside these windows are rejected.</p>
+        <section className="training-availability-spotlight" aria-labelledby="availability-launch-title">
+          <div className="training-availability-art" aria-hidden="true">
+            <span><CalendarDays size={68} /></span>
+            <i />
+          </div>
+          <div className="training-availability-copy">
+            <span className="training-availability-kicker">MULTIMEDIA · SCHEDULING</span>
+            <h2 id="availability-launch-title">Instructor availability</h2>
+            <p>Set recurring teaching hours and keep every training session within your instructors’ schedules.</p>
+            <div className="training-availability-points">
+              <span><Clock3 size={14} />Weekly time windows</span>
+              <span><Calendar size={14} />Effective date ranges</span>
             </div>
           </div>
-          <form className="tx-form" onSubmit={submitAvailability}>
-            <div className="form-grid">
-              <div className="form-field">
-                <label htmlFor="availability-facilitator">Instructor</label>
-                <input
-                  id="availability-facilitator"
-                  required
-                  maxLength={200}
-                  value={availabilityForm.facilitator}
-                  onChange={(event) => setAvailabilityForm((current) => ({ ...current, facilitator: event.target.value }))}
-                />
-              </div>
-              <div className="form-field">
-                <label htmlFor="availability-day">Day of week</label>
-                <select
-                  id="availability-day"
-                  value={availabilityForm.dayOfWeek}
-                  onChange={(event) => setAvailabilityForm((current) => ({ ...current, dayOfWeek: event.target.value }))}
-                >
-                  {DAYS_OF_WEEK.map((day) => <option key={day} value={day}>{day}</option>)}
-                </select>
-              </div>
-              <div className="form-field">
-                <label htmlFor="availability-start">Available from</label>
-                <input
-                  id="availability-start"
-                  type="time"
-                  required
-                  value={availabilityForm.startsAt}
-                  onChange={(event) => setAvailabilityForm((current) => ({ ...current, startsAt: event.target.value }))}
-                />
-              </div>
-              <div className="form-field">
-                <label htmlFor="availability-end">Available until</label>
-                <input
-                  id="availability-end"
-                  type="time"
-                  required
-                  value={availabilityForm.endsAt}
-                  onChange={(event) => setAvailabilityForm((current) => ({ ...current, endsAt: event.target.value }))}
-                />
-              </div>
-              <div className="form-field">
-                <label htmlFor="availability-from-date">Effective from</label>
-                <input
-                  id="availability-from-date"
-                  type="date"
-                  required
-                  value={availabilityForm.effectiveFrom}
-                  onChange={(event) => setAvailabilityForm((current) => ({ ...current, effectiveFrom: event.target.value }))}
-                />
-              </div>
-              <div className="form-field">
-                <label htmlFor="availability-to-date">Effective to (optional)</label>
-                <input
-                  id="availability-to-date"
-                  type="date"
-                  min={availabilityForm.effectiveFrom}
-                  value={availabilityForm.effectiveTo}
-                  onChange={(event) => setAvailabilityForm((current) => ({ ...current, effectiveTo: event.target.value }))}
-                />
-              </div>
-            </div>
-            <button type="submit" className="btn btn-primary" disabled={createInstructorAvailabilityMutation.isPending}>
-              {createInstructorAvailabilityMutation.isPending ? 'Saving…' : 'Add availability'}
-            </button>
-          </form>
-          {availabilityError && <p className="tx-field-error" role="alert">{availabilityError}</p>}
-          {instructorAvailabilityQuery.isPending ? (
-            <Loading label="Loading instructor schedules…" variant="table" />
-          ) : instructorAvailabilityQuery.error ? (
-            <p className="tx-field-error" role="alert">Could not load availability: {instructorAvailabilityQuery.error.message}</p>
-          ) : (
-            <div className="live-table-wrap">
-              <table className="live-table">
-                <thead><tr><th>INSTRUCTOR</th><th>RECURRING WINDOW</th><th>EFFECTIVE</th><th /></tr></thead>
-                <tbody>
-                  {instructorAvailability.map((window) => (
-                    <tr key={window.id}>
-                      <td>{window.facilitator}</td>
-                      <td>{window.dayOfWeek} · {window.startsAt}–{window.endsAt}</td>
-                      <td>{window.effectiveFrom}–{window.effectiveTo || 'ongoing'}</td>
-                      <td>
-                        <button
-                          type="button"
-                          className="btn btn-outline"
-                          onClick={() => removeAvailability(window.id)}
-                          disabled={deleteInstructorAvailabilityMutation.isPending}
-                          aria-label={`Remove ${window.facilitator} ${window.dayOfWeek} availability`}
-                        >
-                          Remove
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                  {instructorAvailability.length === 0 && (
-                    <tr><td colSpan={4} className="live-empty">No instructor availability is configured. Add a recurring window before creating Multimedia sessions.</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <button
+            type="button"
+            className="training-availability-launch"
+            onClick={() => {
+              setAvailabilityError('');
+              setShowAvailabilityModal(true);
+            }}
+          >
+            Manage availability <ChevronRight size={17} aria-hidden="true" />
+          </button>
         </section>
+      )}
+      {showAvailabilityModal && canManage && !safety && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="training-availability-title"
+          className="training-create-overlay"
+          onClick={() => setShowAvailabilityModal(false)}
+        >
+          <div className="training-create-modal training-availability-modal" onClick={(event) => event.stopPropagation()}>
+            <div className="training-create-header">
+              <div className="training-create-heading">
+                <span className="training-create-icon"><CalendarDays size={20} aria-hidden="true" /></span>
+                <div>
+                  <span className="training-create-eyebrow">MULTIMEDIA · SCHEDULING</span>
+                  <h2 id="training-availability-title">Instructor availability</h2>
+                  <p>Add weekly hours so training sessions can be scheduled when instructors are available.</p>
+                </div>
+              </div>
+              <button type="button" onClick={() => setShowAvailabilityModal(false)} className="training-create-close" aria-label="Close">
+                <X size={16} />
+              </button>
+            </div>
+            <div className="training-create-body training-availability-body">
+              <section className="training-form-section" aria-labelledby="availability-form-heading">
+                <div className="training-form-section__heading">
+                  <span><Clock3 size={16} aria-hidden="true" /></span>
+                  <div>
+                    <h3 id="availability-form-heading">Add a weekly time window</h3>
+                    <p>Choose an instructor, day and date range for their recurring availability.</p>
+                  </div>
+                </div>
+                <form className="training-availability-form" onSubmit={submitAvailability}>
+                  <div className="training-form-grid">
+                    <div className="training-form-field">
+                      <label htmlFor="availability-facilitator" data-required="true">Instructor</label>
+                      <input
+                        id="availability-facilitator"
+                        required
+                        maxLength={200}
+                        placeholder="Instructor name"
+                        value={availabilityForm.facilitator}
+                        onChange={(event) => setAvailabilityForm((current) => ({ ...current, facilitator: event.target.value }))}
+                      />
+                    </div>
+                    <div className="training-form-field">
+                      <label htmlFor="availability-day">Day of week</label>
+                      <select
+                        id="availability-day"
+                        value={availabilityForm.dayOfWeek}
+                        onChange={(event) => setAvailabilityForm((current) => ({ ...current, dayOfWeek: event.target.value }))}
+                      >
+                        {DAYS_OF_WEEK.map((day) => <option key={day} value={day}>{day}</option>)}
+                      </select>
+                    </div>
+                    <div className="training-form-field">
+                      <label htmlFor="availability-start" data-required="true">Available from</label>
+                      <input
+                        id="availability-start"
+                        type="time"
+                        required
+                        value={availabilityForm.startsAt}
+                        onChange={(event) => setAvailabilityForm((current) => ({ ...current, startsAt: event.target.value }))}
+                      />
+                    </div>
+                    <div className="training-form-field">
+                      <label htmlFor="availability-end" data-required="true">Available until</label>
+                      <input
+                        id="availability-end"
+                        type="time"
+                        required
+                        value={availabilityForm.endsAt}
+                        onChange={(event) => setAvailabilityForm((current) => ({ ...current, endsAt: event.target.value }))}
+                      />
+                    </div>
+                    <div className="training-form-field">
+                      <label htmlFor="availability-from-date" data-required="true">Effective from</label>
+                      <input
+                        id="availability-from-date"
+                        type="date"
+                        required
+                        value={availabilityForm.effectiveFrom}
+                        onChange={(event) => setAvailabilityForm((current) => ({ ...current, effectiveFrom: event.target.value }))}
+                      />
+                    </div>
+                    <div className="training-form-field">
+                      <label htmlFor="availability-to-date">Effective to <small>Optional</small></label>
+                      <div className="training-effective-to-control">
+                        <SubmissionDatePicker
+                          id="availability-to-date"
+                          label="Effective to (optional)"
+                          value={availabilityForm.effectiveTo}
+                          min={availabilityForm.effectiveFrom}
+                          popoverClassName="training-effective-to-calendar"
+                          onChange={(effectiveTo) => setAvailabilityForm((current) => ({ ...current, effectiveTo }))}
+                        />
+                        {availabilityForm.effectiveTo && (
+                          <button
+                            type="button"
+                            className="training-effective-to-clear"
+                            aria-label="Clear effective to date"
+                            onClick={() => setAvailabilityForm((current) => ({ ...current, effectiveTo: '' }))}
+                          >
+                            <X size={14} aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  {availabilityError && <p className="tx-field-error training-create-error" role="alert">{availabilityError}</p>}
+                  <div className="training-availability-submit">
+                    <p>Availability windows are used to prevent sessions being booked outside an instructor’s schedule.</p>
+                    <button type="submit" className="btn btn-primary" disabled={createInstructorAvailabilityMutation.isPending}>
+                      {createInstructorAvailabilityMutation.isPending ? 'Saving…' : 'Add availability'}
+                      {!createInstructorAvailabilityMutation.isPending && <Plus size={15} aria-hidden="true" />}
+                    </button>
+                  </div>
+                </form>
+              </section>
+
+              <section className="training-form-section training-availability-list" aria-labelledby="availability-list-heading">
+                <div className="training-form-section__heading">
+                  <span><Calendar size={16} aria-hidden="true" /></span>
+                  <div>
+                    <h3 id="availability-list-heading">Configured schedules</h3>
+                    <p>Review and remove existing weekly availability windows.</p>
+                  </div>
+                  {!instructorAvailabilityQuery.isPending && !instructorAvailabilityQuery.error && (
+                    <span className="training-availability-total">{instructorAvailability.length}</span>
+                  )}
+                </div>
+                {instructorAvailabilityQuery.isPending ? (
+                  <Loading label="Loading instructor schedules…" variant="table" />
+                ) : instructorAvailabilityQuery.error ? (
+                  <p className="tx-field-error" role="alert">Could not load availability: {instructorAvailabilityQuery.error.message}</p>
+                ) : (
+                  <div className="live-table-wrap">
+                    <table className="live-table">
+                      <thead><tr><th>INSTRUCTOR</th><th>RECURRING WINDOW</th><th>EFFECTIVE</th><th /></tr></thead>
+                      <tbody>
+                        {instructorAvailability.map((window) => (
+                          <tr key={window.id}>
+                            <td>{window.facilitator}</td>
+                            <td>{window.dayOfWeek} · {window.startsAt}–{window.endsAt}</td>
+                            <td>{window.effectiveFrom}–{window.effectiveTo || 'ongoing'}</td>
+                            <td>
+                              <button
+                                type="button"
+                                className="btn btn-outline"
+                                onClick={() => removeAvailability(window.id)}
+                                disabled={deleteInstructorAvailabilityMutation.isPending}
+                                aria-label={`Remove ${window.facilitator} ${window.dayOfWeek} availability`}
+                              >
+                                Remove
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                        {instructorAvailability.length === 0 && (
+                          <tr><td colSpan={4} className="live-empty">No weekly availability yet. Add a window above to get started.</td></tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            </div>
+            <div className="training-create-footer">
+              <span><ShieldCheck size={14} aria-hidden="true" />Schedules help keep course planning conflict-free.</span>
+              <div className="training-create-actions">
+                <button type="button" className="btn btn-outline" onClick={() => setShowAvailabilityModal(false)}>Done</button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
       {safety && !canManage && !bookingReturn && (
         <div className="cnc-safety-booking-return" role="note">
@@ -428,23 +574,7 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
         </div>
       )}
 
-      <section className={`live-metrics tx-metrics${safety ? ' cnc-safety-metrics' : ''}`} aria-label={safety ? 'Safety course metrics' : 'Training KPI metrics'}>
-        <article className="live-metric">
-          <p>UPCOMING SESSIONS <GraduationCap size={14} /></p>
-          <strong>{upcomingCount}</strong>
-          {safety && <small>Published safety training</small>}
-        </article>
-        <article className="live-metric">
-          <p>SEATS FILLED <User size={14} /></p>
-          <strong>{seatsFilled}/{totalSeats}</strong>
-          {safety && <small>Enrolled across all sessions</small>}
-        </article>
-        {safety
-          ? <article className="live-metric"><p>PASSED <Activity size={14} /></p><strong>{passedCount}</strong><small>Verified course completions</small></article>
-          : <article className="live-metric"><p>MENTORSHIP FOLLOW-UPS <Activity size={14} /></p><strong>{overview?.mentorshipFollowUps ?? 0}</strong></article>}
-      </section>
-
-      <section className={`live-panel tx-table-panel${safety ? ' cnc-safety-sessions-panel' : ''}`}>
+      <section className={`live-panel tx-table-panel training-sessions-panel${safety ? ' cnc-safety-sessions-panel' : ''}`} aria-labelledby={safety ? undefined : 'training-sessions-title'}>
         {safety && (
           <div className="cnc-safety-sessions-heading">
             <div>
@@ -453,6 +583,19 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
               <p>Select a session to view details and sign up.</p>
             </div>
             <span className="cnc-safety-session-count">{sessions.length} {sessions.length === 1 ? 'session' : 'sessions'}</span>
+          </div>
+        )}
+        {!safety && (
+          <div className="training-sessions-heading">
+            <div>
+              <p className="eyebrow">LEARN · GROW · BUILD</p>
+              <h2 id="training-sessions-title">Training sessions</h2>
+              <p>Explore upcoming learning opportunities and track registration.</p>
+            </div>
+            <span className="training-session-count">
+              <GraduationCap size={15} aria-hidden="true" />
+              {sessions.length} {sessions.length === 1 ? 'session' : 'sessions'}
+            </span>
           </div>
         )}
         {overviewQuery.isPending ? (
@@ -694,134 +837,200 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
       )}
 
       {showCreateForm && (
-        <div role="dialog" aria-modal="true" className="ops-modal-overlay" onClick={() => setShowCreateForm(false)}>
-          <div className="ops-modal" onClick={(event) => event.stopPropagation()}>
-            <div className="ops-modal-head">
-              <div>
-                <span className="ops-modal-eyebrow">New Training Session</span>
-                <h3>Create a session</h3>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="training-create-title"
+          className="training-create-overlay"
+          onClick={() => setShowCreateForm(false)}
+        >
+          <div className="training-create-modal" onClick={(event) => event.stopPropagation()}>
+            <div className="training-create-header">
+              <div className="training-create-heading">
+                <span className="training-create-icon"><Sparkles size={20} aria-hidden="true" /></span>
+                <div>
+                  <span className="training-create-eyebrow">{safety ? 'CNC & CARPENTRY · SAFETY STANDARD' : 'MULTIMEDIA · LEARNING & DEVELOPMENT'}</span>
+                  <h2 id="training-create-title">{safety ? 'Create a safety session' : 'Create a training session'}</h2>
+                  <p>Set up the details, schedule and enrolment options for your next session.</p>
+                </div>
               </div>
-              <button type="button" onClick={() => setShowCreateForm(false)} className="ops-modal-close" aria-label="Close">
+              <button type="button" onClick={() => setShowCreateForm(false)} className="training-create-close" aria-label="Close">
                 <X size={16} />
               </button>
             </div>
 
-            <form className={`tx-form${safety ? ' cnc-safety-create-form' : ''}`} onSubmit={submitNewSession}>
-              <div className="tx-field form-field">
-                <label className="tx-label" htmlFor="new-session-title">Title</label>
-                <input id="new-session-title" value={newSession.title} onChange={setSessionField('title')} />
-              </div>
-              <div className="tx-field form-field">
-                <label className="tx-label" htmlFor="new-session-facilitator">Facilitator</label>
-                {isMultimediaSession ? (
-                  <select id="new-session-facilitator" value={newSession.facilitator} onChange={setSessionField('facilitator')}>
-                    <option value="">Choose an available instructor</option>
-                    {availableFacilitators.map((name) => <option key={name} value={name}>{name}</option>)}
-                  </select>
-                ) : (
-                  <input id="new-session-facilitator" value={newSession.facilitator} onChange={setSessionField('facilitator')} />
-                )}
-                {isMultimediaSession && !instructorAvailabilityQuery.isPending && availableFacilitators.length === 0 && (
-                  <small className="tx-field-error">Configure recurring availability before creating a Multimedia session.</small>
-                )}
-              </div>
-              <div className="tx-field form-field">
-                <label className="tx-label" htmlFor="new-session-date">Date & time</label>
-                <input id="new-session-date" type="datetime-local" value={newSession.date} onChange={setSessionField('date')} />
-              </div>
-              <div className="tx-field form-field">
-                <label className="tx-label" htmlFor="new-session-ends">Ends at (optional)</label>
-                <input id="new-session-ends" type="datetime-local" value={newSession.endsAt} min={newSession.date || undefined} onChange={setSessionField('endsAt')} />
-              </div>
-              {roles.includes('ROLE_MULTIMEDIA_OFFICER') ? (
-                <div className="tx-field form-field">
-                  <label className="tx-label" htmlFor="new-session-facility">Multimedia facility</label>
-                  <select
-                    id="new-session-facility"
-                    value={newSession.facilityId}
-                    disabled={facilitiesQuery.isPending || multimediaFacilities.length === 0}
-                    onChange={(event) => {
-                      const facility = multimediaFacilities.find((item) => item.id === event.target.value);
-                      setNewSession((prev) => ({
-                        ...prev,
-                        facilityId: event.target.value,
-                        venue: facility?.name ?? '',
-                      }));
-                    }}
-                  >
-                    <option value="">
-                      {facilitiesQuery.isPending ? 'Loading facilities…' : 'Choose a Multimedia facility'}
-                    </option>
-                    {multimediaFacilities.map((facility) => (
-                      <option key={facility.id} value={facility.id}>{facility.name}</option>
-                    ))}
-                  </select>
-                  {facilitiesQuery.error && <small className="tx-field-error">Could not load facilities: {facilitiesQuery.error.message}</small>}
-                  {!facilitiesQuery.isPending && !facilitiesQuery.error && multimediaFacilities.length === 0 && (
-                    <small className="tx-field-error">No available Multimedia facilities are configured yet.</small>
-                  )}
-                </div>
-              ) : (
-                <div className="tx-field form-field">
-                  <label className="tx-label" htmlFor="new-session-venue">Venue</label>
-                  <input id="new-session-venue" value={newSession.venue} onChange={setSessionField('venue')} />
-                </div>
-              )}
-              <div className="tx-field form-field">
-                <label className="tx-label" htmlFor="new-session-department">Department</label>
-                <select id="new-session-department" value={newSession.departmentId} onChange={setSessionField('departmentId')} disabled={departmentsQuery.isPending}>
-                  <option value="">{departmentsQuery.isPending ? 'Loading departments…' : 'Choose a department'}</option>
-                  {selectableDepartments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
-                </select>
-                {departmentsQuery.error && <small className="tx-field-error">Could not load departments: {departmentsQuery.error.message}</small>}
-              </div>
-              <div className="tx-field form-field">
-                <label className="tx-label" htmlFor="new-session-capacity">Capacity</label>
-                <input id="new-session-capacity" type="number" min="1" value={newSession.capacity} onChange={setSessionField('capacity')} />
-              </div>
-              {!safety && (
-                <>
-                  <div className="tx-field form-field">
-                    <label className="tx-label" htmlFor="new-session-track">Training track</label>
-                    <select id="new-session-track" value={newSession.track} onChange={setSessionField('track')}>
-                      {TRACK_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                    </select>
+            <form className={`training-create-form${safety ? ' cnc-safety-create-form' : ''}`} onSubmit={submitNewSession}>
+              <div className="training-create-body">
+                <section className="training-form-section" aria-labelledby="training-basics-heading">
+                  <div className="training-form-section__heading">
+                    <span><BookOpen size={16} aria-hidden="true" /></span>
+                    <div><h3 id="training-basics-heading">Session details</h3><p>Give your session a clear name and choose its department.</p></div>
                   </div>
-                  <div className="tx-field form-field">
-                    <label className="tx-label" htmlFor="new-session-modules">Course modules (one per line)</label>
-                    <textarea id="new-session-modules" maxLength={2000} rows={4} value={newSession.modules} onChange={setSessionField('modules')} placeholder={'Camera basics\nLighting and composition\nEditing and delivery'} />
-                  </div>
-                  <div className="tx-field form-field">
-                    <label className="tx-label" htmlFor="new-session-certificate">Certificate title (optional)</label>
-                    <input id="new-session-certificate" maxLength={200} value={newSession.certificateTitle} onChange={setSessionField('certificateTitle')} />
-                  </div>
-                  <div className="form-grid">
-                    <div className="tx-field form-field">
-                      <label className="tx-label" htmlFor="new-session-student-fee">Student fee (UGX; 0 = free)</label>
-                      <input id="new-session-student-fee" type="number" min="0" value={newSession.studentFee} onChange={setSessionField('studentFee')} />
+                  <div className="training-form-grid">
+                    <div className="training-form-field training-form-field--wide">
+                      <label htmlFor="new-session-title" data-required="true">Title</label>
+                      <input id="new-session-title" autoFocus maxLength={255} placeholder="e.g. Podcast Production Essentials" value={newSession.title} onChange={setSessionField('title')} />
                     </div>
-                    <div className="tx-field form-field">
-                      <label className="tx-label" htmlFor="new-session-public-fee">Public fee (UGX; 0 = free)</label>
-                      <input id="new-session-public-fee" type="number" min="0" value={newSession.publicFee} onChange={setSessionField('publicFee')} />
+                    {!safety && (
+                      <div className="training-form-field">
+                        <label htmlFor="new-session-track">Training track</label>
+                        <select id="new-session-track" value={newSession.track} onChange={setSessionField('track')}>
+                          {TRACK_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                        </select>
+                      </div>
+                    )}
+                    <div className="training-form-field">
+                      <label htmlFor="new-session-department" data-required="true">Department</label>
+                      <select id="new-session-department" value={newSession.departmentId} onChange={setSessionField('departmentId')} disabled={departmentsQuery.isPending}>
+                        <option value="">{departmentsQuery.isPending ? 'Loading departments…' : 'Choose a department'}</option>
+                        {selectableDepartments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
+                      </select>
+                      {departmentsQuery.error && <small className="tx-field-error">Could not load departments: {departmentsQuery.error.message}</small>}
                     </div>
                   </div>
-                  <p className="live-note">Paid registrations generate an invoice. Seats stay pending until Finance confirms the uploaded payment proof.</p>
-                </>
-              )}
-              <div className="tx-field form-field">
-                <label className="tx-label" htmlFor="new-session-fee">Standard fee for other departments (UGX)</label>
-                <input id="new-session-fee" type="number" min="0" value={newSession.fee} onChange={setSessionField('fee')} />
+                </section>
+
+                <section className="training-form-section" aria-labelledby="training-schedule-heading">
+                  <div className="training-form-section__heading">
+                    <span><CalendarDays size={16} aria-hidden="true" /></span>
+                    <div><h3 id="training-schedule-heading">Schedule & location</h3><p>Choose when and where the session will take place.</p></div>
+                  </div>
+                  <div className="training-form-grid">
+                    <div className="training-form-field">
+                      <label htmlFor="new-session-facilitator" data-required="true">Facilitator</label>
+                      {isMultimediaSession ? (
+                        <select id="new-session-facilitator" value={newSession.facilitator} onChange={setSessionField('facilitator')}>
+                          <option value="">Choose an available instructor</option>
+                          {availableFacilitators.map((name) => <option key={name} value={name}>{name}</option>)}
+                        </select>
+                      ) : (
+                        <input id="new-session-facilitator" maxLength={200} placeholder="Instructor name" value={newSession.facilitator} onChange={setSessionField('facilitator')} />
+                      )}
+                      {isMultimediaSession && !instructorAvailabilityQuery.isPending && availableFacilitators.length === 0 && (
+                        <small className="tx-field-error">Configure recurring availability before creating a Multimedia session.</small>
+                      )}
+                    </div>
+                    <div className="training-form-field">
+                      <label htmlFor="new-session-capacity" data-required="true">Capacity</label>
+                      <input id="new-session-capacity" type="number" min="1" placeholder="e.g. 20" value={newSession.capacity} onChange={setSessionField('capacity')} />
+                    </div>
+                    <div className="training-form-field">
+                      <label htmlFor="new-session-date" data-required="true">Date & time</label>
+                      <input id="new-session-date" type="datetime-local" value={newSession.date} onChange={setSessionField('date')} />
+                    </div>
+                    <div className="training-form-field">
+                      <label htmlFor="new-session-ends">Ends <small>Optional</small></label>
+                      <input id="new-session-ends" type="datetime-local" value={newSession.endsAt} min={newSession.date || undefined} onChange={setSessionField('endsAt')} />
+                    </div>
+                    {roles.includes('ROLE_MULTIMEDIA_OFFICER') ? (
+                      <div className="training-form-field training-form-field--wide">
+                        <label htmlFor="new-session-facility" data-required="true">Multimedia facility</label>
+                        <select
+                          id="new-session-facility"
+                          value={newSession.facilityId}
+                          disabled={facilitiesQuery.isPending || multimediaFacilities.length === 0}
+                          onChange={(event) => {
+                            const facility = multimediaFacilities.find((item) => item.id === event.target.value);
+                            setNewSession((prev) => ({
+                              ...prev,
+                              facilityId: event.target.value,
+                              venue: facility?.name ?? '',
+                            }));
+                          }}
+                        >
+                          <option value="">
+                            {facilitiesQuery.isPending ? 'Loading facilities…' : 'Choose a Multimedia facility'}
+                          </option>
+                          {multimediaFacilities.map((facility) => (
+                            <option key={facility.id} value={facility.id}>{facility.name}</option>
+                          ))}
+                        </select>
+                        {facilitiesQuery.error && <small className="tx-field-error">Could not load facilities: {facilitiesQuery.error.message}</small>}
+                        {!facilitiesQuery.isPending && !facilitiesQuery.error && multimediaFacilities.length === 0 && (
+                          <small className="tx-field-error">No available Multimedia facilities are configured yet.</small>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="training-form-field training-form-field--wide">
+                        <label htmlFor="new-session-venue" data-required="true">Venue</label>
+                        <input id="new-session-venue" maxLength={255} placeholder="Room, studio or online location" value={newSession.venue} onChange={setSessionField('venue')} />
+                      </div>
+                    )}
+                  </div>
+                </section>
+
+                {!safety && (
+                  <section className="training-form-section" aria-labelledby="training-program-heading">
+                    <div className="training-form-section__heading">
+                      <span><Users size={16} aria-hidden="true" /></span>
+                      <div><h3 id="training-program-heading">Programme & fees</h3><p>Outline the learning plan and set participant fees.</p></div>
+                    </div>
+                    <div className="training-form-grid">
+                      <div className="training-form-field training-form-field--wide">
+                        <label htmlFor="new-session-modules">Course modules <small>Optional · one per line</small></label>
+                        <textarea id="new-session-modules" maxLength={2000} rows={3} value={newSession.modules} onChange={setSessionField('modules')} placeholder={'Camera basics\nLighting and composition\nEditing and delivery'} />
+                      </div>
+                      <div className="training-form-field training-form-field--wide">
+                        <label htmlFor="new-session-certificate">Certificate title <small>Optional</small></label>
+                        <input id="new-session-certificate" maxLength={200} placeholder="e.g. Certificate in Podcast Production" value={newSession.certificateTitle} onChange={setSessionField('certificateTitle')} />
+                      </div>
+                      <div className="training-form-field">
+                        <label htmlFor="new-session-student-fee">Student fee <small>UGX · 0 = free</small></label>
+                        <input id="new-session-student-fee" type="number" min="0" placeholder="0" value={newSession.studentFee} onChange={setSessionField('studentFee')} />
+                      </div>
+                      <div className="training-form-field">
+                        <label htmlFor="new-session-public-fee">Public fee <small>UGX · 0 = free</small></label>
+                        <input id="new-session-public-fee" type="number" min="0" placeholder="0" value={newSession.publicFee} onChange={setSessionField('publicFee')} />
+                      </div>
+                      <div className="training-form-field training-form-field--wide">
+                        <label htmlFor="new-session-fee">Standard fee for other departments <small>UGX · 0 = free</small></label>
+                        <input id="new-session-fee" type="number" min="0" placeholder="0" value={newSession.fee} onChange={setSessionField('fee')} />
+                      </div>
+                    </div>
+                    <div className="training-form-note">
+                      <Wallet size={15} aria-hidden="true" />
+                      <span>Paid registrations generate an invoice. Seats remain pending until Finance verifies payment.</span>
+                    </div>
+                  </section>
+                )}
+
+                {safety && (
+                  <>
+                    <section className="training-form-section" aria-labelledby="training-safety-fee-heading">
+                      <div className="training-form-section__heading">
+                        <span><Wallet size={16} aria-hidden="true" /></span>
+                        <div><h3 id="training-safety-fee-heading">Course fee</h3><p>Set the standard course fee, or leave it free.</p></div>
+                      </div>
+                      <div className="training-form-grid">
+                        <div className="training-form-field">
+                          <label htmlFor="new-session-fee">Standard fee <small>UGX · 0 = free</small></label>
+                          <input id="new-session-fee" type="number" min="0" placeholder="0" value={newSession.fee} onChange={setSessionField('fee')} />
+                        </div>
+                      </div>
+                    </section>
+                    <section className="training-safety-note">
+                      <ShieldCheck size={18} aria-hidden="true" />
+                      <span>Participants who attend and pass this course receive a verified safety clearance.</span>
+                    </section>
+                  </>
+                )}
+                <label className="training-safety-toggle">
+                  <input type="checkbox" checked={newSession.safetyCourse} onChange={setSessionField('safetyCourse')} />
+                  <span className="training-safety-toggle__icon"><ShieldCheck size={16} aria-hidden="true" /></span>
+                  <span><strong>Safety course</strong><small>Record a verified safety pass for each attendee who completes the course.</small></span>
+                </label>
+                {createError && <p className="tx-field-error training-create-error" role="alert">{createError}</p>}
               </div>
-              <label className="tx-check">
-                <input type="checkbox" checked={newSession.safetyCourse} onChange={setSessionField('safetyCourse')} />
-                This is a safety course (records a pass for each attendee)
-              </label>
-              {createError && <p className="tx-field-error" role="alert">{createError}</p>}
-              <div className="ops-modal-actions">
-                <button type="button" className="btn btn-outline" onClick={() => setShowCreateForm(false)}>Cancel</button>
-                <button type="submit" className="btn btn-primary" disabled={createSessionMutation.isPending}>
-                  {createSessionMutation.isPending ? 'Creating…' : 'Create session'}
-                </button>
+
+              <div className="training-create-footer">
+                <span><Clock3 size={14} aria-hidden="true" />The session will be published when created.</span>
+                <div className="training-create-actions">
+                  <button type="button" className="btn btn-outline" onClick={() => setShowCreateForm(false)}>Cancel</button>
+                  <button type="submit" className="btn btn-primary" disabled={createSessionMutation.isPending}>
+                    {createSessionMutation.isPending ? 'Creating…' : 'Create session'}
+                    {!createSessionMutation.isPending && <ChevronRight size={15} aria-hidden="true" />}
+                  </button>
+                </div>
               </div>
             </form>
           </div>

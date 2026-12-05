@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { X, Calendar, MapPin, User, FileText, ArrowRight, Lock } from 'lucide-react';
+import { Activity, ArrowRight, ArrowUpRight, Calendar, Camera, FileText, Lock, MapPin, Sparkles, User, X } from 'lucide-react';
 import {
   useMediaOverview,
   useMediaQuoteOptions,
@@ -9,12 +9,14 @@ import {
 } from '@/hooks/useMedia';
 import { nextMediaStep } from '@/lib/media';
 import { ErrorBanner, Loading } from './shared';
+import '../notifications.css';
+import './MediaServicesPage.css';
 
 const COLUMNS = [
-  { key: 'REQUESTED', label: 'REQUESTED' },
-  { key: 'SCHEDULED', label: 'SCHEDULED' },
-  { key: 'IN_PRODUCTION', label: 'IN PRODUCTION' },
-  { key: 'DELIVERED', label: 'DELIVERED' },
+  { key: 'REQUESTED', label: 'Requested' },
+  { key: 'SCHEDULED', label: 'Scheduled' },
+  { key: 'IN_PRODUCTION', label: 'In production' },
+  { key: 'DELIVERED', label: 'Delivered' },
 ];
 const PAYMENT_LABEL = {
   NOT_REQUESTED: 'No invoice issued',
@@ -44,12 +46,17 @@ export function MediaServicesPage({ token }) {
   const updateStatus = useUpdateMediaStatus(token);
   const quoteRequest = useQuoteMediaRequest(token);
   const [selectedRequest, setSelectedRequest] = useState(null);
+  const [activeStatus, setActiveStatus] = useState('ALL');
   const [showQuoteForm, setShowQuoteForm] = useState(false);
   const [selectedPriceItemId, setSelectedPriceItemId] = useState('');
   const linkedRequestId = searchParams.get('request');
   const quoteOptions = useMediaQuoteOptions(token, showQuoteForm);
 
   const allRequests = overview?.requests ?? [];
+  const inProductionCount = allRequests.filter((request) => request.status === 'IN_PRODUCTION').length;
+  const visibleRequests = activeStatus === 'ALL'
+    ? allRequests
+    : allRequests.filter((request) => request.status === activeStatus);
   useEffect(() => {
     if (!linkedRequestId || !overview) return;
     const request = overview.requests.find((item) => item.id === linkedRequestId);
@@ -103,45 +110,135 @@ export function MediaServicesPage({ token }) {
   };
 
   return (
-    <div className="live-page page-enter">
-      <div className="live-page-heading">
-        <div>
-          <p className="eyebrow">OPERATIONS</p>
-          <h1>Media Services</h1>
-          <p>Podcast, photography, filming and production requests from intake to delivery.</p>
+    <div className="live-page page-enter media-services-page">
+      <section className="inbox-hero media-services-hero" aria-labelledby="media-services-title">
+        <div className="inbox-hero-copy">
+          <p className="inbox-eyebrow"><Sparkles size={13} aria-hidden="true" /> MULTIMEDIA · CREATIVE PRODUCTION</p>
+          <h1 id="media-services-title">Media <em>services</em></h1>
+          <p className="inbox-hero-description">
+            From the first brief to final delivery, keep every podcast, photo shoot and film production moving.
+          </p>
+          <div className="inbox-hero-meta">
+            <span><i /> {allRequests.length} requests tracked</span>
+            <span>One creative pipeline · four production stages</span>
+          </div>
         </div>
-      </div>
+        <div className="inbox-hero-art" aria-hidden="true">
+          <div className="inbox-orbit inbox-orbit-one" />
+          <div className="inbox-orbit inbox-orbit-two" />
+          <div className="media-hero-mark"><Camera size={35} strokeWidth={1.5} /></div>
+          <div className="inbox-float-card media-hero-float">
+            <span className="inbox-float-icon"><Activity size={14} /></span>
+            <span><b>{inProductionCount}</b><small>in production</small></span>
+          </div>
+          <span className="inbox-spark inbox-spark-one">✦</span>
+          <span className="inbox-spark inbox-spark-two">✧</span>
+        </div>
+      </section>
 
       <ErrorBanner error={overviewQuery.error} fallback="Could not load media requests." />
 
+      <div className="media-board-heading">
+        <div>
+          <p className="eyebrow">THE STUDIO FLOOR</p>
+          <h2>Production pipeline</h2>
+          <p>Track each request from intake, through production, to delivery.</p>
+        </div>
+        <span className="media-board-total"><span />{allRequests.length} requests</span>
+      </div>
+
       {overviewQuery.isLoading ? (
-        <Loading label="Loading media requests…" variant="board" columns={COLUMNS.length} />
+        <Loading label="Loading media requests…" variant="table" />
       ) : !overviewQuery.error && (
-        <section className="ops-board" aria-label="Media Services Kanban board">
-          {COLUMNS.map((column) => {
-            const items = allRequests.filter((item) => item.status === column.key);
-            return (
-              <div key={column.key} className="ops-column">
-                <div className="ops-column-head">
-                  <b>{column.label}</b>
-                  <span>{items.length}</span>
-                </div>
-                {items.length === 0 && <p className="ops-column-empty">Nothing here.</p>}
-                {items.map((item) => (
-                  <article
-                    key={item.id}
-                    data-testid={`media-card-${item.id}`}
-                    onClick={() => openRequest(item)}
-                    className="ops-card"
-                  >
-                    <h2>{item.title}</h2>
-                    <p>{item.studio && item.studio.trim() ? item.studio : 'Not set'}</p>
-                    <p>{item.assignee || 'Unassigned'}</p>
-                  </article>
-                ))}
-              </div>
-            );
-          })}
+        <section className="media-production-table" aria-label="Media Services production requests">
+          <div className="media-status-filters" role="group" aria-label="Filter requests by production stage">
+            {[
+              { key: 'ALL', label: 'All requests', count: allRequests.length },
+              ...COLUMNS.map((column) => ({
+                ...column,
+                count: allRequests.filter((request) => request.status === column.key).length,
+              })),
+            ].map((filter) => (
+              <button
+                key={filter.key}
+                type="button"
+                className={`media-status-filter media-status-filter--${filter.key.toLowerCase().replace('_', '-')} ${activeStatus === filter.key ? 'is-active' : ''}`}
+                aria-pressed={activeStatus === filter.key}
+                onClick={() => setActiveStatus(filter.key)}
+              >
+                <span>{filter.label}</span>
+                <b>{filter.count}</b>
+              </button>
+            ))}
+          </div>
+
+          <div className="media-table-shell">
+            <table className="media-request-table" aria-label="Media Services production requests">
+              <thead>
+                <tr>
+                  <th scope="col">Request</th>
+                  <th scope="col">Studio</th>
+                  <th scope="col">Assigned to</th>
+                  <th scope="col">Schedule</th>
+                  <th scope="col">Payment</th>
+                  <th scope="col">Stage</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleRequests.map((item) => {
+                  const paymentStatus = item.payment?.status ?? 'NOT_REQUESTED';
+                  const stage = COLUMNS.find((column) => column.key === item.status);
+
+                  return (
+                    <tr key={item.id} data-testid={`media-row-${item.id}`}>
+                      <td>
+                        <button
+                          type="button"
+                          data-testid={`media-card-${item.id}`}
+                          className="media-table-request"
+                          onClick={() => openRequest(item)}
+                        >
+                          <span className="media-table-request__icon"><Camera size={16} aria-hidden="true" /></span>
+                          <span className="media-table-request__copy">
+                            <strong>{item.title}</strong>
+                            <small>Open request <ArrowUpRight size={12} aria-hidden="true" /></small>
+                          </span>
+                        </button>
+                      </td>
+                      <td>
+                        <span className="media-table-detail"><MapPin size={13} aria-hidden="true" />{item.studio?.trim() || 'Not assigned'}</span>
+                      </td>
+                      <td>
+                        <span className="media-table-detail"><User size={13} aria-hidden="true" />{item.assignee || 'Unassigned'}</span>
+                      </td>
+                      <td>
+                        <span className="media-table-detail">
+                          <Calendar size={13} aria-hidden="true" />
+                          {formatSchedule(item.date) || 'Not scheduled'}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={`media-table-pill media-table-pill--payment-${paymentStatus.toLowerCase().replace('_', '-')}`}>
+                          {PAYMENT_LABEL[paymentStatus] ?? PAYMENT_LABEL.NOT_REQUESTED}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={`media-table-pill media-table-pill--stage-${item.status.toLowerCase().replace('_', '-')}`}>
+                          <i />
+                          {stage?.label ?? item.status.replace('_', ' ')}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {visibleRequests.length === 0 && (
+                  <tr>
+                    <td className="media-table-empty" colSpan={6}>No requests in this stage yet.</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
 

@@ -7404,6 +7404,39 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 .my-submissions-table .case-title b{font-size:11px}
 .my-submissions-table .case-title small{font-size:9px}
 .my-submissions-response{display:inline-flex;margin-top:7px;text-decoration:none}
+.my-submissions-delete{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  margin-top:7px;
+  margin-left:8px;
+  padding:4px 9px;
+  border:1px solid hsl(var(--border));
+  border-radius:var(--r-xs);
+  background:var(--surface);
+  color:var(--muted);
+  font:650 9px var(--font-sans);
+  cursor:pointer;
+  transition:border-color .15s ease,color .15s ease,background .15s ease;
+}
+.my-submissions-delete:hover{color:#b42318;border-color:color-mix(in srgb,#b42318 35%,var(--border));background:color-mix(in srgb,#b42318 7%,var(--surface))}
+.my-submissions-delete:disabled{opacity:.6;cursor:progress}
+.my-submissions-delete--danger{background:#b42318;border-color:#b42318;color:#fff}
+.my-submissions-delete--danger:hover{background:#971c13;border-color:#971c13;color:#fff}
+.my-submissions-delete-confirm{display:inline-flex;align-items:center;gap:8px;margin-top:7px;margin-left:8px;white-space:normal}
+.my-submissions-delete-confirm>span{color:var(--muted);font-size:9px}
+.my-submissions-delete-confirm .my-submissions-delete{margin:0}
+.my-submissions-notice{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:11px 14px;
+  border:1px solid #bfe3cd;
+  border-radius:12px;
+  background:#eef8f1;
+  color:#277348;
+  font-size:11px;
+}
 .my-submissions-category{
   display:inline-flex;
   align-items:center;

@@ -13,14 +13,6 @@ export const mediaStatusSchema = z.enum([
 // schema module is self-contained; src/lib/media.js re-exports a matching enum.
 const mediaPaymentStatusSchema = z.enum(['NOT_REQUESTED', 'AWAITING_PROOF', 'PROOF_SUBMITTED', 'CONFIRMED', 'REJECTED', 'FREE']);
 
-const mediaQuoteOptionSchema = z.object({
-  id: z.string().uuid(),
-  service: z.string(),
-  unit: z.string(),
-  priceUgx: z.number().int().nonnegative(),
-  status: z.string(),
-});
-
 export const mediaRequestSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -48,11 +40,12 @@ const mediaDeliveryRequestSchema = z.object({
 }).passthrough();
 
 export const mediaQuoteOptionSchema = z.object({
-  id: z.string(),
+  id: z.string().uuid(),
   departmentId: z.string().optional(),
   service: z.string(),
   unit: z.string(),
-  priceUgx: z.number(),
+  priceUgx: z.number().int().nonnegative(),
+  status: z.string().optional(),
   active: z.boolean().optional(),
 }).passthrough();
 
@@ -71,21 +64,6 @@ export const mediaOverviewSchema = z.object({
 });
 
 export const mediaApi = {
-  async getQuoteOptions(token, signal) {
-    return z.array(mediaQuoteOptionSchema).parse(
-      await request('/media/requests/quote-options', { token, signal }),
-    );
-  },
-
-  async quoteRequest(id, priceListItemId, token, signal) {
-    return request(`/media/requests/${encodeURIComponent(id)}/quote`, {
-      method: 'POST',
-      body: { priceListItemId },
-      token,
-      signal,
-    });
-  },
-
   async getRequest(id, token, signal) {
     const data = await request(`/media/requests/${encodeURIComponent(id)}`, { token, signal });
     return mediaDeliveryRequestSchema.parse(data);

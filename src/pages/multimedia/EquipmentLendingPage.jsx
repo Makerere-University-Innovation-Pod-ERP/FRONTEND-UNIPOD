@@ -1,10 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Check, CheckCircle, LoaderCircle, Plus, X } from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, Check, CheckCircle, Clock, LoaderCircle, Package, Plus, Search, Sparkles, TriangleAlert, X } from 'lucide-react';
 import { useBookings, useCreateBooking, useDecideAllocation, useFacilities, useReturnAllocation } from '@/hooks/useBookings';
 import { AllocationStatusBadge, ErrorBanner, Loading } from './shared';
+import '../notifications.css';
+import './EquipmentLendingPage.css';
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
+const LOAN_FILTERS = [
+  { key: 'ALL', label: 'All loans' },
+  { key: 'PENDING', label: 'Pending' },
+  { key: 'OUT', label: 'Out' },
+  { key: 'RETURNED', label: 'Returned' },
+  { key: 'REJECTED', label: 'Declined' },
+];
 
 const EMPTY_LOAN_FORM = {
   facilityId: '',
@@ -44,6 +53,9 @@ export function EquipmentLendingPage({ token }) {
   const [returnNotes, setReturnNotes] = useState('');
   const [actionNotice, setActionNotice] = useState('');
   const [actionError, setActionError] = useState(null);
+  const [activeLoanStatus, setActiveLoanStatus] = useState('ALL');
+  const [loanSearch, setLoanSearch] = useState('');
+  const loanRequestCloseRef = useRef(null);
 
   const loans = (bookingsQuery.data ?? []).filter((booking) => booking.isEquipmentRequest);
   const facilities = facilitiesQuery.data ?? [];
@@ -53,6 +65,29 @@ export function EquipmentLendingPage({ token }) {
   const pendingCount = loans.filter((loan) => loan.status === 'PENDING').length;
   const overdueCount = loans.filter(isOverdue).length;
   const returnedCount = loans.filter((loan) => loan.status === 'RETURNED').length;
+  const filteredLoans = loans.filter((loan) => {
+    const matchesStatus = activeLoanStatus === 'ALL' || loan.status === activeLoanStatus;
+    const query = loanSearch.trim().toLowerCase();
+    const matchesSearch = !query || `${loan.reference} ${loan.equipmentName} ${loan.operator} ${loan.facilityName}`.toLowerCase().includes(query);
+    return matchesStatus && matchesSearch;
+  });
+
+  useEffect(() => {
+    if (!showForm) return undefined;
+    const previouslyFocused = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    loanRequestCloseRef.current?.focus();
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setShowForm(false);
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', closeOnEscape);
+      if (previouslyFocused instanceof HTMLElement) previouslyFocused.focus();
+    };
+  }, [showForm]);
 
   function onFormChange(field) {
     return (event) => setForm((prev) => ({ ...prev, [field]: event.target.value }));
@@ -138,34 +173,62 @@ export function EquipmentLendingPage({ token }) {
   const declineLoan = loans.find((loan) => loan.id === declineId);
 
   return (
-    <div className="live-page page-enter">
-      <div className="live-page-heading">
-        <div>
-          <p className="eyebrow">OPERATIONS · EQUIPMENT</p>
-          <h1>Take Equipment Out</h1>
-          <p>Equipment stays in the Pod unless a manager approves a loan. Track checkout, conditions and returns.</p>
+    <div className="live-page page-enter equipment-lending-page">
+      <section className="inbox-hero equipment-lending-hero" aria-labelledby="equipment-lending-title">
+        <div className="inbox-hero-copy">
+          <p className="inbox-eyebrow"><Sparkles size={13} aria-hidden="true" /> MULTIMEDIA · EQUIPMENT LOANS</p>
+          <h1 id="equipment-lending-title">Take equipment <em>out</em></h1>
+          <p className="inbox-hero-description">
+            Manage checkout requests, manager approvals and safe returns from one clear lending desk.
+          </p>
+          <div className="inbox-hero-meta">
+            <span><i /> {loans.length} loan records</span>
+            <span>Manager approval before checkout</span>
+          </div>
+          <div className="equipment-lending-hero-actions">
+            <Link className="btn btn-outline" to="/multimedia/equipment"><ArrowLeft size={14} />Equipment register</Link>
+            <button type="button" className="btn btn-primary" onClick={() => { setFormError(''); setShowForm(true); }}>
+              <Plus size={15} />Request equipment loan
+            </button>
+          </div>
         </div>
-        <div className="heading-actions">
-          <Link className="btn btn-outline" to="/multimedia/equipment"><ArrowLeft size={14} />Equipment register</Link>
-          <button type="button" className="btn btn-primary" onClick={() => setShowForm((prev) => !prev)}>
-            {showForm ? <X size={15} /> : <Plus size={15} />}
-            {showForm ? 'Hide request form' : 'Request equipment loan'}
-          </button>
+        <div className="inbox-hero-art" aria-hidden="true">
+          <div className="inbox-orbit inbox-orbit-one" />
+          <div className="inbox-orbit inbox-orbit-two" />
+          <div className="equipment-lending-hero-mark"><Package size={35} strokeWidth={1.5} /></div>
+          <div className="inbox-float-card equipment-lending-hero-float">
+            <span className="inbox-float-icon"><TriangleAlert size={14} /></span>
+            <span><b>{overdueCount}</b><small>overdue returns</small></span>
+          </div>
+          <span className="inbox-spark inbox-spark-one">✦</span>
+          <span className="inbox-spark inbox-spark-two">✧</span>
         </div>
-      </div>
+      </section>
 
       <ErrorBanner error={bookingsQuery.error || facilitiesQuery.error || actionError} fallback="Could not complete this equipment loan action." />
-      {actionNotice && <p className="tx-success">{actionNotice}</p>}
+      {actionNotice && <p className="tx-success equipment-lending-notice">{actionNotice}</p>}
 
-      <section className="live-metrics tx-metrics" aria-label="Equipment lending KPI metrics">
-        <article className="live-metric"><p>OUT ON LOAN</p><strong>{outCount}</strong></article>
-        <article className="live-metric"><p>PENDING APPROVAL</p><strong>{pendingCount}</strong></article>
-        <article className="live-metric"><p>OVERDUE RETURNS</p><strong>{overdueCount}</strong></article>
-        <article className="live-metric"><p>RETURNED</p><strong>{returnedCount}</strong></article>
+      <section className="live-metrics tx-metrics equipment-loan-metrics" aria-label="Equipment lending KPI metrics">
+        <article className="live-metric equipment-loan-metric equipment-loan-metric--out">
+          <span className="equipment-loan-metric-icon"><ArrowLeftRight size={17} /></span>
+          <div><p>OUT ON LOAN</p><strong>{outCount}</strong><small>Currently checked out</small></div>
+        </article>
+        <article className="live-metric equipment-loan-metric equipment-loan-metric--pending">
+          <span className="equipment-loan-metric-icon"><Clock size={17} /></span>
+          <div><p>PENDING APPROVAL</p><strong>{pendingCount}</strong><small>Awaiting manager review</small></div>
+        </article>
+        <article className="live-metric equipment-loan-metric equipment-loan-metric--overdue">
+          <span className="equipment-loan-metric-icon"><TriangleAlert size={17} /></span>
+          <div><p>OVERDUE RETURNS</p><strong>{overdueCount}</strong><small>Past expected return date</small></div>
+        </article>
+        <article className="live-metric equipment-loan-metric equipment-loan-metric--returned">
+          <span className="equipment-loan-metric-icon"><CheckCircle size={17} /></span>
+          <div><p>RETURNED</p><strong>{returnedCount}</strong><small>Completed loan records</small></div>
+        </article>
       </section>
 
       {returnLoan && (
-        <section className="live-panel tx-narrow" style={{ marginBottom: 20 }}>
+        <section className="live-panel tx-narrow equipment-loan-form-panel">
           <h3 className="tx-panel-title">Record return: {returnLoan.equipmentName} ({returnLoan.reference})</h3>
           <form className="tx-form" onSubmit={onCompleteReturn}>
             <div className="form-field">
@@ -189,7 +252,7 @@ export function EquipmentLendingPage({ token }) {
       )}
 
       {declineLoan && (
-        <section className="live-panel tx-narrow" style={{ marginBottom: 20 }}>
+        <section className="live-panel tx-narrow equipment-loan-form-panel">
           <h3 className="tx-panel-title">Decline loan: {declineLoan.equipmentName} ({declineLoan.reference})</h3>
           <form className="tx-form" onSubmit={onDecline}>
             <div className="form-field">
@@ -205,9 +268,32 @@ export function EquipmentLendingPage({ token }) {
       )}
 
       {showForm && (
-        <section className="live-panel" style={{ marginBottom: 20 }}>
-          <h3 className="tx-panel-title">Request equipment loan</h3>
-          <form className="tx-form" onSubmit={onSubmitNewLoan}>
+        <div
+          className="equipment-loan-modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="equipment-loan-modal-title"
+          aria-describedby="equipment-loan-modal-description"
+          onClick={() => setShowForm(false)}
+        >
+          <section className="equipment-loan-modal" onClick={(event) => event.stopPropagation()}>
+            <div className="equipment-loan-modal-heading">
+              <div>
+                <p className="eyebrow">NEW CHECKOUT REQUEST</p>
+                <h2 id="equipment-loan-modal-title">Request equipment loan</h2>
+                <p id="equipment-loan-modal-description">Provide the item, borrower and expected return date for manager approval.</p>
+              </div>
+              <button
+                ref={loanRequestCloseRef}
+                type="button"
+                className="equipment-loan-modal-close"
+                aria-label="Close equipment loan request"
+                onClick={() => setShowForm(false)}
+              >
+                <X size={17} />
+              </button>
+            </div>
+            <form className="tx-form equipment-loan-modal-form" onSubmit={onSubmitNewLoan}>
             <div className="form-grid">
               <label className="form-field">Kept at (studio / facility)*
                 <select required value={form.facilityId} onChange={onFormChange('facilityId')}>
@@ -248,30 +334,64 @@ export function EquipmentLendingPage({ token }) {
               </button>
               <button type="button" className="btn btn-outline" onClick={() => { setForm(EMPTY_LOAN_FORM); setShowForm(false); }}>Cancel</button>
             </div>
-          </form>
-        </section>
+            </form>
+          </section>
+        </div>
       )}
 
       <section className="live-panel tx-table-panel">
-        <h3 className="tx-panel-title">Active & historical loans</h3>
+        <div className="equipment-loans-heading">
+          <div>
+            <p className="eyebrow">CHECKOUT ACTIVITY</p>
+            <h2>Active & historical loans</h2>
+            <p>Review request status, loan periods and return conditions.</p>
+          </div>
+          <span className="equipment-loans-count">{filteredLoans.length} of {loans.length} loans</span>
+        </div>
         {bookingsQuery.isPending ? (
           <Loading label="Loading equipment loans…" variant="table" />
         ) : (
-          <div className="live-table-wrap">
-            <table className="live-table">
+          <>
+            <div className="equipment-loans-toolbar">
+              <div className="equipment-loan-filters" role="group" aria-label="Filter loans by status">
+                {LOAN_FILTERS.map((filter) => {
+                  const count = filter.key === 'ALL'
+                    ? loans.length
+                    : loans.filter((loan) => loan.status === filter.key).length;
+                  return (
+                    <button
+                      key={filter.key}
+                      type="button"
+                      className={`equipment-loan-filter equipment-loan-filter--${filter.key.toLowerCase()} ${activeLoanStatus === filter.key ? 'is-active' : ''}`}
+                      aria-pressed={activeLoanStatus === filter.key}
+                      onClick={() => setActiveLoanStatus(filter.key)}
+                    >
+                      <span>{filter.label}</span><b>{count}</b>
+                    </button>
+                  );
+                })}
+              </div>
+              <label className="equipment-loan-search">
+                <Search size={15} aria-hidden="true" />
+                <span className="sr-only">Search loans</span>
+                <input type="search" value={loanSearch} onChange={(event) => setLoanSearch(event.target.value)} placeholder="Search reference, item or borrower" />
+              </label>
+            </div>
+            <div className="equipment-loans-table-wrap">
+            <table className="equipment-loans-table" aria-label="Equipment loan records">
               <thead>
                 <tr>
-                  <th>LOAN REF</th>
-                  <th>EQUIPMENT</th>
-                  <th>BORROWER</th>
-                  <th>LOAN PERIOD</th>
-                  <th>CONDITION</th>
-                  <th>STATUS</th>
-                  <th>ACTIONS</th>
+                  <th scope="col">Loan ref</th>
+                  <th scope="col">Equipment</th>
+                  <th scope="col">Borrower</th>
+                  <th scope="col">Loan period</th>
+                  <th scope="col">Condition</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {loans.map((loan) => {
+                {filteredLoans.map((loan) => {
                   const overdue = isOverdue(loan);
                   return (
                     <tr key={loan.id} data-testid={`loan-row-${loan.id}`} className={overdue ? 'tx-attention' : ''}>
@@ -307,12 +427,15 @@ export function EquipmentLendingPage({ token }) {
                     </tr>
                   );
                 })}
-                {loans.length === 0 && !bookingsQuery.error && (
-                  <tr><td colSpan={7} className="live-empty">No loan records yet.</td></tr>
+                {filteredLoans.length === 0 && !bookingsQuery.error && (
+                  <tr><td colSpan={7} className="equipment-loans-empty">
+                    {loans.length === 0 ? 'No loan records yet.' : 'No loans match these filters.'}
+                  </td></tr>
                 )}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </section>
     </div>

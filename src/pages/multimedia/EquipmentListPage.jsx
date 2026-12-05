@@ -1,17 +1,28 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeftRight, TriangleAlert, Wrench } from 'lucide-react';
+import { ArrowLeftRight, BellRing, Camera, LoaderCircle, MapPin, Search, Sparkles, TriangleAlert, Wrench, X } from 'lucide-react';
 import {
   useEquipmentFaultHistory,
   useEquipmentList,
+  useReportEquipmentFault,
   useUpdateEquipmentRepair,
 } from '@/hooks/useEquipment';
 import { EquipmentStateBadge, ErrorBanner, Loading, StatusDot } from './shared';
+import '../notifications.css';
+import './EquipmentListPage.css';
 
 const REPAIR_MANAGER_ROLES = [
   'ROLE_ADMINISTRATOR',
   'ROLE_DEPARTMENT_COORDINATOR',
   'ROLE_MULTIMEDIA_OFFICER',
+];
+const STATE_FILTERS = [
+  { key: 'ALL', label: 'All equipment' },
+  { key: 'AVAILABLE', label: 'Available' },
+  { key: 'IN_USE', label: 'In use' },
+  { key: 'LOANED', label: 'Loaned' },
+  { key: 'UNDER_MAINTENANCE', label: 'Maintenance' },
+  { key: 'FAULTY', label: 'Faulty' },
 ];
 
 function formatDate(value) {
@@ -104,12 +115,63 @@ export function EquipmentListPage({ token, roles = [] }) {
   const [searchParams] = useSearchParams();
   const linkedEquipmentId = searchParams.get('equipment');
   const [selectedEquipmentId, setSelectedEquipmentId] = useState(null);
+  const [activeState, setActiveState] = useState('ALL');
+  const [searchText, setSearchText] = useState('');
   const [repairFailure, setRepairFailure] = useState(null);
+  const [faultReportEquipmentId, setFaultReportEquipmentId] = useState(null);
+  const [faultDescription, setFaultDescription] = useState('');
+  const [faultReportFailure, setFaultReportFailure] = useState(null);
+  const [faultReportNotice, setFaultReportNotice] = useState('');
   const equipmentQuery = useEquipmentList(token);
   const faultHistoryQuery = useEquipmentFaultHistory(token, selectedEquipmentId);
+  const reportFault = useReportEquipmentFault(token);
   const updateRepair = useUpdateEquipmentRepair(token);
+  const faultReportCloseRef = useRef(null);
   const items = equipmentQuery.data ?? [];
+  const availableUnits = items.reduce((total, item) => total + item.availableQuantity, 0);
+  const totalUnits = items.reduce((total, item) => total + item.totalQuantity, 0);
+  const faultyCount = items.filter((item) => item.state === 'FAULTY').length;
+  const filteredItems = items.filter((item) => {
+    const matchesState = activeState === 'ALL' || item.state === activeState;
+    const query = searchText.trim().toLowerCase();
+    const matchesSearch = !query || `${item.name} ${item.assetTag} ${item.category} ${item.location}`.toLowerCase().includes(query);
+    return matchesState && matchesSearch;
+  });
   const canManageRepairs = roles.some((role) => REPAIR_MANAGER_ROLES.includes(role));
+
+  useEffect(() => {
+    if (!faultReportEquipmentId) return undefined;
+    const previouslyFocused = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    faultReportCloseRef.current?.focus();
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setFaultReportEquipmentId(null);
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', closeOnEscape);
+      if (previouslyFocused instanceof HTMLElement) previouslyFocused.focus();
+    };
+  }, [faultReportEquipmentId]);
+
+  async function submitFaultReport(event) {
+    event.preventDefault();
+    if (!faultReportEquipmentId || !faultDescription.trim()) return;
+    setFaultReportFailure(null);
+    try {
+      const updated = await reportFault.mutateAsync({
+        equipmentId: faultReportEquipmentId,
+        description: faultDescription.trim(),
+      });
+      setFaultReportNotice(`Fault reported for ${updated.name}. This item is now marked faulty and cannot be loaned until cleared.`);
+      setFaultDescription('');
+      setFaultReportEquipmentId(null);
+    } catch (reason) {
+      setFaultReportFailure(reason);
+    }
+  }
 
   async function updateRepairRecord(variables) {
     setRepairFailure(null);
@@ -123,77 +185,171 @@ export function EquipmentListPage({ token, roles = [] }) {
   }
 
   return (
-    <div className="live-page page-enter">
-      <div className="live-page-heading">
-        <div>
-          <p className="eyebrow">OPERATIONS</p>
-          <h1>Equipment Register</h1>
-          <p>Cameras, audio, lighting and support gear available for Multimedia bookings.</p>
+    <div className="live-page page-enter equipment-register-page">
+      <section className="inbox-hero equipment-register-hero" aria-labelledby="equipment-register-title">
+        <div className="inbox-hero-copy">
+          <p className="inbox-eyebrow"><Sparkles size={13} aria-hidden="true" /> MULTIMEDIA · EQUIPMENT</p>
+          <h1 id="equipment-register-title">Equipment <em>register</em></h1>
+          <p className="inbox-hero-description">
+            Keep cameras, audio, lighting and support gear visible, accounted for and ready for the next production.
+          </p>
+          <div className="inbox-hero-meta">
+            <span><i /> {items.length} assets in the register</span>
+            <span>{availableUnits} of {totalUnits} units ready to book</span>
+          </div>
+          <div className="equipment-hero-actions">
+            <Link className="btn btn-primary" to="/multimedia/equipment/lending">
+              <ArrowLeftRight size={15} />Take equipment out
+            </Link>
+          </div>
         </div>
-        <div className="heading-actions">
-          <Link className="btn btn-primary" to="/multimedia/equipment/lending">
-            <ArrowLeftRight size={15} />Take equipment out
-          </Link>
+        <div className="inbox-hero-art" aria-hidden="true">
+          <div className="inbox-orbit inbox-orbit-one" />
+          <div className="inbox-orbit inbox-orbit-two" />
+          <div className="equipment-hero-mark"><Camera size={35} strokeWidth={1.5} /></div>
+          <div className="inbox-float-card equipment-hero-float">
+            <span className="inbox-float-icon"><TriangleAlert size={14} /></span>
+            <span><b>{faultyCount}</b><small>need attention</small></span>
+          </div>
+          <span className="inbox-spark inbox-spark-one">✦</span>
+          <span className="inbox-spark inbox-spark-two">✧</span>
         </div>
-      </div>
+      </section>
 
       <ErrorBanner
-        error={equipmentQuery.error || faultHistoryQuery.error || repairFailure || updateRepair.error}
+        error={equipmentQuery.error || faultHistoryQuery.error || repairFailure || updateRepair.error || (!faultReportEquipmentId && faultReportFailure)}
         fallback="Could not load or update equipment."
       />
+      {faultReportNotice && (
+        <div className="tx-success tx-success-block equipment-fault-report-notice" role="status">
+          <BellRing size={16} /><span>{faultReportNotice}</span>
+        </div>
+      )}
 
       {equipmentQuery.isLoading ? (
         <Loading label="Loading equipment…" variant="table" />
       ) : (
-        <section className="live-panel tx-table-panel">
-          <div className="live-table-wrap">
-            <table className="live-table">
+        <section className="equipment-inventory" aria-label="Equipment inventory">
+          <div className="equipment-inventory-heading">
+            <div>
+              <p className="eyebrow">STUDIO ASSETS</p>
+              <h2>Equipment inventory</h2>
+              <p>Find an item, check availability, or open its repair history.</p>
+            </div>
+            <span className="equipment-result-count">{filteredItems.length} of {items.length} assets</span>
+          </div>
+
+          <div className="equipment-table-toolbar">
+            <div className="equipment-state-filters" role="group" aria-label="Filter equipment by state">
+              {STATE_FILTERS.map((filter) => {
+                const count = filter.key === 'ALL'
+                  ? items.length
+                  : items.filter((item) => item.state === filter.key).length;
+                const filterClass = filter.key.toLowerCase().replace('_', '-');
+
+                return (
+                  <button
+                    key={filter.key}
+                    type="button"
+                    className={`equipment-state-filter equipment-state-filter--${filterClass} ${activeState === filter.key ? 'is-active' : ''}`}
+                    aria-pressed={activeState === filter.key}
+                    onClick={() => setActiveState(filter.key)}
+                  >
+                    <span>{filter.label}</span>
+                    <b>{count}</b>
+                  </button>
+                );
+              })}
+            </div>
+            <label className="equipment-search">
+              <Search size={15} aria-hidden="true" />
+              <span className="sr-only">Search equipment</span>
+              <input
+                type="search"
+                value={searchText}
+                onChange={(event) => setSearchText(event.target.value)}
+                placeholder="Search equipment or asset tag"
+              />
+            </label>
+          </div>
+
+          <div className="equipment-table-wrap">
+            <table className="equipment-table" aria-label="Multimedia equipment register">
               <thead>
                 <tr>
-                  <th>ASSET TAG</th>
-                  <th>EQUIPMENT</th>
-                  <th>AVAILABLE / TOTAL</th>
-                  <th>STATE</th>
-                  <th>LOCATION</th>
-                  <th>NOTE</th>
-                  <th>REPAIR / ACTION</th>
+                  <th scope="col">Asset tag</th>
+                  <th scope="col">Equipment</th>
+                  <th scope="col">Available / total</th>
+                  <th scope="col">State</th>
+                  <th scope="col">Location</th>
+                  <th scope="col">Note</th>
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {items.map((item) => (
-                  <tr
-                    key={item.id}
-                    data-notification-target={item.id === linkedEquipmentId ? 'true' : undefined}
-                    style={item.id === linkedEquipmentId ? { background: '#fff8e6', outline: '2px solid #d59b3d', outlineOffset: '-2px' } : undefined}
-                  >
-                    <td className="tx-mono">{item.assetTag}</td>
-                    <td><b className="tx-strong">{item.name}</b></td>
-                    <td>{item.availableQuantity} of {item.totalQuantity}</td>
-                    <td><EquipmentStateBadge state={item.state} /></td>
-                    <td>{item.location}</td>
-                    <td className="tx-wrap">{item.note || '—'}</td>
-                    <td>
-                      {item.state === 'FAULTY' && (
-                        <div><span className="tx-status tx-danger"><i aria-hidden="true" />Fault reported</span></div>
-                      )}
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline"
-                        aria-expanded={selectedEquipmentId === item.id}
-                        onClick={() => setSelectedEquipmentId((current) => current === item.id ? null : item.id)}
-                      >
-                        <Wrench size={13} />Repair history
-                      </button>
-                      {item.state !== 'FAULTY' && (
-                        <Link className="tx-link-button" to={`/multimedia/equipment/report-fault?equipment=${encodeURIComponent(item.id)}`}>
-                          <TriangleAlert size={13} />Report fault
-                        </Link>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-                {items.length === 0 && (
-                  <tr><td colSpan={7} className="live-empty">No equipment registered yet.</td></tr>
+                {filteredItems.map((item) => {
+                  const availability = item.totalQuantity > 0
+                    ? Math.round((item.availableQuantity / item.totalQuantity) * 100)
+                    : 0;
+                  return (
+                    <tr
+                      key={item.id}
+                      data-testid={`equipment-row-${item.id}`}
+                      data-notification-target={item.id === linkedEquipmentId ? 'true' : undefined}
+                      style={item.id === linkedEquipmentId ? { background: '#fff8e6', outline: '2px solid #d59b3d', outlineOffset: '-2px' } : undefined}
+                    >
+                      <td><span className="equipment-asset-tag">{item.assetTag}</span></td>
+                      <td>
+                        <div className="equipment-name-cell">
+                          <span className="equipment-item-icon"><Camera size={15} aria-hidden="true" /></span>
+                          <span><b>{item.name}</b><small>{item.category}</small></span>
+                        </div>
+                      </td>
+                      <td>
+                        <div className="equipment-quantity" aria-label={`${item.availableQuantity} of ${item.totalQuantity} units available`}>
+                          <strong>{item.availableQuantity}</strong><span>of {item.totalQuantity}</span>
+                        </div>
+                        <div className="equipment-availability-track" aria-hidden="true">
+                          <span style={{ width: `${availability}%` }} />
+                        </div>
+                      </td>
+                      <td><EquipmentStateBadge state={item.state} /></td>
+                      <td><span className="equipment-location"><MapPin size={13} aria-hidden="true" />{item.location || 'Not set'}</span></td>
+                      <td className="equipment-note" title={item.note || undefined}>{item.note || '—'}</td>
+                      <td className="equipment-actions">
+                        {item.state === 'FAULTY' && (
+                          <div><span className="tx-status tx-danger"><i aria-hidden="true" />Fault reported</span></div>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline"
+                          aria-expanded={selectedEquipmentId === item.id}
+                          onClick={() => setSelectedEquipmentId((current) => current === item.id ? null : item.id)}
+                        >
+                          <Wrench size={13} />Repair history
+                        </button>
+                        {item.state !== 'FAULTY' && (
+                          <button
+                            type="button"
+                            className="tx-link-button equipment-report-fault-button"
+                            onClick={() => {
+                              setFaultReportNotice('');
+                              setFaultReportFailure(null);
+                              setFaultDescription('');
+                              setFaultReportEquipmentId(item.id);
+                            }}
+                          >
+                            <TriangleAlert size={13} />Report fault
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+                {filteredItems.length === 0 && (
+                  <tr><td colSpan={7} className="equipment-table-empty">
+                    {items.length === 0 ? 'No equipment registered yet.' : 'No equipment matches these filters.'}
+                  </td></tr>
                 )}
               </tbody>
             </table>
@@ -228,6 +384,75 @@ export function EquipmentListPage({ token, roles = [] }) {
           </div>
           {!canManageRepairs && <p className="field-note">Repair assignment and status updates are available to Multimedia officers, coordinators, and administrators.</p>}
         </section>
+      )}
+
+      {faultReportEquipmentId && (
+        <div
+          className="equipment-fault-modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="equipment-fault-modal-title"
+          aria-describedby="equipment-fault-modal-description"
+          onClick={() => setFaultReportEquipmentId(null)}
+        >
+          <section className="equipment-fault-modal" onClick={(event) => event.stopPropagation()}>
+            <div className="equipment-fault-modal-heading">
+              <div>
+                <p className="eyebrow">EQUIPMENT · MAINTENANCE</p>
+                <h2 id="equipment-fault-modal-title">Report a fault</h2>
+                <p id="equipment-fault-modal-description">Tell the Multimedia team what needs attention so the item can be taken out of circulation.</p>
+              </div>
+              <button
+                ref={faultReportCloseRef}
+                type="button"
+                className="equipment-fault-modal-close"
+                aria-label="Close fault report"
+                onClick={() => setFaultReportEquipmentId(null)}
+              >
+                <X size={17} />
+              </button>
+            </div>
+            <form className="tx-form equipment-fault-modal-form" onSubmit={submitFaultReport}>
+              <label className="form-field">
+                Equipment*
+                <select
+                  required
+                  value={faultReportEquipmentId}
+                  onChange={(event) => setFaultReportEquipmentId(event.target.value)}
+                  disabled={equipmentQuery.isLoading}
+                >
+                  {items.filter((item) => item.state !== 'FAULTY').map((item) => (
+                    <option key={item.id} value={item.id}>{item.name} ({item.assetTag})</option>
+                  ))}
+                </select>
+                {items.find((item) => item.id === faultReportEquipmentId)?.state && (
+                  <span className="field-note">
+                    Currently <EquipmentStateBadge state={items.find((item) => item.id === faultReportEquipmentId).state} />
+                  </span>
+                )}
+              </label>
+              <label className="form-field">
+                Description*
+                <textarea
+                  required
+                  rows={4}
+                  maxLength={2000}
+                  value={faultDescription}
+                  onChange={(event) => setFaultDescription(event.target.value)}
+                  placeholder="What is wrong? When did it happen?"
+                />
+              </label>
+              {faultReportFailure && <ErrorBanner error={faultReportFailure} fallback="Could not send the report." />}
+              <div className="tx-actions">
+                <button type="submit" className="btn btn-primary" disabled={reportFault.isPending || !faultReportEquipmentId || !faultDescription.trim()}>
+                  {reportFault.isPending ? <LoaderCircle size={15} className="spin" /> : <TriangleAlert size={14} />}
+                  Report fault
+                </button>
+                <button type="button" className="btn btn-outline" onClick={() => setFaultReportEquipmentId(null)}>Cancel</button>
+              </div>
+            </form>
+          </section>
+        </div>
       )}
     </div>
   );

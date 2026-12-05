@@ -169,6 +169,8 @@ export const backendApi = {
     request(`/submissions/${encodeURIComponent(id)}/submit`, { token, method: 'POST' }),
   submitterSubmissionDetail: (token, id, signal) =>
     request(`/me/submissions/${encodeURIComponent(id)}`, { token, signal }),
+  deleteSubmissionDraft: (token, id) =>
+    request(`/me/submissions/${encodeURIComponent(id)}`, { token, method: 'DELETE' }),
   submissionCaseFile: (token, id, signal) =>
     request(
       `/submissions/${encodeURIComponent(id)}`,

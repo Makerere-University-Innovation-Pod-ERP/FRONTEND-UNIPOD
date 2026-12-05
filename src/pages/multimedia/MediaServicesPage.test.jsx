@@ -110,26 +110,30 @@ describe('MediaServicesPage', () => {
     expect(mediaRequestSchema.parse(REQUEST_SHAPE)).toEqual(REQUEST_SHAPE);
   });
 
-  it('renders page heading, eyebrow and subtitle matching the design', async () => {
+  it('renders the creative hero and production pipeline heading', async () => {
     renderPage();
 
-    expect(await screen.findByText('OPERATIONS')).toBeInTheDocument();
+    expect(await screen.findByText(/multimedia · creative production/i)).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: /media services/i })).toBeInTheDocument();
     expect(
-      screen.getByText(/podcast, photography, filming and production requests from intake to delivery/i),
+      screen.getByText(/from the first brief to final delivery/i),
     ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /production pipeline/i })).toBeInTheDocument();
   });
 
-  it('renders the 4 status columns with correct labels', async () => {
+  it('renders stage filters and request rows in a production table', async () => {
     renderPage();
 
-    expect(await screen.findByText('REQUESTED')).toBeInTheDocument();
-    expect(screen.getByText('SCHEDULED')).toBeInTheDocument();
-    expect(screen.getByText('IN PRODUCTION')).toBeInTheDocument();
-    expect(screen.getByText('DELIVERED')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /all requests 5/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /requested 1/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /scheduled 1/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /in production 2/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /delivered 1/i })).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: /media services production requests/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('row')).toHaveLength(6);
   });
 
-  it('renders media request cards from the backend board', async () => {
+  it('renders media request details from the backend in table rows', async () => {
     renderPage();
 
     expect(await screen.findByText(/Podcast.*Innovation Spotlight Ep\.12/)).toBeInTheDocument();
@@ -145,6 +149,31 @@ describe('MediaServicesPage', () => {
 
     expect(screen.getByText('Partner MOU signing coverage')).toBeInTheDocument();
     expect(screen.getAllByText('Katia Birungi').length).toBe(3);
+  });
+
+  it('filters table rows by production stage', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: /in production 2/i }));
+
+    expect(screen.getByTestId('media-row-media-req-3')).toBeInTheDocument();
+    expect(screen.getByTestId('media-row-media-req-4')).toBeInTheDocument();
+    expect(screen.queryByTestId('media-row-media-req-1')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('row')).toHaveLength(3);
+  });
+
+  it('opens a request from the keyboard-accessible table button', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const card = await screen.findByTestId('media-card-media-req-1');
+    card.focus();
+    await user.keyboard('{Enter}');
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByRole('heading', { name: /podcast.*innovation spotlight ep\.12/i })).toBeInTheDocument();
   });
 
   it('locks "Move to Scheduled" until Finance confirms payment', async () => {
@@ -218,6 +247,7 @@ describe('MediaServicesPage', () => {
     ]);
     vi.spyOn(mediaApi, 'quoteRequest').mockResolvedValue({
       request: { quotedPriceUgx: 0, paymentExempt: true },
+      invoice: null,
       paymentStatus: 'FREE',
     });
     renderPage();

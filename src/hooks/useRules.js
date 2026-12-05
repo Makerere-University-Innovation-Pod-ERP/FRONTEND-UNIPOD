@@ -4,7 +4,7 @@ import { ApiError } from '@/services/api-client';
 
 const RULES_KEY = ['rules', 'list'];
 const shouldRetryRulesQuery = (failureCount, error) =>
-  !(error instanceof ApiError && [401, 403].includes(error.status)) && failureCount < 2;
+  error instanceof ApiError && ![401, 403].includes(error.status) && failureCount < 2;
 
 export function useRules(token) {
   return useQuery({

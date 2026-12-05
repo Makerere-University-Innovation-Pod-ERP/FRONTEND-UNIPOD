@@ -23,6 +23,9 @@ describe('TrainingMentorshipPage', () => {
     expect(screen.getByText('UPCOMING SESSIONS')).toBeInTheDocument();
     expect(screen.getByText('SEATS FILLED')).toBeInTheDocument();
     expect(screen.getByText('MENTORSHIP FOLLOW-UPS')).toBeInTheDocument();
+    const pageChildren = Array.from(document.querySelector('.training-page').children);
+    expect(pageChildren.indexOf(document.querySelector('.training-kpi-grid')))
+      .toBeLessThan(pageChildren.indexOf(document.querySelector('.training-availability-spotlight')));
   });
 
   it('lists sessions from the overview with their fee', async () => {
@@ -105,6 +108,25 @@ describe('TrainingMentorshipPage', () => {
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: /create session/i }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(/required/i);
+  });
+
+  it('opens instructor scheduling in a dedicated dialog and closes it with Escape', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: /manage availability/i }));
+    const dialog = await screen.findByRole('dialog', { name: /instructor availability/i });
+
+    expect(within(dialog).getByRole('heading', { name: /add a weekly time window/i })).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/instructor/i)).toBeInTheDocument();
+    const effectiveToButton = within(dialog).getByRole('button', { name: /effective to \(optional\)/i });
+    await user.click(effectiveToButton);
+    expect(await screen.findByRole('grid')).toBeInTheDocument();
+    expect(document.querySelector('.submission-date-picker__content')).toBeInTheDocument();
+
+    await user.click(effectiveToButton);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('only links to machine booking for CNC owners or administrators', async () => {

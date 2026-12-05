@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import {
   CircleAlert,
+  CircleCheck,
   CircleHelp,
   FileText,
   Inbox,
+  LoaderCircle,
   LockKeyhole,
   Plus,
   Search,
+  Trash2,
   X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -39,6 +42,9 @@ export function MySubmissionsPage({
   const [page, setPage] = useState(0);
   const [searchTerm, setSearchTerm] = useState('');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
   const [loading, setLoading] = useState(true);
 
   // GET /me/capabilities, shared with BackendWorkspace's nav via the same query cache.
@@ -71,6 +77,34 @@ export function MySubmissionsPage({
       }).finally(() => setLoading(false));
     return () => controller.abort();
   }, [token, page, onUnauthorized]);
+
+  async function deleteDraft(item) {
+    setError('');
+    setNotice('');
+    setDeletingId(item.id);
+    try {
+      await backendApi.deleteSubmissionDraft(token, item.id);
+      setConfirmDeleteId(null);
+      setNotice(`Draft "${item.title}" was deleted.`);
+      setResult((current) => {
+        if (!current) return current;
+        const items = current.items.filter((row) => row.id !== item.id);
+        return {
+          ...current,
+          items,
+          totalElements: Math.max(0, (current.totalElements ?? items.length) - 1),
+        };
+      });
+      if ((result?.items?.length ?? 0) <= 1 && page > 0) {
+        setPage((value) => Math.max(0, value - 1));
+      }
+    } catch (reason) {
+      if (reason instanceof ApiError && reason.status === 401) onUnauthorized();
+      else setError(reason instanceof Error ? reason.message : 'Could not delete this draft.');
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   const normalizedSearch = searchTerm.trim().toLocaleLowerCase();
   const visibleSubmissions = (result?.items ?? []).filter((item) => {
@@ -119,6 +153,7 @@ export function MySubmissionsPage({
         </div>
       </div>
       {error && <div className="api-error api-error-banner" role="alert"><CircleAlert size={17} />{error}</div>}
+      {notice && <div className="my-submissions-notice" role="status"><CircleCheck size={17} />{notice}</div>}
       <section className="my-submissions-panel">
           <div className="my-submissions-toolbar">
             <div className="my-submissions-table-heading">
@@ -171,6 +206,41 @@ export function MySubmissionsPage({
                           <small>{item.code || 'Draft · no reference yet'}</small>
                         </Link>
                         {isDraft && <Link to={`/submissions/${item.id}/edit`} className="decision-badge decision-pending my-submissions-response">Continue draft</Link>}
+                        {isDraft && (confirmDeleteId === item.id ? (
+                          <div className="my-submissions-delete-confirm" role="group" aria-label={`Delete draft ${item.title}?`}>
+                            <span>Delete this draft?</span>
+                            <button
+                              type="button"
+                              className="my-submissions-delete my-submissions-delete--danger"
+                              disabled={deletingId === item.id}
+                              onClick={() => void deleteDraft(item)}
+                            >
+                              {deletingId === item.id ? <LoaderCircle className="spin" size={13} /> : <Trash2 size={13} />}
+                              Delete
+                            </button>
+                            <button
+                              type="button"
+                              className="my-submissions-delete"
+                              disabled={deletingId === item.id}
+                              onClick={() => setConfirmDeleteId(null)}
+                            >
+                              Keep
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            className="my-submissions-delete"
+                            aria-label={`Delete draft: ${item.title}`}
+                            onClick={() => {
+                              setConfirmDeleteId(item.id);
+                              setError('');
+                              setNotice('');
+                            }}
+                          >
+                            <Trash2 size={12} />Delete draft
+                          </button>
+                        ))}
                         {waitingOnYou && <Link to={`/submissions/${item.id}/respond`} className="decision-badge decision-changes_needed my-submissions-response">Waiting on you — respond</Link>}
                       </td>
                       <td data-label="Category"><span className="my-submissions-category">{item.category === 'student' ? 'Student project' : 'General innovation'}</span></td>

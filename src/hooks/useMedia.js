@@ -17,11 +17,11 @@ export function useMediaRequests(token) {
   });
 }
 
-export function useMediaQuoteOptions(token, enabled) {
+export function useMediaQuoteOptions(token, enabled = Boolean(token)) {
   return useQuery({
     queryKey: ['media', 'quote-options'],
     queryFn: ({ signal }) => mediaApi.getQuoteOptions(token, signal),
-    enabled,
+    enabled: Boolean(token && enabled),
   });
 }
 
@@ -42,25 +42,6 @@ export function useUpdateMediaStatus(token) {
 
   return useMutation({
     mutationFn: ({ id, status }) => mediaApi.updateRequestStatus(id, status, token),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: MEDIA_OVERVIEW_KEY });
-      queryClient.invalidateQueries({ queryKey: ['media', 'requests'] });
-    },
-  });
-}
-
-export function useMediaQuoteOptions(token) {
-  return useQuery({
-    queryKey: ['media', 'quote-options'],
-    queryFn: ({ signal }) => mediaApi.getQuoteOptions(token, signal),
-    enabled: Boolean(token),
-  });
-}
-
-export function useQuoteMediaRequest(token) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, priceListItemId }) => mediaApi.quoteRequest(id, priceListItemId, token),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: MEDIA_OVERVIEW_KEY });
       queryClient.invalidateQueries({ queryKey: ['media', 'requests'] });

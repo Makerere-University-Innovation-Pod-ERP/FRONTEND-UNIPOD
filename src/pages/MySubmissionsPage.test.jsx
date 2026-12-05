@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { backendApi } from '@/services/backend-api';
+import { ApiError, backendApi } from '@/services/backend-api';
 import { MySubmissionsPage } from './MySubmissionsPage';
 
 afterEach(() => {
@@ -100,5 +100,70 @@ describe('MySubmissionsPage account capabilities', () => {
     expect(screen.getByText('Smart Irrigation Monitoring System')).toBeInTheDocument();
     expect(screen.queryByText('Maternal Health Follow-up Platform')).not.toBeInTheDocument();
 
+  });
+
+  it('deletes a draft only after confirmation and removes it from the list', async () => {
+    const user = userEvent.setup();
+    const deleteDraft = vi.spyOn(backendApi, 'deleteSubmissionDraft').mockResolvedValue(undefined);
+    renderPage(
+      { message: 'You can manage your briefs.', modules: [] },
+      {
+        items: [{
+          id: 'IH-26040',
+          code: null,
+          title: 'Solar Cold Storage',
+          category: 'general',
+          stage: 'DRAFT',
+          receivedAt: null,
+          updatedAt: '2026-10-17',
+        }],
+        page: 0,
+        size: 25,
+        totalElements: 1,
+        totalPages: 1,
+      },
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Delete draft: Solar Cold Storage' }));
+
+    expect(screen.getByRole('group', { name: /delete draft solar cold storage/i })).toBeInTheDocument();
+    expect(deleteDraft).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+
+    expect(deleteDraft).toHaveBeenCalledWith('test-token', 'IH-26040');
+    expect(await screen.findByRole('status')).toHaveTextContent('Draft "Solar Cold Storage" was deleted.');
+    expect(screen.queryByText('Solar Cold Storage')).not.toBeInTheDocument();
+  });
+
+  it('keeps the draft and shows the backend reason when deletion is refused', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(backendApi, 'deleteSubmissionDraft').mockRejectedValue(
+      new ApiError('Only a draft submission can be deleted.', 409),
+    );
+    renderPage(
+      { message: 'You can manage your briefs.', modules: [] },
+      {
+        items: [{
+          id: 'IH-26041',
+          code: null,
+          title: 'Draft that moved on',
+          category: 'general',
+          stage: 'DRAFT',
+          receivedAt: null,
+          updatedAt: '2026-10-17',
+        }],
+        page: 0,
+        size: 25,
+        totalElements: 1,
+        totalPages: 1,
+      },
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Delete draft: Draft that moved on' }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Only a draft submission can be deleted.');
+    expect(screen.getByText('Draft that moved on')).toBeInTheDocument();
   });
 });

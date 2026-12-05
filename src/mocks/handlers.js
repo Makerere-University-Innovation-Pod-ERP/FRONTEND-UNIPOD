@@ -870,6 +870,19 @@ export const handlers = [
     return HttpResponse.json(toCaseFile(item));
   }),
 
+  // DELETE /me/submissions/{id} — the owner can remove a draft only; later
+  // stages are retained for the audit trail (409).
+  http.delete(`${API_BASE_URL}/me/submissions/:id`, ({ params, request }) => {
+    const identity = mockIdentity(request);
+    if (!identity?.roles?.includes('ROLE_SUBMITTER')) return new HttpResponse(null, { status: 401 });
+    const index = submissions.findIndex((item) => item.id === params.id);
+    const item = index === -1 ? null : submissions[index];
+    if (!item || item.submitterId !== identity.sub) return new HttpResponse(null, { status: 404 });
+    if (item.stage !== 'DRAFT') return new HttpResponse(null, { status: 409 });
+    submissions.splice(index, 1);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
   http.get(`${API_BASE_URL}/me/capabilities`, () => HttpResponse.json({
     canCreateBrief: true,
     canEditDraft: true,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
@@ -23,14 +23,16 @@ function local(isoUtc) {
 }
 
 async function fillSlot(user, { date, start, end }) {
-  await screen.findByRole('option', { name: 'Podcast Studio' });
-  await user.selectOptions(screen.getByLabelText(/^studio/i), 'fac-podcast');
-  fireEvent.change(screen.getByLabelText(/^date/i), { target: { value: date } });
-  fireEvent.change(screen.getByLabelText(/start time/i), { target: { value: start } });
-  fireEvent.change(screen.getByLabelText(/end time/i), { target: { value: end } });
-  await user.type(screen.getByLabelText(/show name/i), 'Listener Q&A');
-  await user.type(screen.getByLabelText(/who is taking part/i), 'Joan Nakazzi, Arthur Kanyike');
-  await user.type(screen.getByLabelText(/producer/i), 'Katia Birungi');
+  await user.click(await screen.findByRole('button', { name: /new studio booking/i }));
+  const dialog = await screen.findByRole('dialog', { name: /reserve the studio/i });
+  await within(dialog).findByRole('option', { name: 'Podcast Studio' });
+  await user.selectOptions(within(dialog).getByLabelText(/^studio/i), 'fac-podcast');
+  fireEvent.change(within(dialog).getByLabelText(/^date/i), { target: { value: date } });
+  fireEvent.change(within(dialog).getByLabelText(/start time/i), { target: { value: start } });
+  fireEvent.change(within(dialog).getByLabelText(/end time/i), { target: { value: end } });
+  await user.type(within(dialog).getByLabelText(/show name/i), 'Listener Q&A');
+  await user.type(within(dialog).getByLabelText(/who is taking part/i), 'Joan Nakazzi, Arthur Kanyike');
+  await user.type(within(dialog).getByLabelText(/producer/i), 'Katia Birungi');
 }
 
 describe('PodcastBookingPage', () => {
@@ -38,6 +40,16 @@ describe('PodcastBookingPage', () => {
     renderPage();
     expect(await screen.findByRole('heading', { level: 1, name: /book a podcast slot/i })).toBeInTheDocument();
     expect(await screen.findByText(/Innovation Spotlight Ep\.13/i)).toBeInTheDocument();
+  });
+
+  it('opens the studio booking form in a dialog and closes it with Escape', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: /new studio booking/i }));
+    expect(screen.getByRole('dialog', { name: /reserve the studio/i })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: /reserve the studio/i })).not.toBeInTheDocument();
   });
 
   it('warns about a clash with an existing booking and blocks the request', async () => {
@@ -56,7 +68,7 @@ describe('PodcastBookingPage', () => {
     const start = local('2027-01-21T07:30:00Z');
     const end = local('2027-01-21T08:30:00Z');
     await fillSlot(user, { date: start.date, start: start.time, end: end.time });
-    expect(await screen.findByRole('alert')).toHaveTextContent(/a class is scheduled/i);
+    expect(await screen.findByText(/a class is scheduled/i)).toBeInTheDocument();
   });
 
   it('requests a slot that does not clash', async () => {

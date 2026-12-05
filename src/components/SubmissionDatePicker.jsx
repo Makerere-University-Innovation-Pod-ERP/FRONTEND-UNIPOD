@@ -24,6 +24,7 @@ export function SubmissionDatePicker({
   min,
   onChange,
   disabled = false,
+  popoverClassName = '',
 }) {
   const [open, setOpen] = useState(false);
   const selectedDate = parseDate(value);
@@ -52,7 +53,7 @@ export function SubmissionDatePicker({
           </button>
         </PopoverTrigger>
         <PopoverContent
-          className="submission-date-picker__content"
+          className={`submission-date-picker__content ${popoverClassName}`}
           align="start"
           sideOffset={6}
         >
