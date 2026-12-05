@@ -17124,6 +17124,8 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   }
   .telecoms-request-detail-content .tx-review{
     grid-template-columns:1fr;
+  }
+}
 @media(max-width:900px){
   .dashboard-page{
     width:100%;
