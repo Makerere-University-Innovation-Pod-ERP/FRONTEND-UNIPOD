@@ -23,6 +23,8 @@ export function SubmissionDatePicker({
   value,
   min,
   onChange,
+  disabled = false,
+  popoverClassName = '',
 }) {
   const [open, setOpen] = useState(false);
   const selectedDate = parseDate(value);
@@ -38,6 +40,7 @@ export function SubmissionDatePicker({
             className="submission-date-picker__trigger"
             aria-label={label}
             aria-haspopup="dialog"
+            disabled={disabled}
           >
             <CalendarDays size={16} aria-hidden="true" />
             <span>{selectedDate
@@ -50,7 +53,7 @@ export function SubmissionDatePicker({
           </button>
         </PopoverTrigger>
         <PopoverContent
-          className="submission-date-picker__content"
+          className={`submission-date-picker__content ${popoverClassName}`}
           align="start"
           sideOffset={6}
         >

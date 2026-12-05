@@ -25,7 +25,7 @@ const ADMIN_MANAGEMENT_GUIDE_STEPS = [
   {
     target: '#admin-management-departments',
     title: 'Manage departments',
-    description: 'Create or update departments and keep notification contacts current for each organization unit.',
+    description: 'Add a department directly, or choose Edit existing to load and update one.',
   },
   {
     target: '#admin-management-assignment-areas',
@@ -53,6 +53,7 @@ export function AdminManagementPage({
   const [permissions, setPermissions] = useState([]);
   const [roleDrafts, setRoleDrafts] = useState({});
   const [loadingAdmin, setLoadingAdmin] = useState(true);
+  const [departmentMode, setDepartmentMode] = useState('create');
   const [departmentId, setDepartmentId] = useState('');
   const [departmentName, setDepartmentName] = useState('');
   const [departmentNotificationEmail, setDepartmentNotificationEmail] = useState('');
@@ -226,10 +227,37 @@ export function AdminManagementPage({
     setDepartmentName(department?.name ?? '');
     setDepartmentNotificationEmail(department?.notificationEmail ?? '');
     setDepartmentActive(department?.active ?? true);
+    setError('');
+    setNotice('');
+  }
+
+  function startNewDepartment() {
+    setDepartmentMode('create');
+    setDepartmentId('');
+    setDepartmentName('');
+    setDepartmentNotificationEmail('');
+    setDepartmentActive(true);
+    setError('');
+    setNotice('');
+  }
+
+  function startEditingDepartment() {
+    setDepartmentMode('edit');
+    setDepartmentId('');
+    setDepartmentName('');
+    setDepartmentNotificationEmail('');
+    setDepartmentActive(true);
+    setError('');
+    setNotice('');
   }
 
   async function saveDepartment(event) {
     event.preventDefault();
+    const isEditing = departmentMode === 'edit';
+    if (isEditing && !selectedDepartment) {
+      setError('Choose a department before saving changes.');
+      return;
+    }
     setBusy(true);
     setError('');
     setNotice('');
@@ -238,16 +266,24 @@ export function AdminManagementPage({
         name: departmentName.trim(),
         notificationEmail: departmentNotificationEmail.trim(),
         active: departmentActive,
-        ...(selectedDepartment ? { version: selectedDepartment.version } : {}),
+        ...(isEditing ? { version: selectedDepartment.version } : {}),
       };
-      const updated = selectedDepartment
+      const updated = isEditing
         ? await backendApi.updateDepartment(token, selectedDepartment.id, body)
         : await backendApi.createDepartment(token, body);
-      setDepartments((current) => selectedDepartment
+      setDepartments((current) => isEditing
         ? current.map((item) => item.id === updated.id ? updated : item)
         : [...current, updated].sort((a, b) => a.name.localeCompare(b.name)));
-      setDepartmentId(updated.id);
-      setNotice(selectedDepartment ? 'Department settings saved.' : 'Department created.');
+      if (isEditing) {
+        setDepartmentId(updated.id);
+        setNotice('Department settings saved.');
+      } else {
+        setDepartmentId('');
+        setDepartmentName('');
+        setDepartmentNotificationEmail('');
+        setDepartmentActive(true);
+        setNotice('Department created.');
+      }
     } catch (reason) {
       reportFailure(reason, 'Could not save the department.');
     } finally {
@@ -395,15 +431,63 @@ export function AdminManagementPage({
       {notice && <p className="management-notice" role="status">{notice}</p>}
 
       <section id="admin-management-departments" className="live-panel management-panel">
-        <div className="live-panel-heading"><div className="management-panel-title"><span className="management-panel-icon"><Building2 size={19} /></span><div><p className="eyebrow">ORGANIZATION</p><h2>Manage departments</h2></div></div></div>
-        <p className="management-help">Departments can be deactivated without deleting staff or historical records.</p>
-        <label className="form-field">Existing department<select value={departmentId} onChange={(event) => selectDepartment(event.target.value)}><option value="">Create a new department…</option>{departments.map((item) => <option key={item.id} value={item.id}>{item.name}{item.active ? '' : ' (inactive)'}</option>)}</select></label>
-        <form className="management-form" onSubmit={saveDepartment}>
-          <label className="form-field">Department name<input required maxLength={120} placeholder="e.g. Community Health" value={departmentName} onChange={(event) => setDepartmentName(event.target.value)} /></label>
-          <label className="form-field">Department notification email<input required type="email" maxLength={320} placeholder="department@unipod.mak.ac.ug" value={departmentNotificationEmail} onChange={(event) => setDepartmentNotificationEmail(event.target.value)} /></label>
-          <label className="management-checkbox"><input type="checkbox" checked={departmentActive} onChange={(event) => setDepartmentActive(event.target.checked)} />Active and available for staff assignments</label>
-          <div className="form-actions"><button className="btn btn-primary" type="submit" disabled={busy}>{busy ? <LoaderCircle size={15} className="spin" /> : <Save size={15} />}{selectedDepartment ? 'Save department' : 'Create department'}</button></div>
-        </form>
+        <div className="live-panel-heading management-department-heading">
+          <div className="management-panel-title">
+            <span className="management-panel-icon"><Building2 size={19} /></span>
+            <div><p className="eyebrow">ORGANIZATION</p><h2>Manage departments</h2></div>
+          </div>
+          <div className="management-department-actions" role="group" aria-label="Department actions">
+            <button
+              className={`btn ${departmentMode === 'create' ? 'btn-primary' : 'btn-outline'}`}
+              type="button"
+              aria-pressed={departmentMode === 'create'}
+              disabled={busy}
+              onClick={startNewDepartment}
+            >
+              <Plus size={14} />Add department
+            </button>
+            <button
+              className={`btn ${departmentMode === 'edit' ? 'btn-primary' : 'btn-outline'}`}
+              type="button"
+              aria-pressed={departmentMode === 'edit'}
+              disabled={busy || loadingAdmin || departments.length === 0}
+              onClick={startEditingDepartment}
+            >
+              <Building2 size={14} />Edit existing
+            </button>
+          </div>
+        </div>
+        <p className="management-help">
+          {departmentMode === 'create'
+            ? 'Create a new department without changing existing departments.'
+            : 'Choose a department to load its settings. Deactivation preserves staff and historical records.'}
+        </p>
+        {departmentMode === 'edit' && (
+          <label className="form-field management-department-select">
+            Choose a department to edit
+            <select value={departmentId} onChange={(event) => selectDepartment(event.target.value)}>
+              <option value="">Select a department…</option>
+              {departments.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}{item.active ? '' : ' (inactive)'}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {departmentMode === 'edit' && !selectedDepartment && (
+          <p className="management-department-prompt">
+            Select a department above to load its current settings.
+          </p>
+        )}
+        {(departmentMode === 'create' || selectedDepartment) && (
+          <form className="management-form" onSubmit={saveDepartment}>
+            <label className="form-field">Department name<input required maxLength={120} placeholder="e.g. Community Health" value={departmentName} onChange={(event) => setDepartmentName(event.target.value)} /></label>
+            <label className="form-field">Department notification email<input required type="email" maxLength={320} placeholder="department@unipod.mak.ac.ug" value={departmentNotificationEmail} onChange={(event) => setDepartmentNotificationEmail(event.target.value)} /></label>
+            <label className="management-checkbox"><input type="checkbox" checked={departmentActive} onChange={(event) => setDepartmentActive(event.target.checked)} />Active and available for staff assignments</label>
+            <div className="form-actions"><button className="btn btn-primary" type="submit" disabled={busy}>{busy ? <LoaderCircle size={15} className="spin" /> : <Save size={15} />}{departmentMode === 'edit' ? 'Save changes' : 'Create department'}</button></div>
+          </form>
+        )}
       </section>
 
       <section id="admin-management-assignment-areas" className="live-panel management-panel">

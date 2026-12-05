@@ -11,6 +11,7 @@ import {
   LoaderCircle,
   MessageSquareText,
   Plus,
+  Save,
   Send,
   Trash2,
   Undo2,
@@ -21,7 +22,6 @@ import {
   addDays,
   assessMaterials,
   canScheduleRequest,
-  describeMaterialLine,
   formatUgx,
   REVIEW_STATUSES,
   SCHEDULE_BLOCKED_REASON,
@@ -41,6 +41,7 @@ import {
 import { ErrorBanner, Loading, PageHeading, PaymentStatus, RequestStatus } from './shared';
 import { useUnauthorizedRedirect } from './helpers';
 import { CurvedSelect } from '@/components/CurvedSelect';
+import { SubmissionDatePicker } from '@/components/SubmissionDatePicker';
 
 export function RequestReviewPage({ token, onUnauthorized }) {
   const requests = useTelecomsRequests(token);
@@ -58,12 +59,25 @@ export function RequestReviewPage({ token, onUnauthorized }) {
   const selectedId = searchParams.get('request') || queue[0]?.id || '';
 
   return (
-    <div className="live-page page-enter">
+    <div className="live-page page-enter telecoms-review-page">
       <PageHeading
-        eyebrow="TELECOMS · WORKFLOW 6.1"
-        title="Request Review & Quote"
-        intro="Verify parts availability, calculate diagnostic/testing fees from the price list, and issue official quotes."
-      />
+        eyebrow="TELECOMS · REVIEW DESK"
+        title="Review & Quote"
+        intro="Review each request, check parts and delivery timing, then send the customer a clear official quote."
+      >
+        {!requests.isLoading && (
+          <div className="telecoms-review-page__stats" aria-label="Review queue summary">
+            <div className="telecoms-review-page__stat">
+              <Clock size={17} aria-hidden="true" />
+              <span><strong>{queue.length}</strong><small>To review</small></span>
+            </div>
+            <div className="telecoms-review-page__stat">
+              <Save size={17} aria-hidden="true" />
+              <span><strong>{drafts.length}</strong><small>Drafts</small></span>
+            </div>
+          </div>
+        )}
+      </PageHeading>
       <ErrorBanner error={requests.error} fallback="Could not load telecoms requests." />
       {requests.isLoading ? (
         <Loading label="Loading requests…" />
@@ -71,9 +85,10 @@ export function RequestReviewPage({ token, onUnauthorized }) {
         <div className="review-workspace">
           <div className="review-queue-section">
             <div className="review-queue-header">
-              <span className="review-queue-heading">
-                Pending Requests ({queue.length})
-              </span>
+              <div className="review-queue-intro">
+                <span className="review-queue-heading">Review queue</span>
+                <p className="review-queue-helper">Select a request to review its details and prepare a quote.</p>
+              </div>
               {drafts.length > 0 && (
                 <span className="review-queue-drafts-count">
                   {drafts.length} draft{drafts.length > 1 ? 's' : ''} in progress
@@ -182,6 +197,44 @@ function ReviewPanel({ token, id, onUnauthorized }) {
   );
 }
 
+function ReviewProgress({ request, isPaid }) {
+  const isScheduled = ['SCHEDULED', 'IN_PROGRESS', 'DONE'].includes(request.status);
+  const activeStep = !request.quote ? 1 : !isPaid ? 2 : isScheduled ? -1 : 3;
+  const steps = [
+    { label: 'Request received', description: 'Customer details are logged.' },
+    {
+      label: request.status === 'AWAITING_DETAILS' ? 'Clarify request' : 'Review & send quote',
+      description: request.status === 'AWAITING_DETAILS'
+        ? 'Get the missing information before quoting.'
+        : 'Check parts, choose a rate and estimate delivery.',
+    },
+    { label: 'Payment verified', description: 'Finance confirms the customer payment.' },
+    { label: 'Lab work scheduled', description: 'Schedule work after payment is confirmed.' },
+  ];
+
+  return (
+    <ol className="tx-review-progress" aria-label="Request workflow progress">
+      {steps.map((step, index) => {
+        const complete = index === 0
+          || (index === 1 && Boolean(request.quote))
+          || (index === 2 && isPaid)
+          || (index === 3 && isScheduled);
+        const current = index === activeStep;
+        const state = complete ? 'complete' : current ? 'current' : 'upcoming';
+        return (
+          <li key={step.label} className={`tx-review-progress__step ${state}`} aria-current={current ? 'step' : undefined}>
+            <span className="tx-review-progress__number">{complete ? <CheckCircle2 size={15} /> : index + 1}</span>
+            <span className="tx-review-progress__copy">
+              <b>{step.label}</b>
+              <small>{step.description}</small>
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 function ReviewForm({ token, request, stockItems, priceList, onUnauthorized }) {
   const editable = request.status === 'NEW' || request.status === 'AWAITING_DETAILS';
   const initialPrice = priceList.find(
@@ -215,7 +268,26 @@ function ReviewForm({ token, request, stockItems, priceList, onUnauthorized }) {
   const partsShort = assessedParts.some((line) => !line.sufficient);
   const selectedPriceItem = priceList.find((item) => item.id === priceListItemId);
   const quoteAmount = selectedPriceItem ? selectedPriceItem.unitPrice * Number(priceQuantity || 0) : 0;
-  const canSendQuote = Boolean(selectedPriceItem) && Number(priceQuantity) > 0 && !partsShort && expectedCompletion;
+  const canSendQuote = Boolean(selectedPriceItem)
+    && Number(priceQuantity) > 0
+    && !partsShort
+    && Boolean(expectedCompletion);
+  const sendQuoteDisabled = !canSendQuote || sendQuote.isPending;
+  const quoteBlocker = !selectedPriceItem
+    ? 'Choose a service rate to calculate the quote.'
+    : Number(priceQuantity) <= 0
+      ? 'Enter a quantity of at least one.'
+      : partsShort
+        ? 'Resolve the stock shortage before sending this quote.'
+        : !expectedCompletion
+          ? 'Choose an estimated completion date to continue.'
+          : '';
+  const previewAmount = selectedPriceItem && Number(priceQuantity) > 0
+    ? formatUgx(quoteAmount)
+    : '—';
+  const sendQuoteDisabledReason = sendQuote.isPending
+    ? 'Your quote is being sent.'
+    : quoteBlocker || 'Complete the quote details before sending.';
   const isPaid = request.payment.status === 'CONFIRMED';
   const canSchedule = canScheduleRequest(request);
 
@@ -326,6 +398,7 @@ function ReviewForm({ token, request, stockItems, priceList, onUnauthorized }) {
         error={sendQuote.error || requestDetails.error || sendBack.error || updateStatus.error}
         fallback="Action failed."
       />
+      <ReviewProgress request={request} isPaid={isPaid} />
 
       <div className="tx-review">
         <div className="tx-stack">
@@ -391,9 +464,10 @@ function ReviewForm({ token, request, stockItems, priceList, onUnauthorized }) {
             </div>
           </div>
 
-          <h3 className="tx-subhead">Required Parts & Stock Feasibility</h3>
+          <h3 className="tx-subhead tx-review-subhead"><Wrench size={15} aria-hidden="true" />Parts & Stock Check</h3>
+          <p className="tx-review-helper">Add materials needed for this service. Stock availability is checked before a quote can be sent.</p>
           {assessedParts.length === 0 ? (
-            <p className="live-empty">No parts estimated from stock.</p>
+            <p className="live-empty">No parts listed. Add materials only if this service needs them.</p>
           ) : (
             <ul className="tx-materials">
               {assessedParts.map((line, index) => {
@@ -449,6 +523,11 @@ function ReviewForm({ token, request, stockItems, priceList, onUnauthorized }) {
               <Plus size={14} />Add part from stock
             </button>
           )}
+          {partsShort && (
+            <p className="tx-quote-readiness__blocker" role="alert">
+              One or more parts exceed available stock. Adjust the part quantities before sending a quote.
+            </p>
+          )}
 
           <div className="tx-actions">
             {editable && (
@@ -500,10 +579,19 @@ function ReviewForm({ token, request, stockItems, priceList, onUnauthorized }) {
 
         {/* Right side: Quote & Payment Card */}
         <div className="tx-quote-card" role="region" aria-label="Quote">
-          <p className="tx-quote-label">OFFICIAL QUOTE</p>
-          <div className="tx-quote-amount">
-            {formatUgx(request.quote ? request.quote.amount : quoteAmount)}
+          <p className="tx-quote-label">{request.quote ? 'QUOTE SUMMARY' : 'QUOTE BUILDER'}</p>
+          <div className={`tx-quote-amount ${request.quote || selectedPriceItem ? '' : 'is-empty'}`}>
+            {request.quote ? formatUgx(request.quote.amount) : previewAmount}
           </div>
+          <p className="tx-quote-guidance">
+            {request.quote
+              ? 'This quote has been sent to the customer.'
+              : !selectedPriceItem
+                ? 'Select a service rate to see the customer’s quote total.'
+                : Number(priceQuantity) > 0
+                  ? `Rate ${formatUgx(selectedPriceItem.unitPrice)} × quantity ${priceQuantity}.`
+                  : 'Enter a quantity to calculate the quote total.'}
+          </p>
 
           {request.quote ? (
             <div className="tx-payment">
@@ -553,31 +641,73 @@ function ReviewForm({ token, request, stockItems, priceList, onUnauthorized }) {
                     disabled={!editable}
                   />
                 </label>
-                <label>
-                  Completion Date
-                  <input
-                    type="date"
+                <div className="tx-quote-date-field">
+                  <label htmlFor="telecoms-completion-date">Completion Date</label>
+                  <SubmissionDatePicker
+                    id="telecoms-completion-date"
+                    label="Completion Date"
                     min={todayIso()}
                     value={expectedCompletion}
-                    onChange={(e) => setExpectedCompletion(e.target.value)}
+                    onChange={setExpectedCompletion}
                     disabled={!editable}
                   />
-                </label>
+                </div>
               </div>
+              <ul className="tx-quote-readiness" aria-label="Quote readiness">
+                <li className={selectedPriceItem ? 'ready' : 'pending'}>
+                  {selectedPriceItem ? <CheckCircle2 size={15} /> : <span className="tx-quote-readiness__number">1</span>}
+                  <span>Service rate selected</span>
+                  <small>{selectedPriceItem ? 'Ready' : 'Required'}</small>
+                </li>
+                <li className={Number(priceQuantity) > 0 ? 'ready' : 'pending'}>
+                  {Number(priceQuantity) > 0 ? <CheckCircle2 size={15} /> : <span className="tx-quote-readiness__number">2</span>}
+                  <span>Quantity is at least one</span>
+                  <small>{Number(priceQuantity) > 0 ? 'Ready' : 'Required'}</small>
+                </li>
+                <li className={expectedCompletion ? 'ready' : 'pending'}>
+                  {expectedCompletion ? <CheckCircle2 size={15} /> : <span className="tx-quote-readiness__number">3</span>}
+                  <span>Completion estimate set</span>
+                  <small>{expectedCompletion ? 'Ready' : 'Required'}</small>
+                </li>
+                <li className={partsShort ? 'blocked' : 'ready'}>
+                  {partsShort ? <AlertTriangle size={15} /> : <CheckCircle2 size={15} />}
+                  <span>Stock availability checked</span>
+                  <small>{partsShort ? 'Resolve' : assessedParts.length ? 'Available' : 'Optional'}</small>
+                </li>
+              </ul>
             </div>
           )}
 
           <div className="tx-quote-actions">
             {!request.quote ? (
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={!canSendQuote || sendQuote.isPending}
-                onClick={onSendQuote}
-              >
-                {sendQuote.isPending ? <LoaderCircle className="spin" size={14} /> : <Send size={14} />}
-                Send quote
-              </button>
+              sendQuoteDisabled ? (
+                <span
+                  className="tx-quote-disabled-trigger"
+                  tabIndex={0}
+                  aria-label="Send quote to customer unavailable"
+                  aria-description={sendQuoteDisabledReason}
+                  data-tooltip={sendQuoteDisabledReason}
+                >
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled
+                    onClick={onSendQuote}
+                  >
+                    {sendQuote.isPending ? <LoaderCircle className="spin" size={14} /> : <Send size={14} />}
+                    Send quote to customer
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={onSendQuote}
+                >
+                  <Send size={14} />
+                  Send quote to customer
+                </button>
+              )
             ) : request.status === 'QUOTED' ? (
               <>
                 <button
@@ -597,6 +727,9 @@ function ReviewForm({ token, request, stockItems, priceList, onUnauthorized }) {
               <Link className="btn btn-outline" to={`/telecoms/requests/${request.id}`}>
                 View request details<ArrowUpRight size={14} />
               </Link>
+            )}
+            {!request.quote && quoteBlocker && (
+              <p className="tx-quote-reason">{quoteBlocker}</p>
             )}
           </div>
         </div>

@@ -20,10 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 
 const DOCUMENT_STATUS_OPTIONS = ['SUBMITTED', 'VERIFIED', 'ONE_FILE', 'NOT_REQUIRED'];
 
-// The four fact-finding check questions (use-case spec, screen F2). The
-// backend has no checklist of its own to persist these against — ticking
-// them is a frontend-only aid, and anything left unticked folds into the
-// note sent with whichever action the officer takes.
+// The four fact-finding check questions (use-case spec, screen F2).
 const CHECK_QUESTIONS = [
   { id: 'title', label: 'Is the title clear?' },
   { id: 'purpose', label: 'Is the purpose clear?' },
@@ -32,6 +29,20 @@ const CHECK_QUESTIONS = [
 ];
 
 const FACT_FINDING_WORKSPACE_GUIDE_KEY = 'fact-finding-workspace-guide-dismissed';
+
+function formatDateInput(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function defaultDueDate() {
+  const date = new Date();
+  date.setDate(date.getDate() + 14);
+  return formatDateInput(date);
+}
+
 const FACT_FINDING_WORKSPACE_GUIDE_STEPS = [
   {
     target: '#fact-finding-queue',
@@ -145,7 +156,9 @@ function AssessmentPanel({ token, id, onUnauthorized }) {
   const { data: caseFile, isLoading, error } = useFactFindingCase(token, id);
   const completeFactFinding = useCompleteFactFinding(token, id);
   const requestImprovement = useRequestImprovement(token, id);
+  const [today] = useState(() => formatDateInput(new Date()));
   const [note, setNote] = useState('');
+  const [dueDate, setDueDate] = useState(defaultDueDate);
   const [checklist, setChecklist] = useState(() => CHECK_QUESTIONS.map((question) => ({ ...question, checked: false })));
   const [documentBusyId, setDocumentBusyId] = useState('');
   const [documentError, setDocumentError] = useState('');
@@ -154,10 +167,11 @@ function AssessmentPanel({ token, id, onUnauthorized }) {
     if (error instanceof ApiError && error.status === 401) onUnauthorized();
   }, [error, onUnauthorized]);
 
-  // Reset the checklist and note for each newly selected case.
+  // Reset the checklist, note and deadline for each newly selected case.
   useEffect(() => {
     setChecklist(CHECK_QUESTIONS.map((question) => ({ ...question, checked: false })));
     setNote('');
+    setDueDate(defaultDueDate());
   }, [id]);
 
   if (isLoading) return <section className="live-panel"><LoadingSkeleton label="Loading case…" variant="detail" /></section>;
@@ -173,6 +187,24 @@ function AssessmentPanel({ token, id, onUnauthorized }) {
     if (note.trim()) return note.trim();
     if (uncheckedQuestions.length) return `Needs attention: ${uncheckedQuestions.map((question) => question.label).join('; ')}`;
     return undefined;
+  }
+
+  function factFindingAnswers() {
+    const checked = Object.fromEntries(checklist.map((question) => [question.id, question.checked]));
+    return {
+      titleClear: checked.title,
+      purposeClear: checked.purpose,
+      evidenceEnough: checked.evidence,
+      relevantToHub: checked.relevant,
+      missingItems: composedNote(),
+    };
+  }
+
+  function requestedChanges() {
+    const labels = uncheckedQuestions.map((question) => question.label);
+    if (labels.length) return labels;
+    const fallback = note.trim();
+    return fallback ? [fallback] : [];
   }
 
   function toggleCheck(questionId) {
@@ -255,17 +287,31 @@ function AssessmentPanel({ token, id, onUnauthorized }) {
         <label className="form-field" style={{ margin: '8px 0 0' }}>Note anything missing <span className="field-note">Optional — filled in from the checklist above if left blank</span>
           <textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Describe what's missing or unclear" />
         </label>
+        <label className="form-field" style={{ margin: '8px 0 0' }}>Deadline for the applicant <span className="field-note">Required when requesting improvement</span>
+          <input type="date" min={today} value={dueDate} onChange={(event) => setDueDate(event.target.value)} />
+        </label>
         {(completeFactFinding.isError || requestImprovement.isError) && (
-          <div className="api-error api-error-banner" role="alert"><CircleAlert size={17} />Could not record this action.</div>
+          <div className="api-error api-error-banner" role="alert">
+            <CircleAlert size={17} />
+            {(completeFactFinding.error ?? requestImprovement.error) instanceof Error
+              ? (completeFactFinding.error ?? requestImprovement.error).message
+              : 'Could not record this action.'}
+          </div>
         )}
         {(completeFactFinding.isSuccess || requestImprovement.isSuccess) && <p className="live-note" role="status">Recorded.</p>}
         <div className="form-actions">
           <button
             className="btn btn-outline"
             type="button"
-            disabled={busy || !canRequestImprovement}
+            disabled={busy || !canRequestImprovement || !dueDate}
             title={canRequestImprovement ? undefined : 'Tick what needs attention, or add a note, before requesting improvement.'}
-            onClick={() => void requestImprovement.mutateAsync({ note: composedNote(), version: submission.version })}
+            onClick={() => void requestImprovement.mutateAsync({
+              caseFile,
+              answers: factFindingAnswers(),
+              guidanceNote: composedNote(),
+              dueDate,
+              requestedChanges: requestedChanges(),
+            })}
           >
             {requestImprovement.isPending ? <LoaderCircle size={15} className="spin" /> : <Undo2 size={15} />}
             Request improvement
@@ -273,8 +319,9 @@ function AssessmentPanel({ token, id, onUnauthorized }) {
           <button
             className="btn btn-primary"
             type="button"
-            disabled={busy}
-            onClick={() => void completeFactFinding.mutateAsync({ note: note.trim() || undefined, version: submission.version })}
+            disabled={busy || uncheckedQuestions.length > 0}
+            title={uncheckedQuestions.length ? 'Clear all four checks before sending the case to review.' : undefined}
+            onClick={() => void completeFactFinding.mutateAsync({ answers: factFindingAnswers() })}
           >
             {completeFactFinding.isPending ? <LoaderCircle size={15} className="spin" /> : <FileCheck2 size={15} />}
             Send to review

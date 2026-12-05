@@ -17,11 +17,19 @@ export function useMediaRequests(token) {
   });
 }
 
-export function useUpdateMediaStatus(token) {
+export function useMediaQuoteOptions(token, enabled = Boolean(token)) {
+  return useQuery({
+    queryKey: ['media', 'quote-options'],
+    queryFn: ({ signal }) => mediaApi.getQuoteOptions(token, signal),
+    enabled: Boolean(token && enabled),
+  });
+}
+
+export function useQuoteMediaRequest(token) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, status }) => mediaApi.updateRequestStatus(id, status, token),
+    mutationFn: ({ id, priceListItemId }) => mediaApi.quoteRequest(id, priceListItemId, token),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: MEDIA_OVERVIEW_KEY });
       queryClient.invalidateQueries({ queryKey: ['media', 'requests'] });
@@ -29,18 +37,11 @@ export function useUpdateMediaStatus(token) {
   });
 }
 
-export function useMediaQuoteOptions(token) {
-  return useQuery({
-    queryKey: ['media', 'quote-options'],
-    queryFn: ({ signal }) => mediaApi.getQuoteOptions(token, signal),
-    enabled: Boolean(token),
-  });
-}
-
-export function useQuoteMediaRequest(token) {
+export function useUpdateMediaStatus(token) {
   const queryClient = useQueryClient();
+
   return useMutation({
-    mutationFn: ({ id, priceListItemId }) => mediaApi.quoteRequest(id, priceListItemId, token),
+    mutationFn: ({ id, status }) => mediaApi.updateRequestStatus(id, status, token),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: MEDIA_OVERVIEW_KEY });
       queryClient.invalidateQueries({ queryKey: ['media', 'requests'] });

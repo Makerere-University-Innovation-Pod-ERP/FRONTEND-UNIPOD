@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
-import { Plus } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, Plus } from 'lucide-react';
 import { groupRequestsByColumn } from '@/lib/telecoms';
+import { formatDate } from '@/lib/presentation';
 import { useTelecomsRequests } from '@/hooks/useTelecoms';
 import { ErrorBanner, Loading, PageHeading, PaymentStatus, RequestStatus } from './shared';
 import { useUnauthorizedRedirect } from './helpers';
@@ -10,6 +11,9 @@ export function RequestBoardPage({ token, onUnauthorized }) {
   useUnauthorizedRedirect(onUnauthorized, requestsQuery.error);
 
   const columns = groupRequestsByColumn(requestsQuery.data ?? []);
+  const requests = columns.flatMap((column) =>
+    column.requests.map((request) => ({ request, stage: column.label, stageId: column.id })),
+  );
   const sentBack = (requestsQuery.data ?? []).filter((req) => req.status === 'RETURNED').length;
 
   return (
@@ -33,40 +37,81 @@ export function RequestBoardPage({ token, onUnauthorized }) {
       )}
 
       {requestsQuery.isLoading ? (
-        <Loading label="Loading board…" variant="board" columns={columns.length} />
+        <Loading label="Loading board…" variant="table" />
       ) : (
-        <div className="tx-board">
-          {columns.map((column) => (
-            <section key={column.id} className="tx-column" aria-labelledby={`col-${column.id}`}>
-              <h2 id={`col-${column.id}`}>
-                {column.label} <span>{column.requests.length}</span>
-              </h2>
-              {column.requests.length === 0 && <p className="tx-column-empty">Nothing in this column.</p>}
-              {column.requests.map((req) => (
-                <Link
-                  key={req.id}
-                  className="tx-card"
-                  to={
-                    column.id === 'new'
-                      ? `/telecoms/review?request=${encodeURIComponent(req.id)}`
-                      : `/telecoms/requests/${encodeURIComponent(req.id)}`
-                  }
-                >
-                  <b>{req.serviceWanted}</b>
-                  <small className="tx-mono">{req.code}</small>
-                  <small>{req.customerName} · {req.customerType}</small>
-                  {req.equipmentInvolved && <small className="tx-muted">Eq: {req.equipmentInvolved}</small>}
-                  <div className="tx-card-tags">
-                    {column.id === 'new' && req.status === 'QUOTED' ? (
-                      <PaymentStatus status={req.payment.status} />
-                    ) : (
-                      <RequestStatus status={req.status} />
-                    )}
-                  </div>
-                </Link>
-              ))}
-            </section>
-          ))}
+        <div className="live-panel telecoms-request-board-table-panel">
+          <div
+            className="live-table-wrap telecoms-request-board-table-wrap"
+            role="region"
+            aria-label="Request board table"
+            tabIndex={0}
+          >
+            <table className="live-table telecoms-request-board-table" aria-label="Telecoms requests">
+              <thead>
+                <tr>
+                  <th scope="col">Request</th>
+                  <th scope="col">Customer</th>
+                  <th scope="col">Equipment</th>
+                  <th scope="col">Preferred date</th>
+                  <th scope="col">Stage</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {requests.length === 0 ? (
+                  <tr className="telecoms-request-board-table__empty">
+                    <td colSpan={7}>No requests to show.</td>
+                  </tr>
+                ) : requests.map(({ request: req, stage, stageId }) => {
+                  const requestUrl = stageId === 'new'
+                    ? `/telecoms/review?request=${encodeURIComponent(req.id)}`
+                    : `/telecoms/requests/${encodeURIComponent(req.id)}`;
+                  const actionLabel = stageId === 'new' ? 'Review' : 'Open';
+
+                  return (
+                    <tr key={req.id}>
+                      <td>
+                        <Link className="telecoms-request-board-table__title" to={requestUrl}>
+                          <b>{req.serviceWanted}</b>
+                          <small>{req.code}</small>
+                        </Link>
+                      </td>
+                      <td>
+                        <span className="telecoms-request-board-table__customer">
+                          <b>{req.customerName}</b>
+                          <small>{req.customerType}</small>
+                        </span>
+                      </td>
+                      <td>{req.equipmentInvolved || '—'}</td>
+                      <td>
+                        <span className="telecoms-request-board-table__date">
+                          <CalendarDays size={13} aria-hidden="true" />
+                          {formatDate(req.preferredDate)}
+                        </span>
+                      </td>
+                      <td>{stage}</td>
+                      <td>
+                        <span className="telecoms-request-board-table__status">
+                          <RequestStatus status={req.status} />
+                          {req.status === 'QUOTED' && <PaymentStatus status={req.payment.status} />}
+                        </span>
+                      </td>
+                      <td>
+                        <Link
+                          className="btn btn-outline telecoms-request-board-table__action"
+                          to={requestUrl}
+                          aria-label={`${actionLabel} ${req.code}`}
+                        >
+                          {actionLabel}<ArrowUpRight size={14} />
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>

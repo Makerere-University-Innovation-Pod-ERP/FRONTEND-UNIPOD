@@ -26,6 +26,8 @@ import {
   useCoordinatorBrief,
   useCoordinatorBriefs,
   useReviewerPool,
+  useReviewersPanel,
+  useStartReviewRound,
 } from '@/hooks/useCoordinator';
 import { ApiError } from '@/services/api-client';
 import { formatDate, formatStage } from '@/lib/presentation';
@@ -339,6 +341,8 @@ function BriefPanel({ token, id, query, unauthorized }) {
 
       <ProgressLine panel={panel} overdue={overdue} />
 
+      {brief.stage === 'IN_REVIEW' && <NextRoundStarter token={token} id={id} />}
+
       <div className="coordinator-section">
         <h3>Reviewer assignments</h3>
         {panel.assignments.length ? (
@@ -638,6 +642,82 @@ function AssignmentForm({ token, id, brief }) {
         </p>
       )}
     </form>
+  );
+}
+
+function NextRoundStarter({ token, id }) {
+  const panelQuery = useReviewersPanel(token, id);
+  const start = useStartReviewRound(token, id);
+  const [dueDate, setDueDate] = useState(() => {
+    const date = new Date();
+    date.setDate(date.getDate() + 14);
+    return date.toISOString().slice(0, 10);
+  });
+  const [message, setMessage] = useState('');
+
+  const panel = panelQuery.data;
+  if (!panel?.configured || !panel?.quorum?.met) return null;
+
+  function onSubmit() {
+    setMessage('');
+    start
+      .mutateAsync({
+        mode: String(panel.mode ?? 'PARALLEL').toUpperCase(),
+        reviewsNeeded: panel.reviewsNeeded ?? 1,
+        dueDate: dueDate || null,
+        settingsVersion: panel.version,
+      })
+      .then(() => setMessage('Next review round started.'))
+      .catch(() => {
+        // Surfaced through start.error below.
+      });
+  }
+
+  return (
+    <div className="coordinator-section">
+      <h3>Next review round</h3>
+      <p className="live-note">
+        The submitter&apos;s revision has been accepted. Start a new review round so reviewers can
+        assess it.
+      </p>
+      <div className="coordinator-form-actions">
+        <div className="coordinator-field">
+          <label htmlFor="next-round-due">Due date</label>
+          <input
+            id="next-round-due"
+            type="date"
+            min={todayIso()}
+            value={dueDate}
+            onChange={(event) => setDueDate(event.target.value)}
+          />
+        </div>
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={start.isPending}
+          onClick={onSubmit}
+        >
+          {start.isPending ? (
+            <LoaderCircle className="spin" size={15} aria-hidden="true" />
+          ) : (
+            <Workflow size={15} aria-hidden="true" />
+          )}
+          Start next review round
+        </button>
+        {message && (
+          <span className="coordinator-success" role="status">
+            <CheckCircle2 size={14} aria-hidden="true" />
+            {message}
+          </span>
+        )}
+      </div>
+      {start.isError && (
+        <p className="coordinator-error" role="alert">
+          <CircleAlert size={14} aria-hidden="true" />
+          {start.error instanceof Error ? start.error.message : 'Could not start the review round.'}
+        </p>
+      )}
+    </div>
   );
 }
 

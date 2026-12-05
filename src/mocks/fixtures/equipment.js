@@ -60,3 +60,20 @@ export const initialEquipment = [
     updatedAt: '2026-11-10',
   },
 ];
+
+export const initialEquipmentFaults = [
+  {
+    id: 'fault-eq-5-1',
+    equipmentId: 'eq-5',
+    description: 'Ballast flickers intermittently.',
+    reportedBy: 'multimedia@example.com',
+    reportedAt: '2026-11-10T09:00:00Z',
+    repairStatus: 'OPEN',
+    assignedTo: null,
+    repairDueAt: null,
+    repairCostUgx: null,
+    resolvedAt: null,
+    resolutionNote: null,
+    slaBreached: false,
+  },
+];

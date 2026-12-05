@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { equipmentApi } from '@/services/equipment';
 
 const EQUIPMENT_KEY = ['equipment', 'list'];
+const equipmentFaultKey = (id) => ['equipment', 'faults', id];
 
 export function useEquipmentList(token) {
   return useQuery({
@@ -31,10 +32,10 @@ export function useMarkEquipmentWorking(token) {
   });
 }
 
-export function useEquipmentFaults(token, equipmentId) {
+export function useEquipmentFaultHistory(token, equipmentId) {
   return useQuery({
-    queryKey: [...EQUIPMENT_KEY, 'faults', equipmentId],
-    queryFn: ({ signal }) => equipmentApi.listFaults(equipmentId, token, signal),
+    queryKey: equipmentFaultKey(equipmentId),
+    queryFn: ({ signal }) => equipmentApi.faultHistory(equipmentId, token, signal),
     enabled: Boolean(token && equipmentId),
   });
 }
@@ -46,7 +47,7 @@ export function useUpdateEquipmentRepair(token) {
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: EQUIPMENT_KEY });
       if (variables.equipmentId) {
-        queryClient.invalidateQueries({ queryKey: [...EQUIPMENT_KEY, 'faults', variables.equipmentId] });
+        queryClient.invalidateQueries({ queryKey: equipmentFaultKey(variables.equipmentId) });
       }
     },
   });

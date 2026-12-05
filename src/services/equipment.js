@@ -61,7 +61,7 @@ export const equipmentApi = {
     return equipmentItemSchema.parse(data);
   },
 
-  async listFaults(id, token, signal) {
+  async faultHistory(id, token, signal) {
     const data = await request(`/operations/equipment/${encodeURIComponent(id)}/faults`, { token, signal });
     return z.array(equipmentFaultSchema).parse(data);
   },

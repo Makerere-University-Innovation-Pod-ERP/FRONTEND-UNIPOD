@@ -7,8 +7,10 @@ export const coordinatorKeys = {
   reviewerPool: (token) => ['coordinator', 'reviewer-pool', token],
   decision: (token, id) => ['coordinator', 'decision', token, id],
   improvements: (token) => ['coordinator', 'improvements', token],
+  refinementQueue: (token) => ['coordinator', 'refinement-queue', token],
   changes: (token, id) => ['coordinator', 'changes', token, id],
   versions: (token, id) => ['coordinator', 'versions', token, id],
+  reviewersPanel: (token, id) => ['coordinator', 'reviewers-panel', token, id],
 };
 
 export function useVersionsView(token, id) {
@@ -31,6 +33,7 @@ export function useRecordVersion(token, id) {
       void queryClient.invalidateQueries({ queryKey: coordinatorKeys.changes(token, id) });
       void queryClient.invalidateQueries({ queryKey: coordinatorKeys.decision(token, id) });
       void queryClient.invalidateQueries({ queryKey: coordinatorKeys.improvements(token) });
+      void queryClient.invalidateQueries({ queryKey: coordinatorKeys.refinementQueue(token) });
       void queryClient.invalidateQueries({ queryKey: coordinatorKeys.briefs(token) });
     },
   });
@@ -51,6 +54,7 @@ export function useSaveChangeRequest(token, id) {
     onSuccess: (view) => {
       queryClient.setQueryData(coordinatorKeys.changes(token, id), view);
       void queryClient.invalidateQueries({ queryKey: coordinatorKeys.improvements(token) });
+      void queryClient.invalidateQueries({ queryKey: coordinatorKeys.refinementQueue(token) });
       void queryClient.invalidateQueries({ queryKey: coordinatorKeys.brief(token, id) });
       void queryClient.invalidateQueries({ queryKey: coordinatorKeys.briefs(token) });
     },
@@ -62,6 +66,49 @@ export function useImprovementQueue(token) {
     queryKey: coordinatorKeys.improvements(token),
     queryFn: ({ signal }) => coordinatorApi.improvements(token, signal),
     enabled: Boolean(token),
+  });
+}
+
+export function useRefinementQueue(token) {
+  return useQuery({
+    queryKey: coordinatorKeys.refinementQueue(token),
+    queryFn: ({ signal }) => coordinatorApi.refinementQueue(token, signal),
+    enabled: Boolean(token),
+  });
+}
+
+export function useAcceptRevision(token) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, revisionId, caseVersion }) =>
+      coordinatorApi.acceptRevision(token, id, revisionId, caseVersion),
+    onSuccess: (_result, { id }) => {
+      void queryClient.invalidateQueries({ queryKey: coordinatorKeys.refinementQueue(token) });
+      void queryClient.invalidateQueries({ queryKey: coordinatorKeys.improvements(token) });
+      void queryClient.invalidateQueries({ queryKey: coordinatorKeys.brief(token, id) });
+      void queryClient.invalidateQueries({ queryKey: coordinatorKeys.briefs(token) });
+    },
+  });
+}
+
+export function useReviewersPanel(token, id, enabled = true) {
+  return useQuery({
+    queryKey: coordinatorKeys.reviewersPanel(token, id),
+    queryFn: ({ signal }) => coordinatorApi.reviewersPanel(token, id, signal),
+    enabled: Boolean(token && id && enabled),
+  });
+}
+
+export function useStartReviewRound(token, id) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body) => coordinatorApi.startReviewRound(token, id, body),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: coordinatorKeys.reviewersPanel(token, id) });
+      void queryClient.invalidateQueries({ queryKey: coordinatorKeys.brief(token, id) });
+      void queryClient.invalidateQueries({ queryKey: coordinatorKeys.versions(token, id) });
+      void queryClient.invalidateQueries({ queryKey: coordinatorKeys.briefs(token) });
+    },
   });
 }
 

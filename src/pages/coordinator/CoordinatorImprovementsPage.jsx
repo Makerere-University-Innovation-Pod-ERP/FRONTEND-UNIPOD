@@ -14,7 +14,7 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { PageGuide, usePageGuide } from '@/components/PageGuide';
 import { PageHeroBanner } from '@/components/PageHeroBanner';
-import { useImprovementQueue } from '@/hooks/useCoordinator';
+import { useAcceptRevision, useRefinementQueue } from '@/hooks/useCoordinator';
 import { ApiError } from '@/services/api-client';
 import { formatDate } from '@/lib/presentation';
 import { calendarDaysUntil, deadlineLabel } from '@/lib/case-status';
@@ -24,10 +24,8 @@ import './coordinator.css';
 /**
  * Innovation Coordinator — ideas being improved (Assignment 2, page 3).
  *
- * A read-only queue of briefs waiting on an improved version from the
- * submitter. Layout follows the Figma "Refinement Workspace" frames
- * (132:4695 / 159:4528), queue pane only: the refinement request itself is
- * page 4 and the resubmission compare view is page 5, so nothing here writes.
+ * The actionable refinement queue: briefs waiting on the submitter or ready
+ * for the coordinator to accept a submitted revision.
  */
 
 const FILTERS = [
@@ -62,11 +60,20 @@ const TONE_ICON = {
   none: CalendarClock,
 };
 
+const STATE_LABELS = {
+  READY_TO_ACCEPT: 'Ready to accept',
+  WAITING_FOR_SUBMITTER: 'Waiting for submitter',
+  NEEDS_REQUEST: 'Needs a request',
+};
+
 export function CoordinatorImprovementsPage({ token, onUnauthorized }) {
-  const query = useImprovementQueue(token);
+  const query = useRefinementQueue(token);
+  const accept = useAcceptRevision(token);
   const { data, isLoading, error } = query;
   const [filterId, setFilterId] = useState('all');
   const [search, setSearch] = useState('');
+  const [acceptingId, setAcceptingId] = useState('');
+  const [acceptError, setAcceptError] = useState('');
   const guide = usePageGuide({
     storageKey: COORDINATOR_IMPROVEMENTS_GUIDE_KEY,
     steps: COORDINATOR_IMPROVEMENTS_GUIDE_STEPS,
@@ -79,13 +86,27 @@ export function CoordinatorImprovementsPage({ token, onUnauthorized }) {
     if (unauthorized) onUnauthorized();
   }, [unauthorized, onUnauthorized]);
 
-  const cases = useMemo(() => data ?? [], [data]);
+  const cases = useMemo(() => data?.items ?? [], [data]);
+  const counters = data?.counters ?? null;
 
-  const overdueCount = cases.filter((item) => (calendarDaysUntil(item.dueDate) ?? 0) < 0).length;
-  const dueSoonCount = cases.filter((item) => {
-    const days = calendarDaysUntil(item.dueDate);
-    return days !== null && days >= 0 && days <= 7;
-  }).length;
+  const overdueCount = counters?.overdue ?? cases.filter((item) => item.overdue || (calendarDaysUntil(item.dueDate) ?? 0) < 0).length;
+  const readyCount = counters?.readyToAccept ?? cases.filter((item) => item.state === 'READY_TO_ACCEPT').length;
+
+  async function handleAccept(item) {
+    setAcceptError('');
+    if (item.latestRevisionId == null) {
+      setAcceptError('This case has no submitted revision to accept yet.');
+      return;
+    }
+    setAcceptingId(item.id);
+    try {
+      await accept.mutateAsync({ id: item.id, revisionId: item.latestRevisionId });
+    } catch (reason) {
+      setAcceptError(reason instanceof Error ? reason.message : 'Could not accept the revision.');
+    } finally {
+      setAcceptingId('');
+    }
+  }
 
   const term = search.trim().toLowerCase();
   const visible = cases.filter((item) => {
@@ -113,7 +134,7 @@ export function CoordinatorImprovementsPage({ token, onUnauthorized }) {
         title={<>Ideas being <em>improved.</em></>}
         description="Briefs waiting on an improved version from the submitter."
         metaPrimary={isLoading ? 'Loading queue' : `${cases.length} awaiting improvement`}
-        metaSecondary={`${overdueCount} overdue · ${dueSoonCount} due within 7 days`}
+        metaSecondary={`${readyCount} ready to accept · ${overdueCount} overdue`}
         icon={CalendarClock}
         statValue={isLoading ? '—' : cases.length}
         statLabel="in refinement"
@@ -164,9 +185,16 @@ export function CoordinatorImprovementsPage({ token, onUnauthorized }) {
         <>
           <section className="live-metrics" aria-label="Improvement queue summary">
             <Metric label="In this queue" value={cases.length} note="Awaiting an improved version" />
+            <Metric label="Ready to accept" value={readyCount} note="Submitter has responded" />
             <Metric label="Overdue" value={overdueCount} note="Past the agreed date" />
-            <Metric label="Due within 7 days" value={dueSoonCount} note="Deadline approaching" />
           </section>
+
+          {acceptError && (
+            <div className="api-error api-error-banner" role="alert">
+              <CircleAlert size={17} />
+              <span>{acceptError}</span>
+            </div>
+          )}
 
           <section id="coordinator-improvement-queue" className="live-panel">
             <div className="coordinator-queue-toolbar">
@@ -215,7 +243,12 @@ export function CoordinatorImprovementsPage({ token, onUnauthorized }) {
             {visible.length ? (
               <ul className="coordinator-improvement-list">
                 {visible.map((item) => (
-                  <ImprovementCard key={item.id} item={item} />
+                  <ImprovementCard
+                    key={item.id}
+                    item={item}
+                    accepting={acceptingId === item.id}
+                    onAccept={() => void handleAccept(item)}
+                  />
                 ))}
               </ul>
             ) : (
@@ -247,9 +280,10 @@ export function CoordinatorImprovementsPage({ token, onUnauthorized }) {
   );
 }
 
-function ImprovementCard({ item }) {
+function ImprovementCard({ item, accepting, onAccept }) {
   const deadline = deadlineLabel(item.dueDate);
   const ToneIcon = TONE_ICON[deadline.tone] ?? CalendarClock;
+  const ready = item.state === 'READY_TO_ACCEPT';
 
   return (
     <li>
@@ -261,12 +295,12 @@ function ImprovementCard({ item }) {
           </p>
           <dl className="coordinator-improvement-meta">
             <div>
-              <dt>Applicant</dt>
-              <dd>{item.submitterName ?? 'Not recorded'}</dd>
+              <dt>Status</dt>
+              <dd>{STATE_LABELS[item.state] ?? item.state}</dd>
             </div>
             <div>
-              <dt>Improvement requested</dt>
-              <dd>{formatDate(item.requestedAt)}</dd>
+              <dt>Refinement cycle</dt>
+              <dd>{item.cycle ?? '—'}</dd>
             </div>
             <div>
               <dt>Due</dt>
@@ -283,7 +317,18 @@ function ImprovementCard({ item }) {
             <ToneIcon size={13} aria-hidden="true" />
             {deadline.label}
           </span>
-          <Link className="btn btn-primary" to={`/coordinator/briefs/${item.id}/changes`}>
+          {ready && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={accepting}
+              onClick={onAccept}
+            >
+              {accepting ? <RotateCw size={15} className="spin" aria-hidden="true" /> : null}
+              Accept revision
+            </button>
+          )}
+          <Link className="btn btn-outline" to={`/coordinator/briefs/${item.id}/changes`}>
             Open request
             <ArrowRight size={15} aria-hidden="true" />
           </Link>

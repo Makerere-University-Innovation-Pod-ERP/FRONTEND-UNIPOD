@@ -23,17 +23,20 @@ describe('TrainingMentorshipPage', () => {
     expect(screen.getByText('UPCOMING SESSIONS')).toBeInTheDocument();
     expect(screen.getByText('SEATS FILLED')).toBeInTheDocument();
     expect(screen.getByText('MENTORSHIP FOLLOW-UPS')).toBeInTheDocument();
+    const pageChildren = Array.from(document.querySelector('.training-page').children);
+    expect(pageChildren.indexOf(document.querySelector('.training-kpi-grid')))
+      .toBeLessThan(pageChildren.indexOf(document.querySelector('.training-availability-spotlight')));
   });
 
   it('lists sessions from the overview with their fee', async () => {
     renderPage();
     const row = await screen.findByTestId('session-row-ts-1');
     expect(within(row).getByText('Intro to CNC Safety')).toBeInTheDocument();
-    expect(within(row).getByText('UGX 60,000')).toBeInTheDocument();
-    expect(within(screen.getByTestId('session-row-ts-2')).getByText('Free')).toBeInTheDocument();
+    expect(within(row).getByText(/UGX 60,000/)).toBeInTheDocument();
+    expect(within(screen.getByTestId('session-row-ts-2')).getByText(/Student free/)).toBeInTheDocument();
   });
 
-  it('keeps a paid seat pending until payment is confirmed, then allows attendance', async () => {
+  it('keeps a paid seat pending until Finance verifies payment', async () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(await screen.findByTestId('session-row-ts-1'));
@@ -41,12 +44,9 @@ describe('TrainingMentorshipPage', () => {
 
     const pending = within(dialog).getByTestId('participant-p-1');
     expect(within(pending).getByText('Pending payment')).toBeInTheDocument();
+    expect(within(pending).getByText('Awaiting Finance verification')).toBeInTheDocument();
     expect(within(pending).getByLabelText(/attendance for daniel kato/i)).toBeDisabled();
-
-    await user.click(within(pending).getByRole('button', { name: /confirm payment/i }));
-
-    expect(await within(dialog).findByText('Confirmed', { selector: '[data-testid="participant-p-1"] *' })).toBeInTheDocument();
-    expect(within(dialog).getByLabelText(/attendance for daniel kato/i)).toBeEnabled();
+    expect(within(pending).queryByRole('button', { name: /confirm payment/i })).not.toBeInTheDocument();
   });
 
   it('shows passed safety attendance as locked instead of a disabled dropdown', async () => {
@@ -74,6 +74,8 @@ describe('TrainingMentorshipPage', () => {
     await user.type(within(dialog).getByLabelText(/full name/i), 'Joan Nakazzi');
     await user.type(within(dialog).getByLabelText(/registration number/i), 'S24/2001');
     await user.type(within(dialog).getByLabelText(/department or course/i), 'BSc Software Engineering');
+    const acceptances = await within(dialog).findAllByLabelText(/participant has read and accepted this rule/i);
+    for (const acceptance of acceptances) await user.click(acceptance);
     await user.click(within(dialog).getByRole('button', { name: /^sign up$/i }));
 
     expect(await within(dialog).findByText('Joan Nakazzi')).toBeInTheDocument();
@@ -86,13 +88,14 @@ describe('TrainingMentorshipPage', () => {
     await user.click(await screen.findByRole('button', { name: /new session/i }));
     const dialog = await screen.findByRole('dialog');
 
-    await user.type(within(dialog).getByLabelText(/title/i), 'Podcast Mixing Workshop');
+    await user.type(within(dialog).getByLabelText(/^title$/i), 'Podcast Mixing Workshop');
     await user.type(within(dialog).getByLabelText(/facilitator/i), 'Katia Birungi');
     await user.type(within(dialog).getByLabelText(/^date & time/i), '2026-12-10T14:00');
     await user.type(within(dialog).getByLabelText(/venue/i), 'Multimedia Studio A');
-    await user.selectOptions(await within(dialog).findByLabelText(/department/i), 'Multimedia');
+    await user.selectOptions(await within(dialog).findByLabelText(/^department$/i), 'Multimedia');
     await user.type(within(dialog).getByLabelText(/capacity/i), '12');
-    await user.type(within(dialog).getByLabelText(/fee per seat/i), '50000');
+    await user.type(within(dialog).getByLabelText(/student fee/i), '50000');
+    await user.type(within(dialog).getByLabelText(/public fee/i), '75000');
     await user.click(within(dialog).getByRole('button', { name: /create session/i }));
 
     expect(await screen.findByText('Podcast Mixing Workshop')).toBeInTheDocument();
@@ -105,6 +108,25 @@ describe('TrainingMentorshipPage', () => {
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: /create session/i }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(/required/i);
+  });
+
+  it('opens instructor scheduling in a dedicated dialog and closes it with Escape', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: /manage availability/i }));
+    const dialog = await screen.findByRole('dialog', { name: /instructor availability/i });
+
+    expect(within(dialog).getByRole('heading', { name: /add a weekly time window/i })).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/instructor/i)).toBeInTheDocument();
+    const effectiveToButton = within(dialog).getByRole('button', { name: /effective to \(optional\)/i });
+    await user.click(effectiveToButton);
+    expect(await screen.findByRole('grid')).toBeInTheDocument();
+    expect(document.querySelector('.submission-date-picker__content')).toBeInTheDocument();
+
+    await user.click(effectiveToButton);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('only links to machine booking for CNC owners or administrators', async () => {

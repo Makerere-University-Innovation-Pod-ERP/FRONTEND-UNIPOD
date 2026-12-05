@@ -44,9 +44,9 @@ describe('AuditLogPage', () => {
     renderPage();
 
     expect(await screen.findByRole('heading', { name: 'Search and filter events' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Next' }));
     expect(screen.getByRole('heading', { name: 'Manage active filters' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Skip guide' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Skip guide' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(window.localStorage.getItem(GUIDE_DISMISSED_KEY)).toBe('true');
@@ -62,9 +62,9 @@ describe('AuditLogPage', () => {
     await user.click(guideTrigger);
     expect(await within(screen.getByRole('dialog')).findByRole('heading', { name: 'Search and filter events' }))
       .toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Next' }));
-    await user.click(screen.getByRole('button', { name: 'Next' }));
-    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Next' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Next' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Next' }));
     expect(screen.getByRole('heading', { name: 'Export the current view' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Finish' }));
 

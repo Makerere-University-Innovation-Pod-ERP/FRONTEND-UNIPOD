@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, ArrowUpRight, CircleAlert, Clock3, Inbox, RefreshCw } from 'lucide-react';
+import { Activity, ArrowUpRight, CircleAlert, Clock3, Inbox, RefreshCw, Workflow } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ApiError, backendApi } from '@/services/backend-api';
 import { formatDate } from '@/lib/presentation';
@@ -42,14 +42,19 @@ export function ReceptionQueuePage({
         id="reception-queue-title"
         eyebrow="WORKSPACE · INTAKE"
         title={<>Reception <em>queue</em></>}
-        description="Draft submissions awaiting intake review."
-        metaPrimary={queue ? `${queue.totalElements} draft submissions` : 'Intake queue'}
-        metaSecondary="Review and open incoming case drafts"
+        description="Draft submissions awaiting intake review, all in one place. Keep every case moving."
+        metaPrimary={queue ? `${queue.inQueueCount} in queue` : 'Queue overview'}
+        metaSecondary="Review intake activity at a glance"
         icon={Inbox}
-        statValue={queue?.totalElements ?? '—'}
-        statLabel="drafts in queue"
+        statValue={queue?.recentlyUpdatedCount ?? '—'}
+        statLabel="recent updates"
         actions={(
-          <button className="btn btn-outline reception-queue-refresh" type="button" disabled={loading} onClick={() => { setLoading(true); void load(); }}>
+          <button
+            className="btn btn-outline reception-queue-refresh"
+            type="button"
+            disabled={loading}
+            onClick={() => { setLoading(true); void load(); }}
+          >
             <RefreshCw size={15} className={loading ? 'spin' : ''} />Refresh
           </button>
         )}

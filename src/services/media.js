@@ -11,7 +11,7 @@ export const mediaStatusSchema = z.enum([
 // Same 5 values as Textile's and Telecoms' payment status (src/lib/textile.js,
 // src/lib/telecoms.js) — kept local rather than imported since each domain's
 // schema module is self-contained; src/lib/media.js re-exports a matching enum.
-const mediaPaymentStatusSchema = z.enum(['NOT_REQUESTED', 'AWAITING_PROOF', 'PROOF_SUBMITTED', 'CONFIRMED', 'REJECTED']);
+const mediaPaymentStatusSchema = z.enum(['NOT_REQUESTED', 'AWAITING_PROOF', 'PROOF_SUBMITTED', 'CONFIRMED', 'REJECTED', 'FREE']);
 
 export const mediaRequestSchema = z.object({
   id: z.string(),
@@ -19,6 +19,8 @@ export const mediaRequestSchema = z.object({
   studio: z.string().nullable().optional(),
   assignee: z.string(),
   status: mediaStatusSchema,
+  quotedPriceUgx: z.number().int().nonnegative().nullable().optional(),
+  paymentExempt: z.boolean().optional(),
   date: z.string().optional(),
   description: z.string().optional(),
   payment: z.object({ status: mediaPaymentStatusSchema }).nullable().optional(),
@@ -38,11 +40,12 @@ const mediaDeliveryRequestSchema = z.object({
 }).passthrough();
 
 export const mediaQuoteOptionSchema = z.object({
-  id: z.string(),
+  id: z.string().uuid(),
   departmentId: z.string().optional(),
   service: z.string(),
   unit: z.string(),
-  priceUgx: z.number(),
+  priceUgx: z.number().int().nonnegative(),
+  status: z.string().optional(),
   active: z.boolean().optional(),
 }).passthrough();
 

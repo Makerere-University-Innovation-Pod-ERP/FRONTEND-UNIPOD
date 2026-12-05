@@ -13,7 +13,7 @@ import { coordinatorHandlers, coordinatorMockUsers } from './coordinator-handler
 import { initialMentorshipFollowUps, initialTrainingSessions } from './fixtures/training';
 import { initialMediaRequests } from './fixtures/media';
 import { transitionError as mediaTransitionError } from '@/lib/media';
-import { initialEquipment } from './fixtures/equipment';
+import { initialEquipment, initialEquipmentFaults } from './fixtures/equipment';
 import {
   initialBookings,
   initialFacilities,
@@ -57,6 +57,15 @@ const mockUsers = {
 
 let trainingSessions = [...initialTrainingSessions];
 let mentorshipFollowUps = [...initialMentorshipFollowUps];
+let instructorAvailability = [{
+  id: 'availability-katia-thursday',
+  facilitator: 'Katia Birungi',
+  dayOfWeek: 'THURSDAY',
+  startsAt: '09:00',
+  endsAt: '17:00',
+  effectiveFrom: '2026-01-01',
+  effectiveTo: null,
+}];
 
 function decodeMockToken(request) {
   const token = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
@@ -103,6 +112,7 @@ function updateTrainingParticipant(sessionId, participantId, change) {
 }
 let mediaRequests = [...initialMediaRequests];
 let multimediaEquipment = [...initialEquipment];
+let multimediaEquipmentFaults = [...initialEquipmentFaults];
 let facilities = [...initialFacilities];
 const CNC_STAGES = ['NEW', 'QUOTED', 'PAYMENT_GATE', 'SCHEDULED', 'IN_PRODUCTION', 'READY', 'COLLECTED'];
 let bookings = [...initialBookings];
@@ -192,6 +202,21 @@ const myReviewBySubmission = {
   },
 };
 
+const factFindingChecks = new Map();
+const improvementRequestsBySubmission = new Map([
+  ['IH-26029', {
+    openRequest: {
+      id: 1,
+      cycle: 1,
+      guidanceNote: 'Clarify the follow-up detection method.',
+      dueDate: '2026-11-30',
+      requestedChanges: [{ position: 0, text: 'Explain how missed appointments are detected.' }],
+      version: 0,
+    },
+    previousRequests: [],
+  }],
+]);
+
 export function resetSubmitterInvoiceMocks() {
   submitterInvoices = createSubmitterInvoiceMocks();
 }
@@ -234,6 +259,40 @@ function mockIdentity(request) {
 
 function findSubmissionItem(id) {
   return submissions.find((submission) => submission.id === id);
+}
+
+function factFindingResponse(submission, check) {
+  return {
+    briefId: submission.id,
+    briefTitle: submission.title,
+    trackingReference: submission.code,
+    briefType: submission.category.toUpperCase(),
+    round: 1,
+    officerId: check?.officerId ?? null,
+    titleClear: check?.titleClear ?? null,
+    titleNote: check?.titleNote ?? null,
+    purposeClear: check?.purposeClear ?? null,
+    purposeNote: check?.purposeNote ?? null,
+    evidenceEnough: check?.evidenceEnough ?? null,
+    evidenceNote: check?.evidenceNote ?? null,
+    relevantToHub: check?.relevantToHub ?? null,
+    relevantNote: check?.relevantNote ?? null,
+    missingItems: check?.missingItems ?? null,
+    result: check?.result ?? null,
+    completedAt: check?.completedAt ?? null,
+    state: check ? (check.completedAt ? 'COMPLETED' : 'DRAFT') : 'NOT_STARTED',
+    version: check?.version ?? null,
+  };
+}
+
+function myImprovementResponse(submission) {
+  const improvement = improvementRequestsBySubmission.get(submission.id);
+  return {
+    briefId: submission.id,
+    briefStage: submission.stage,
+    openRequest: improvement?.openRequest ?? null,
+    previousRequests: improvement?.previousRequests ?? [],
+  };
 }
 
 function findSubmitterInvoice(request, id) {
@@ -860,6 +919,19 @@ export const handlers = [
     return HttpResponse.json(toCaseFile(item));
   }),
 
+  // DELETE /me/submissions/{id} — the owner can remove a draft only; later
+  // stages are retained for the audit trail (409).
+  http.delete(`${API_BASE_URL}/me/submissions/:id`, ({ params, request }) => {
+    const identity = mockIdentity(request);
+    if (!identity?.roles?.includes('ROLE_SUBMITTER')) return new HttpResponse(null, { status: 401 });
+    const index = submissions.findIndex((item) => item.id === params.id);
+    const item = index === -1 ? null : submissions[index];
+    if (!item || item.submitterId !== identity.sub) return new HttpResponse(null, { status: 404 });
+    if (item.stage !== 'DRAFT') return new HttpResponse(null, { status: 409 });
+    submissions.splice(index, 1);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
   http.get(`${API_BASE_URL}/me/capabilities`, () => HttpResponse.json({
     canCreateBrief: true,
     canEditDraft: true,
@@ -1017,27 +1089,301 @@ export const handlers = [
     return HttpResponse.json(item);
   }),
 
-  // POST /cases/:id/fact-finding/complete — advances a case out of
-  // fact-finding to READY_FOR_REVIEW (the real backend's target stage, per
-  // the 2026-11-29 stage-model reconciliation): fact-finding has only marked
-  // it ready, a reviewer isn't assigned yet, so it must not show up in
-  // GET /queues/reviews (below) until the coordinator assigns one and moves
-  // it to IN_REVIEW — which this mock universe has no separate endpoint for
-  // yet (reviewer assignment is mutated on the coordinator's own fixture set
-  // in coordinator-handlers.js, not on this shared `submissions` array; the
-  // two are deliberately kept describing the same cases but are not yet one
-  // merged piece of state — unifying them is a larger change than this fix).
+  http.get(`${API_BASE_URL}/queues/fact-finding`, ({ request }) => {
+    const url = new URL(request.url);
+    const page = Number(url.searchParams.get('page') ?? 0);
+    const size = Number(url.searchParams.get('size') ?? 25);
+    const items = submissions
+      .filter((item) => ['FORWARDED', 'IN_FACT_FINDING'].includes(item.stage) && item.category !== 'service_request')
+      .sort((left, right) => {
+        if (left.forwardedAt == null && right.forwardedAt != null) return 1;
+        if (left.forwardedAt != null && right.forwardedAt == null) return -1;
+        if (left.forwardedAt !== right.forwardedAt) return left.forwardedAt < right.forwardedAt ? -1 : 1;
+        return left.id.localeCompare(right.id);
+      });
+    const rows = items.slice(page * size, (page + 1) * size).map((item) => ({
+      briefId: item.id,
+      title: item.title,
+      trackingReference: item.code,
+      briefType: item.category.toUpperCase(),
+      stage: item.stage,
+      forwardedAt: item.forwardedAt ? new Date(item.forwardedAt).toISOString() : null,
+      checkState: factFindingChecks.has(item.id) ? 'DRAFT' : 'NOT_STARTED',
+    }));
+    return HttpResponse.json({
+      rows: { items: rows, page, size, totalElements: items.length, totalPages: Math.ceil(items.length / size) },
+      waitingForCheck: items.length,
+      updatedRecently: 0,
+    });
+  }),
+
+  http.get(`${API_BASE_URL}/cases/:id/fact-finding`, ({ params }) => {
+    const item = findSubmissionItem(params.id);
+    if (!item) return new HttpResponse(null, { status: 404 });
+    return HttpResponse.json(factFindingResponse(item, factFindingChecks.get(item.id)));
+  }),
+
+  http.put(`${API_BASE_URL}/cases/:id/fact-finding`, async ({ params, request }) => {
+    const item = findSubmissionItem(params.id);
+    if (!item) return new HttpResponse(null, { status: 404 });
+    if (!['FORWARDED', 'IN_FACT_FINDING'].includes(item.stage)) {
+      return HttpResponse.json({ detail: 'Fact-finding answers cannot be saved at this stage.' }, { status: 409 });
+    }
+    const body = await request.json();
+    const current = factFindingChecks.get(item.id);
+    if (current && body.version !== current.version) {
+      return HttpResponse.json({ detail: 'This fact-finding check was changed by another user.' }, { status: 409 });
+    }
+    if (!current && body.version != null) {
+      return HttpResponse.json({ detail: 'Version must not be supplied for a new check.' }, { status: 422 });
+    }
+    const check = {
+      ...current,
+      titleClear: body.titleClear ?? null,
+      titleNote: body.titleNote ?? null,
+      purposeClear: body.purposeClear ?? null,
+      purposeNote: body.purposeNote ?? null,
+      evidenceEnough: body.evidenceEnough ?? null,
+      evidenceNote: body.evidenceNote ?? null,
+      relevantToHub: body.relevantToHub ?? null,
+      relevantNote: body.relevantNote ?? null,
+      missingItems: body.missingItems ?? null,
+      version: current ? current.version + 1 : 0,
+      completedAt: null,
+      result: null,
+    };
+    factFindingChecks.set(item.id, check);
+    return HttpResponse.json(factFindingResponse(item, check));
+  }),
+
+  http.post(`${API_BASE_URL}/cases/:id/fact-finding/needs-information`, async ({ params, request }) => {
+    const item = findSubmissionItem(params.id);
+    if (!item) return new HttpResponse(null, { status: 404 });
+    const body = await request.json();
+    const check = factFindingChecks.get(item.id);
+    if (item.stage !== 'IN_FACT_FINDING' || !check) {
+      return HttpResponse.json({ detail: 'The case must have an open fact-finding check.' }, { status: 409 });
+    }
+    if (body.version !== check.version || body.caseVersion !== item.version) {
+      return HttpResponse.json({ detail: 'The case or fact-finding check changed. Reload and try again.' }, { status: 409 });
+    }
+    if (!check.missingItems && !check.titleNote && !check.purposeNote && !check.evidenceNote && !check.relevantNote) {
+      return HttpResponse.json({ detail: 'Add at least one missing item or note.' }, { status: 422 });
+    }
+    check.completedAt = new Date().toISOString();
+    check.result = 'NEEDS_MORE_INFORMATION';
+    check.version += 1;
+    item.previousVersionSnapshot = { title: item.title, purpose: item.purpose, problemAddressed: item.problemAddressed };
+    item.stage = 'IMPROVEMENT_REQUESTED';
+    item.version += 1;
+    improvementRequestsBySubmission.set(item.id, {
+      openRequest: {
+        id: item.version,
+        cycle: 1,
+        guidanceNote: body.guidanceNote ?? null,
+        dueDate: body.dueDate ?? null,
+        requestedChanges: (body.requestedChanges ?? []).map((text, position) => ({ position, text })),
+        version: 0,
+      },
+      previousRequests: [],
+    });
+    return HttpResponse.json(factFindingResponse(item, check));
+  }),
+
+  http.get(`${API_BASE_URL}/cases/:id/my-improvement`, ({ params }) => {
+    const item = findSubmissionItem(params.id);
+    if (!item) return new HttpResponse(null, { status: 404 });
+    return HttpResponse.json(myImprovementResponse(item));
+  }),
+
+  http.post(`${API_BASE_URL}/cases/:id/improved-version`, async ({ params, request }) => {
+    const item = findSubmissionItem(params.id);
+    if (!item) return new HttpResponse(null, { status: 404 });
+    const improvement = improvementRequestsBySubmission.get(item.id);
+    if (!improvement?.openRequest) {
+      return HttpResponse.json({ detail: 'No improvement request is open on this case.' }, { status: 409 });
+    }
+    const body = await request.json();
+    if (!body.note?.trim()) {
+      return HttpResponse.json({ detail: 'Describe what changed.' }, { status: 422 });
+    }
+    item.title = body.title ?? item.title;
+    item.purpose = body.purpose ?? item.purpose;
+    item.problemAddressed = body.problemAddressed ?? item.problemAddressed;
+    item.stage = 'RESUBMITTED';
+    item.updatedAt = new Date().toISOString().slice(0, 10);
+    item.version += 1;
+    improvementRequestsBySubmission.set(item.id, {
+      openRequest: null,
+      previousRequests: [{
+        ...improvement.openRequest,
+        respondedAt: new Date().toISOString(),
+        revision: { versionNumber: 1, whatChanged: body.note, submittedAt: new Date().toISOString(), id: item.version },
+      }],
+    });
+    return HttpResponse.json(item, { status: 201 });
+  }),
+
+  // Completing an open check moves the case to READY_FOR_REVIEW. Reviewers
+  // only receive it after the coordinator starts a review round.
   http.post(`${API_BASE_URL}/cases/:id/fact-finding/complete`, async ({ params, request }) => {
-    const item = submissions.find((submission) => submission.id === params.id);
+    const item = findSubmissionItem(params.id);
     if (!item) return new HttpResponse(null, { status: 404 });
     const body = await request.json().catch(() => ({}));
-    if (typeof body.version === 'number' && body.version !== item.version) {
-      return HttpResponse.json({ code: 'STALE_VERSION', detail: 'This case was updated elsewhere. Reload and try again.' }, { status: 409 });
+    const check = factFindingChecks.get(item.id);
+    if (!check || body.version !== check.version) {
+      return HttpResponse.json({ code: 'STALE_VERSION', detail: 'This fact-finding check changed. Reload and try again.' }, { status: 409 });
     }
+    if ([check.titleClear, check.purposeClear, check.evidenceEnough, check.relevantToHub].some((answer) => answer == null)) {
+      return HttpResponse.json({ detail: 'Answer all four questions before completing.' }, { status: 422 });
+    }
+    check.completedAt = new Date().toISOString();
+    check.result = 'READY_FOR_REVIEW';
+    check.version += 1;
     item.stage = 'READY_FOR_REVIEW';
     item.updatedAt = new Date().toISOString().slice(0, 10);
     item.version += 1;
+    return HttpResponse.json(factFindingResponse(item, check));
+  }),
+
+  http.get(`${API_BASE_URL}/queues/fact-finding`, ({ request }) => {
+    const url = new URL(request.url);
+    const page = Number(url.searchParams.get('page') ?? 0);
+    const size = Number(url.searchParams.get('size') ?? 25);
+    const rows = submissions
+      .filter((item) => item.stage === 'FORWARDED' || item.stage === 'IN_FACT_FINDING')
+      .map((item) => ({
+        briefId: item.id,
+        trackingReference: item.code,
+        title: item.title,
+        briefType: String(item.category ?? 'general').toUpperCase(),
+        stage: item.stage,
+        forwardedAt: item.forwardedAt,
+        checkState: item.factFindingDraft ? 'DRAFT' : 'NOT_STARTED',
+      }))
+      .sort((a, b) => (a.forwardedAt ?? '').localeCompare(b.forwardedAt ?? ''));
+    const start = page * size;
+    return HttpResponse.json({
+      rows: {
+        items: rows.slice(start, start + size),
+        page,
+        size,
+        totalElements: rows.length,
+        totalPages: Math.max(1, Math.ceil(rows.length / size)),
+      },
+      waitingForCheck: rows.filter((row) => row.checkState === 'NOT_STARTED').length,
+      updatedRecently: rows.filter((row) => row.checkState === 'DRAFT').length,
+    });
+  }),
+
+  http.get(`${API_BASE_URL}/cases/:id/fact-finding`, ({ params }) => {
+    const item = findSubmissionItem(params.id);
+    if (!item) return new HttpResponse(null, { status: 404 });
+    return HttpResponse.json({
+      version: item.factFindingDraft?.version ?? null,
+      state: item.factFindingDraft ? 'DRAFT' : 'NOT_STARTED',
+    });
+  }),
+
+  http.put(`${API_BASE_URL}/cases/:id/fact-finding`, async ({ params, request }) => {
+    const item = findSubmissionItem(params.id);
+    if (!item) return new HttpResponse(null, { status: 404 });
+    const body = await request.json().catch(() => ({}));
+    if (item.factFindingDraft) {
+      if (body.version !== item.factFindingDraft.version) {
+        return HttpResponse.json(
+          { detail: 'This check was updated elsewhere. Reload and try again.' },
+          { status: 409 },
+        );
+      }
+      item.factFindingDraft = { ...item.factFindingDraft, answers: body };
+    } else {
+      item.factFindingDraft = { version: 1, answers: body };
+    }
+    return HttpResponse.json({ version: item.factFindingDraft.version, ...body });
+  }),
+
+  http.post(`${API_BASE_URL}/cases/:id/fact-finding/needs-information`, async ({ params, request }) => {
+    const item = findSubmissionItem(params.id);
+    if (!item) return new HttpResponse(null, { status: 404 });
+    const body = await request.json().catch(() => ({}));
+    if (item.stage !== 'IN_FACT_FINDING') {
+      return HttpResponse.json(
+        { detail: 'Start the first check before asking for more information.' },
+        { status: 409 },
+      );
+    }
+    if (!item.factFindingDraft) {
+      return HttpResponse.json(
+        { detail: 'Record the fact-finding check before requesting more information.' },
+        { status: 409 },
+      );
+    }
+    if (body.version !== item.factFindingDraft.version) {
+      return HttpResponse.json(
+        { detail: 'This check was updated elsewhere. Reload and try again.' },
+        { status: 409 },
+      );
+    }
+    item.stage = 'IMPROVEMENT_REQUESTED';
+    item.previousVersionSnapshot = { title: item.title, purpose: item.purpose, problemAddressed: item.problemAddressed };
+    item.refinement = {
+      requestedAt: new Date().toISOString().slice(0, 10),
+      dueDate: body.dueDate ?? null,
+      guidance: body.guidanceNote ?? '',
+      changes: Array.isArray(body.requestedChanges) ? body.requestedChanges : [],
+    };
+    item.updatedAt = new Date().toISOString().slice(0, 10);
+    item.version += 1;
     return HttpResponse.json(toCaseFile(item));
+  }),
+
+  http.get(`${API_BASE_URL}/cases/:id/my-improvement`, ({ params }) => {
+    const item = findSubmissionItem(params.id);
+    if (!item) return new HttpResponse(null, { status: 404 });
+    const open = item.stage === 'IMPROVEMENT_REQUESTED'
+      ? {
+          id: 1,
+          cycle: 1,
+          guidanceNote: item.refinement?.guidance ?? 'Please address the requested changes before resubmitting.',
+          dueDate: item.refinement?.dueDate ?? null,
+          requestedChanges: (item.refinement?.changes ?? []).map((text, index) => ({
+            position: index + 1,
+            text,
+          })),
+          version: 1,
+        }
+      : null;
+    return HttpResponse.json({
+      briefId: item.id,
+      briefStage: item.stage,
+      openRequest: open,
+      previousRequests: [],
+    });
+  }),
+
+  http.post(`${API_BASE_URL}/cases/:id/improved-version`, async ({ params, request }) => {
+    const item = findSubmissionItem(params.id);
+    if (!item) return new HttpResponse(null, { status: 404 });
+    if (item.stage !== 'IMPROVEMENT_REQUESTED') {
+      return HttpResponse.json(
+        { detail: 'This brief is not awaiting an improved version.' },
+        { status: 409 },
+      );
+    }
+    const body = await request.json().catch(() => ({}));
+    item.title = body.title ?? item.title;
+    item.purpose = body.purpose ?? item.purpose;
+    item.problemAddressed = body.problemAddressed ?? item.problemAddressed;
+    item.stage = 'RESUBMITTED';
+    item.updatedAt = new Date().toISOString().slice(0, 10);
+    item.version += 1;
+    return HttpResponse.json({
+      id: item.id,
+      stage: item.stage,
+      version: item.version,
+      whatChanged: body.note ?? null,
+    });
   }),
 
   http.get(`${API_BASE_URL}/queues/reviews`, ({ request }) => {
@@ -1151,6 +1497,24 @@ export const handlers = [
     });
   }),
 
+  http.get(`${API_BASE_URL}/operations/training/instructor-availability`, () =>
+    HttpResponse.json(instructorAvailability)),
+
+  http.post(`${API_BASE_URL}/operations/training/instructor-availability`, async ({ request }) => {
+    const body = await request.json();
+    if (!body.facilitator || !body.dayOfWeek || !body.startsAt || !body.endsAt || !body.effectiveFrom) {
+      return trainingProblem(400, 'Instructor availability details are required.');
+    }
+    const created = { id: `availability-${Date.now()}`, ...body };
+    instructorAvailability = [...instructorAvailability, created];
+    return HttpResponse.json(created, { status: 201 });
+  }),
+
+  http.delete(`${API_BASE_URL}/operations/training/instructor-availability/:id`, ({ params }) => {
+    instructorAvailability = instructorAvailability.filter((item) => item.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
   http.get(`${API_BASE_URL}/operations/training/sessions/:id`, ({ params }) => {
     const session = trainingSessions.find((s) => s.id === params.id);
     return session ? HttpResponse.json(session) : trainingProblem(404, 'Training session not found.');
@@ -1162,6 +1526,7 @@ export const handlers = [
       return trainingProblem(400, 'The session request is invalid.');
     }
     const starts = new Date(body.date);
+    const fee = body.fee ?? 0;
     const newSession = {
       id: `ts-${Date.now()}`,
       title: body.title,
@@ -1175,7 +1540,12 @@ export const handlers = [
       description: body.description ?? null,
       participants: [],
       departmentId: body.departmentId,
-      fee: body.fee ?? 0,
+      fee,
+      studentFee: body.studentFee ?? fee,
+      publicFee: body.publicFee ?? fee,
+      track: body.track ?? 'OTHER',
+      modules: body.modules ?? '',
+      certificateTitle: body.certificateTitle ?? null,
       safetyCourse: Boolean(body.safetyCourse),
       published: body.publish !== false,
     };
@@ -1189,6 +1559,10 @@ export const handlers = [
       const active = session.participants.filter((p) => p.status !== 'CANCELLED');
       if (active.length >= session.capacity) return { error: 'This session is full.' };
       if (active.some((p) => p.regNumber === body.regNumber)) return { error: 'This registration number is already signed up.' };
+      const participantType = body.participantType ?? 'STUDENT';
+      const fee = participantType === 'STUDENT'
+        ? (session.studentFee ?? session.fee ?? 0)
+        : (session.publicFee ?? session.fee ?? 0);
       const added = {
         id: `p-${Date.now()}`,
         name: body.name,
@@ -1196,7 +1570,9 @@ export const handlers = [
         department: body.department,
         contactEmail: body.contactEmail ?? null,
         userId: null,
-        status: session.fee > 0 ? 'PENDING_PAYMENT' : 'CONFIRMED',
+        participantType,
+        fee,
+        status: fee > 0 ? 'PENDING_PAYMENT' : 'CONFIRMED',
         attendance: 'UNMARKED',
         passed: false,
         passedAt: null,
@@ -1277,6 +1653,56 @@ export const handlers = [
     return HttpResponse.json(multimediaEquipment);
   }),
 
+  http.get(`${API_BASE_URL}/operations/equipment/:id/faults`, ({ params }) => {
+    if (!multimediaEquipment.some((item) => item.id === params.id)) return new HttpResponse(null, { status: 404 });
+    return HttpResponse.json(multimediaEquipmentFaults
+      .filter((fault) => fault.equipmentId === params.id)
+      .sort((a, b) => b.reportedAt.localeCompare(a.reportedAt)));
+  }),
+
+  http.patch(`${API_BASE_URL}/operations/equipment/faults/:faultId`, async ({ params, request }) => {
+    const body = await request.json();
+    const faultIndex = multimediaEquipmentFaults.findIndex((fault) => fault.id === params.faultId);
+    if (faultIndex === -1) return new HttpResponse(null, { status: 404 });
+    const current = multimediaEquipmentFaults[faultIndex];
+    if (current.repairStatus === 'RESOLVED') {
+      return HttpResponse.json({ message: 'A resolved fault report cannot be changed.' }, { status: 409 });
+    }
+    if (body.status === 'IN_REPAIR' && !String(body.assignedTo ?? current.assignedTo ?? '').trim()) {
+      return HttpResponse.json({ message: 'Assign a technician before starting the repair.' }, { status: 400 });
+    }
+    if (body.status === 'RESOLVED' && !String(body.resolutionNote ?? '').trim()) {
+      return HttpResponse.json({ message: 'A resolution note is required to close the repair.' }, { status: 400 });
+    }
+    const resolved = body.status === 'RESOLVED';
+    const updated = {
+      ...current,
+      repairStatus: body.status,
+      assignedTo: body.assignedTo ?? current.assignedTo,
+      repairDueAt: body.repairDueAt ?? current.repairDueAt,
+      repairCostUgx: body.repairCostUgx ?? current.repairCostUgx,
+      resolvedAt: resolved ? new Date().toISOString() : current.resolvedAt,
+      resolutionNote: resolved ? body.resolutionNote.trim() : current.resolutionNote,
+      slaBreached: !resolved && Boolean(body.repairDueAt ?? current.repairDueAt)
+        && new Date(body.repairDueAt ?? current.repairDueAt) < new Date(),
+    };
+    multimediaEquipmentFaults[faultIndex] = updated;
+    if (resolved && !multimediaEquipmentFaults.some((fault) => (
+      fault.equipmentId === current.equipmentId && fault.repairStatus !== 'RESOLVED'
+    ))) {
+      const equipmentIndex = multimediaEquipment.findIndex((item) => item.id === current.equipmentId);
+      if (equipmentIndex !== -1) {
+        multimediaEquipment[equipmentIndex] = {
+          ...multimediaEquipment[equipmentIndex],
+          state: 'AVAILABLE',
+          note: updated.resolutionNote,
+          updatedAt: new Date().toISOString().slice(0, 10),
+        };
+      }
+    }
+    return HttpResponse.json(updated);
+  }),
+
   http.post(`${API_BASE_URL}/operations/equipment/report-fault`, async ({ request }) => {
     const body = await request.json();
     const index = multimediaEquipment.findIndex((item) => item.id === body.equipmentId);
@@ -1287,6 +1713,20 @@ export const handlers = [
       note: body.description,
       updatedAt: new Date().toISOString().slice(0, 10),
     };
+    multimediaEquipmentFaults.push({
+      id: `${body.equipmentId}-${Date.now()}`,
+      equipmentId: body.equipmentId,
+      description: body.description,
+      reportedBy: 'staff@example.com',
+      reportedAt: new Date().toISOString(),
+      repairStatus: 'OPEN',
+      assignedTo: null,
+      repairDueAt: null,
+      repairCostUgx: null,
+      resolvedAt: null,
+      resolutionNote: null,
+      slaBreached: false,
+    });
     return HttpResponse.json(multimediaEquipment[index]);
   }),
 
