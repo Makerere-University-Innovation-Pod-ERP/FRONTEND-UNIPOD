@@ -33,7 +33,7 @@
 .global-search-trigger{height:36px;display:inline-flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:9999px;background:var(--surface);padding:0 14px;color:var(--muted);font-size:11px;cursor:pointer;box-shadow:var(--shadow)}.global-search-trigger:hover{border-color:var(--ink-soft);background:var(--surface-raised)}.global-search-trigger kbd{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--border);background:var(--surface-raised);border-radius:9999px;padding:2px 6px;color:var(--muted);font:9px var(--font-mono);margin-left:4px}
 .top-circle-btn{width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--ink-soft);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:var(--shadow);transition:background .15s,border-color .15s,color .15s}.top-circle-btn:hover{background:var(--surface-raised);border-color:var(--ink-soft);color:var(--forest)}
 .notification-btn{position:relative}.notification-count{position:absolute;top:-5px;right:-6px;min-width:18px;height:18px;padding:0 4px;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--surface);border-radius:999px;background:var(--rose);color:#fff;font-size:9px;font-weight:800;line-height:1}
-.top-register{height:36px;display:inline-flex;align-items:center;gap:10px;background:var(--forest);color:#ffffff;text-decoration:none;border-radius:9999px !important;padding:0 5px 0 16px;font-size:11px;font-weight:700;box-shadow:0 1px 3px rgba(23,107,82,.2);transition:background .16s}.top-register:hover{background:var(--forest-dim)}.register-plus{width:26px;height:26px;background:var(--lime);color:var(--lime-ink);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600}
+.top-register{height:36px;display:inline-flex;align-items:center;gap:10px;background:var(--forest);color:#ffffff;text-decoration:none;border-radius:9999px !important;padding:0 5px 0 16px;font-size:11px;font-weight:700;box-shadow:0 1px 3px color-mix(in srgb, var(--forest) 20%, transparent);transition:background .16s}.top-register:hover{background:var(--forest-dim)}.register-plus{width:26px;height:26px;background:var(--lime);color:var(--lime-ink);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600}
 
 .partners-create-form .form-field input,
 .partners-create-form .form-field textarea,
@@ -190,15 +190,6 @@
 @media(max-width:720px){.case-stepper{overflow-x:auto}.case-stepper ol{min-width:620px}.detail-heading-actions{align-self:flex-start;flex-wrap:wrap}}
 .income-bar-chart{display:flex;align-items:flex-end;gap:12px;min-height:110px;margin-top:12px;padding:8px 0}.income-bar-column{flex:1;min-width:0;height:100px;display:grid;grid-template-rows:auto 1fr auto;justify-items:center;gap:5px}.income-bar-column>b{font-size:8px;color:#58635a}.income-bar-track{width:100%;height:100%;display:flex;align-items:flex-end;background:#f0f2ec;border-radius:4px 4px 0 0;overflow:hidden}.income-bar-track span{width:100%;min-height:2px;background:#8aa358;border-radius:4px 4px 0 0}.income-bar-column small{font-size:8px;color: var(--muted);white-space:nowrap}
 :root{
-  --bg:#f6f7f2; --surface:#ffffff; --surface-raised:#eef2e7; --surface-sunk:#e7ecdf;
-  --border:#dde3d4; --border-soft:#e9ede1; --ink:#182019; --ink-soft:#49554a; --muted:#73826f;
-  --forest:#176b52; --forest-dim:#1f8162; --forest-deep:#0f2d24; --forest-700:#123e30;
-  --lime:#d7ef67; --lime-ink:#293c1c;
-  --green:#215f43; --green-bg:#e4efe6;
-  --amber:#9c6a1d; --amber-bg:#f6ecd8; --blue:#3f6478; --blue-bg:#e7eff2; --rose:#9a463a; --rose-bg:#f4e2de;
-  --sidebar-a:#0d2a20; --sidebar-b:#15523f; --sidebar-ink:#eef3ea; --sidebar-muted:#9db2a2; --sidebar-active:#1d4435; --sidebar-active-ink:#eaf7cf;
-  --shadow:0 1px 2px rgba(15,33,22,.04), 0 10px 28px rgba(15,33,22,.07);
-  /* Makerere brand tokens â€” see styles/tokens.css for source + contrast notes. */
   /* Makerere brand tokens — see styles/tokens.css for source + contrast notes. */
   --bg:#f8f8f7; --surface:#ffffff; --surface-raised:#f1f2f3; --surface-sunk:#e9eaeb;
   --border:#dcdee0; --border-soft:#e7e8e9; --ink:#231f20; --ink-soft:#4b4849; --muted:#67686b;
@@ -206,6 +197,7 @@
   --lime:#d7ef67; --lime-ink:#173b2a;
   --green:#006e34; --green-bg:#e3f3e8;
   --amber:#8a5a14; --amber-bg:#fdecc9; --blue:#3e3e3f; --blue-bg:#e7e8e9; --rose:#94070a; --rose-bg:#fbe4e3;
+  --purple:#80527d; --purple-bg:#f5edf6; --sky:#4a6390; --sky-bg:#edf2fb;
   --sidebar-a:#0d2f22; --sidebar-b:#103b2b; --sidebar-ink:#ffffff; --sidebar-muted:#8ea998; --sidebar-active:#092419; --sidebar-active-ink:#ffffff;
   --shadow:0 1px 2px rgba(20,16,16,.05), 0 10px 28px rgba(20,16,16,.08);
   --skeleton-base:#231f20; --skeleton-sheen:rgba(255,255,255,.26); --skeleton-line:rgba(35,31,32,.16);
@@ -221,6 +213,7 @@
     --lime:#fdc950; --lime-ink:#1c1817;
     --green:#5fc98c; --green-bg:#1a2b20;
     --amber:#e3b765; --amber-bg:#2e2515; --blue:#c9c0bc; --blue-bg:#282221; --rose:#e38f8a; --rose-bg:#2e1b19;
+    --purple:#d79ad4; --purple-bg:#2b1f2a; --sky:#a3b7dc; --sky-bg:#19202e;
     --sidebar-a:#081f16; --sidebar-b:#0b261b; --sidebar-ink:#ffffff; --sidebar-muted:#7a9c87; --sidebar-active:#05140e; --sidebar-active-ink:#ffffff;
     --shadow:0 1px 2px rgba(0,0,0,.3), 0 10px 28px rgba(0,0,0,.35);
     --skeleton-base:#565150; --skeleton-sheen:rgba(255,255,255,.14); --skeleton-line:rgba(241,236,233,.14);
@@ -234,6 +227,7 @@
   --lime:#fdc950; --lime-ink:#1c1817;
   --green:#5fc98c; --green-bg:#1a2b20;
   --amber:#e3b765; --amber-bg:#2e2515; --blue:#c9c0bc; --blue-bg:#282221; --rose:#e38f8a; --rose-bg:#2e1b19;
+  --purple:#d79ad4; --purple-bg:#2b1f2a; --sky:#a3b7dc; --sky-bg:#19202e;
   --sidebar-a:#081f16; --sidebar-b:#0b261b; --sidebar-ink:#ffffff; --sidebar-muted:#7a9c87; --sidebar-active:#05140e; --sidebar-active-ink:#ffffff;
   --shadow:0 1px 2px rgba(0,0,0,.3), 0 10px 28px rgba(0,0,0,.35);
   --skeleton-base:#565150; --skeleton-sheen:rgba(255,255,255,.14); --skeleton-line:rgba(241,236,233,.14);
@@ -2106,7 +2100,7 @@
 }
 
 .telecoms-requests-page{
-  --requests-accent:#176b52;
+  --requests-accent:var(--forest);
   --requests-accent-soft:#eaf5ef;
 }
 .telecoms-requests-page>.live-page-heading{
@@ -2138,8 +2132,8 @@
   box-shadow:0 6px 16px color-mix(in srgb,var(--requests-accent) 20%,transparent);
 }
 .telecoms-requests-page .heading-actions .btn-primary:hover:not(:disabled){
-  border-color:#11563f;
-  background:#11563f;
+  border-color:var(--forest-dim);
+  background:var(--forest-dim);
   color:#fff;
 }
 .telecoms-requests-page .telecoms-requests-page__guide-trigger{
@@ -2275,7 +2269,7 @@
   pointer-events:none;
 }
 .telecoms-requests-guide{
-  --requests-accent:#176b52;
+  --requests-accent:var(--forest);
   --requests-accent-soft:#eaf5ef;
   --surface:#fff;
   --ink:#0f172a;
@@ -2283,7 +2277,7 @@
   --muted:#64748b;
   --border:#cbd5e1;
   --border-soft:#e2e8f0;
-  --forest-dim:#11563f;
+  --forest-dim:#b11116;
   position:fixed;
   z-index:2000;
   right:20px;
@@ -3301,7 +3295,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 }
 
 .curved-select-option.is-selected {
-  background: #e2f4ea;
+  background: var(--green-bg);
   color: var(--forest-deep);
   font-weight: 700;
 }
@@ -3315,7 +3309,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   font-size: 11px;
   padding: 2px 8px;
   border-radius: 9999px;
-  background: #e2f4ea;
+  background: var(--green-bg);
   color: var(--forest-deep);
   font-weight: 700;
 }
@@ -3411,7 +3405,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 }
 
 .side-card-icon.accent-green {
-  background: #e2f4ea;
+  background: var(--green-bg);
   color: #0d6e43;
 }
 
@@ -3699,7 +3693,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 }
 
 .queue-row.active {
-  border-color: #0b3426;
+  border-color: var(--forest-deep);
   background: var(--surface);
   box-shadow: 0 4px 18px rgba(11, 52, 38, 0.12);
   outline: 2px solid rgba(11, 52, 38, 0.2);
@@ -4256,7 +4250,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 }
 
 .review-queue-card.active {
-  border-color: #0b3426;
+  border-color: var(--forest-deep);
   background: var(--surface);
   box-shadow: 0 4px 18px rgba(11, 52, 38, 0.12);
   outline: 2px solid rgba(11, 52, 38, 0.2);
@@ -4793,83 +4787,14 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   }
 }
 
-/* =====================================================================
- * Telecoms Domain Theme & Typography Overhauls (Clear & High Contrast)
- * ===================================================================== */
-.telecoms-theme {
-  --bg: #f8fafc;
-  --surface: #ffffff;
-  --surface-raised: #f1f5f9;
-  --surface-sunk: #e2e8f0;
-  --border: #cbd5e1;
-  --border-soft: #e2e8f0;
-  --ink: #0f172a;
-  --ink-soft: #334155;
-  --muted: #64748b;
-  --forest: #176b52;
-  --forest-dim: #11563f;
-  --forest-deep: #0b3426;
-  --forest-700: #0a2e22;
-  --green: #15803d;
-  --green-bg: #dcfce7;
-  --amber: #b45309;
-  --amber-bg: #fef3c7;
-  --blue: #1d4ed8;
-  --blue-bg: #dbeafe;
-  --rose: #b91c1c;
-  --rose-bg: #fee2e2;
-  font-family: var(--font-sans, 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .telecoms-theme {
-    --bg: #15120f;
-    --surface: #1c1817;
-    --surface-raised: #241f1e;
-    --surface-sunk: #120f0d;
-    --border: #4d4440;
-    --border-soft: #3a332f;
-    --ink: #f1ece9;
-    --ink-soft: #c9c0bc;
-    --muted: #9c938f;
-    --forest: #5fc98c;
-    --forest-dim: #75d7a4;
-    --forest-deep: #f1ece9;
-    --forest-700: #b7e5c7;
-    --green: #5fc98c;
-    --green-bg: #1a2b20;
-    --amber: #e3b765;
-    --amber-bg: #2e2515;
-    --blue: #91b7f4;
-    --blue-bg: #1e2b43;
-    --rose: #e38f8a;
-    --rose-bg: #2e1b19;
-  }
-}
-
-:root[data-theme="dark"] .telecoms-theme {
-  --bg: #15120f;
-  --surface: #1c1817;
-  --surface-raised: #241f1e;
-  --surface-sunk: #120f0d;
-  --border: #4d4440;
-  --border-soft: #3a332f;
-  --ink: #f1ece9;
-  --ink-soft: #c9c0bc;
-  --muted: #9c938f;
-  --forest: #5fc98c;
-  --forest-dim: #75d7a4;
-  --forest-deep: #f1ece9;
-  --forest-700: #b7e5c7;
-  --green: #5fc98c;
-  --green-bg: #1a2b20;
-  --amber: #e3b765;
-  --amber-bg: #2e2515;
-  --blue: #91b7f4;
-  --blue-bg: #1e2b43;
-  --rose: #e38f8a;
-  --rose-bg: #2e1b19;
-}
+/* Telecoms Requests has had its own scoped slate/green theme here
+   (.telecoms-theme), overriding bg/surface/ink/border/forest/green/amber/
+   blue/rose with a non-Makerere palette (actual blue, actual green primary
+   buttons) plus a light+dark variant of its own. Removed so Telecoms
+   inherits the same Makerere red/black/green/gold/silver tokens, and the
+   same light/dark theme handling, as every other domain — see the same
+   decision already made for Textile earlier in this file. If this reappears, raise
+   it with the Telecoms owner rather than re-deleting it silently. */
 
 /* Page Spacing & Title */
 .telecoms-theme .live-content {
@@ -4906,24 +4831,24 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 /* Primary and Outline Buttons */
 .telecoms-theme .btn-primary,
 .telecoms-theme .topbar-action-btn {
-  background: #176b52 !important;
-  border-color: #176b52 !important;
+  background: var(--forest) !important;
+  border-color: var(--forest) !important;
   color: #ffffff !important;
   font-size: 13.5px !important;
   font-weight: 700 !important;
   padding: 8px 18px !important;
   min-height: 40px !important;
   border-radius: 8px !important;
-  box-shadow: 0 1px 2px rgba(23, 107, 82, 0.2);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--forest) 20%, transparent);
   transition: all 0.18s ease-in-out !important;
 }
 
 .telecoms-theme .btn-primary:hover:not(:disabled),
 .telecoms-theme .topbar-action-btn:hover:not(:disabled) {
-  background: #11563f !important;
-  border-color: #11563f !important;
+  background: var(--forest-dim) !important;
+  border-color: var(--forest-dim) !important;
   transform: translateY(-1px);
-  box-shadow: 0 4px 14px rgba(23, 107, 82, 0.25);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--forest) 25%, transparent);
 }
 
 .telecoms-theme .btn-outline {
@@ -5052,35 +4977,35 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   color: var(--green) !important;
   border: 1.5px solid color-mix(in srgb, var(--green) 35%, var(--border)) !important;
 }
-.telecoms-theme .tx-status.tx-positive i { background: #16a34a !important; }
+.telecoms-theme .tx-status.tx-positive i { background: var(--green) !important; }
 
 .telecoms-theme .tx-status.tx-attention {
   background: var(--amber-bg) !important;
   color: var(--amber) !important;
   border: 1.5px solid color-mix(in srgb, var(--amber) 35%, var(--border)) !important;
 }
-.telecoms-theme .tx-status.tx-attention i { background: #d97706 !important; }
+.telecoms-theme .tx-status.tx-attention i { background: var(--amber) !important; }
 
 .telecoms-theme .tx-status.tx-danger {
   background: var(--rose-bg) !important;
   color: var(--rose) !important;
   border: 1.5px solid color-mix(in srgb, var(--rose) 35%, var(--border)) !important;
 }
-.telecoms-theme .tx-status.tx-danger i { background: #dc2626 !important; }
+.telecoms-theme .tx-status.tx-danger i { background: var(--rose) !important; }
 
 .telecoms-theme .tx-status.tx-progress {
   background: var(--blue-bg) !important;
   color: var(--blue) !important;
   border: 1.5px solid color-mix(in srgb, var(--blue) 35%, var(--border)) !important;
 }
-.telecoms-theme .tx-status.tx-progress i { background: #2563eb !important; }
+.telecoms-theme .tx-status.tx-progress i { background: var(--blue) !important; }
 
 .telecoms-theme .tx-status.tx-neutral {
   background: var(--surface-raised) !important;
   color: var(--ink-soft) !important;
   border: 1.5px solid var(--border) !important;
 }
-.telecoms-theme .tx-status.tx-neutral i { background: #64748b !important; }
+.telecoms-theme .tx-status.tx-neutral i { background: var(--muted) !important; }
 
 /* Panels and Form Fields */
 .telecoms-theme .live-panel {
@@ -5130,7 +5055,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 .telecoms-theme .tx-form textarea:focus {
   border-color: var(--forest) !important;
   outline: none !important;
-  box-shadow: 0 0 0 3px rgba(23, 107, 82, 0.2) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--forest) 20%, transparent) !important;
 }
 
 .ui-skeleton {
@@ -5470,7 +5395,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   display: flex;
   align-items: center;
   gap: 7px;
-  color: #176b52 !important;
+  color: var(--forest) !important;
   font-size: 9px !important;
   letter-spacing: 0.13em;
 }
@@ -5496,17 +5421,17 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   flex: none;
   min-height: 44px !important;
   padding-inline: 17px !important;
-  border-color: #176b52 !important;
-  background: #176b52 !important;
+  border-color: var(--forest) !important;
+  background: var(--forest) !important;
   color: #fff !important;
   border-radius: 12px !important;
-  box-shadow: 0 7px 16px rgba(23, 107, 82, 0.16) !important;
+  box-shadow: 0 7px 16px color-mix(in srgb, var(--forest) 16%, transparent) !important;
   font-size: 11px !important;
 }
 
 .telecoms-equipment-hero__action:hover:not(:disabled) {
-  border-color: #11563f !important;
-  background: #11563f !important;
+  border-color: var(--forest-dim) !important;
+  background: var(--forest-dim) !important;
 }
 .login-screen--framed .signup-card .login-brand{margin-bottom:22px}
 .login-screen--framed .signup-card .brand-crest{
@@ -5523,7 +5448,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   position: absolute;
   right: 12%;
   bottom: -34px;
-  color: #176b52;
+  color: var(--forest);
   opacity: 0.055;
   pointer-events: none;
 }
@@ -5578,7 +5503,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   place-items: center;
   border-radius: 10px;
   background: #edf6ef;
-  color: #176b52;
+  color: var(--forest);
 }
 
 .telecoms-equipment-metric p {
@@ -5697,7 +5622,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 .telecoms-equipment-search:focus-within,
 .telecoms-equipment-filter:focus-within {
   border-color: #72a58a;
-  box-shadow: 0 0 0 3px rgba(23, 107, 82, 0.1);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--forest) 10%, transparent);
 }
 
 .telecoms-equipment-filter select {
@@ -5759,7 +5684,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   border: 1px solid #dcebe0;
   border-radius: 12px;
   background: #eff7f1;
-  color: #176b52;
+  color: var(--forest);
 }
 
 .telecoms-equipment-card__copy {
@@ -5926,7 +5851,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   display: flex;
   align-items: center;
   gap: 7px;
-  color: #176b52 !important;
+  color: var(--forest) !important;
   font-size: 9px !important;
   letter-spacing: 0.13em;
 }
@@ -5952,24 +5877,24 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   flex: none;
   min-height: 44px !important;
   padding-inline: 17px !important;
-  border-color: #176b52 !important;
-  background: #176b52 !important;
+  border-color: var(--forest) !important;
+  background: var(--forest) !important;
   color: #fff !important;
   border-radius: 12px !important;
-  box-shadow: 0 7px 16px rgba(23, 107, 82, 0.16) !important;
+  box-shadow: 0 7px 16px color-mix(in srgb, var(--forest) 16%, transparent) !important;
   font-size: 11px !important;
 }
 
 .telecoms-equipment-hero__action:hover:not(:disabled) {
-  border-color: #11563f !important;
-  background: #11563f !important;
+  border-color: var(--forest-dim) !important;
+  background: var(--forest-dim) !important;
 }
 
 .telecoms-equipment-hero__stamp {
   position: absolute;
   right: 12%;
   bottom: -34px;
-  color: #176b52;
+  color: var(--forest);
   opacity: 0.055;
   pointer-events: none;
 }
@@ -6024,7 +5949,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   place-items: center;
   border-radius: 10px;
   background: #edf6ef;
-  color: #176b52;
+  color: var(--forest);
 }
 .login-screen--framed{
   min-height:100vh;
@@ -6221,7 +6146,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 .telecoms-equipment-search:focus-within,
 .telecoms-equipment-filter:focus-within {
   border-color: #72a58a;
-  box-shadow: 0 0 0 3px rgba(23, 107, 82, 0.1);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--forest) 10%, transparent);
 }
 
 .telecoms-equipment-filter select {
@@ -6293,7 +6218,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   border: 1px solid #dcebe0;
   border-radius: 12px;
   background: #eff7f1;
-  color: #176b52;
+  color: var(--forest);
 }
 
 .telecoms-equipment-card__copy {
@@ -6516,8 +6441,8 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 }
 
 .telecoms-equipment-fault .tx-actions .btn-primary {
-  border-color: #176b52 !important;
-  background: #176b52 !important;
+  border-color: var(--forest) !important;
+  background: var(--forest) !important;
   color: #fff !important;
 }
 
@@ -9401,7 +9326,8 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 
 /* =====================================================================
  * New Telecoms Request — refined intake experience.
- * Scoped to the two-column request screen; keeps the telecoms palette.
+ * Scoped to the two-column request screen; uses the shared Makerere
+ * palette (var(--forest) etc.), same as every other domain.
  * ===================================================================== */
 .live-page:has(.telecoms-request-layout) {
   isolation: isolate;
@@ -9417,7 +9343,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   width: 420px;
   height: 300px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(23, 107, 82, 0.12) 0%, rgba(23, 107, 82, 0) 70%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--forest) 12%, transparent) 0%, transparent 70%);
   pointer-events: none;
 }
 
@@ -9430,7 +9356,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
-  border: 1px solid rgba(23, 107, 82, 0.18);
+  border: 1px solid color-mix(in srgb, var(--forest) 18%, transparent);
   border-radius: 999px;
   background: var(--green-bg);
   color: var(--forest) !important;
@@ -9600,7 +9526,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 .telecoms-request-layout .tx-form .form-field textarea:focus {
   border-color: var(--forest) !important;
   background: var(--surface) !important;
-  box-shadow: 0 0 0 4px rgba(23, 107, 82, 0.14) !important;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--forest) 14%, transparent) !important;
   transform: translateY(-1px);
 }
 
@@ -9623,7 +9549,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 .telecoms-request-layout .curved-select-trigger:focus-visible {
   border-color: var(--forest);
   background: var(--surface);
-  box-shadow: 0 0 0 4px rgba(23, 107, 82, 0.14);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--forest) 14%, transparent);
 }
 
 .telecoms-request-layout .curved-select-popup {
@@ -9655,21 +9581,21 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 }
 
 .telecoms-request-layout .form-bottom-actions .btn-primary {
-  background: linear-gradient(120deg, #176b52, #11563f) !important;
-  border-color: #176b52 !important;
+  background: linear-gradient(120deg, var(--forest), var(--forest-dim)) !important;
+  border-color: var(--forest) !important;
   color: #ffffff !important;
   min-height: 44px !important;
   padding: 10px 22px !important;
   border-radius: 11px !important;
-  box-shadow: 0 6px 16px rgba(23, 107, 82, 0.22) !important;
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--forest) 22%, transparent) !important;
   letter-spacing: 0.01em;
 }
 
 .telecoms-request-layout .form-bottom-actions .btn-primary:hover:not(:disabled) {
-  background: linear-gradient(120deg, #11563f, #0b3426) !important;
-  border-color: #11563f !important;
+  background: linear-gradient(120deg, var(--forest-dim), var(--forest-deep)) !important;
+  border-color: var(--forest-dim) !important;
   transform: translateY(-2px);
-  box-shadow: 0 12px 24px rgba(23, 107, 82, 0.28) !important;
+  box-shadow: 0 12px 24px color-mix(in srgb, var(--forest) 28%, transparent) !important;
 }
 
 .telecoms-request-layout .form-bottom-actions .btn-primary::after {
@@ -9740,7 +9666,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   border-radius: 14px;
   background: var(--green-bg) !important;
   color: var(--forest) !important;
-  box-shadow: inset 0 0 0 1px rgba(23, 107, 82, 0.12), 0 6px 14px rgba(23, 107, 82, 0.12);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--forest) 12%, transparent), 0 6px 14px color-mix(in srgb, var(--forest) 12%, transparent);
 }
 
 .telecoms-request-layout .side-card-icon.accent-green {
@@ -9802,7 +9728,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 .telecoms-request-layout .rules-accept-box:has(input:checked) {
   border-color: var(--forest) !important;
   background: linear-gradient(120deg, var(--green-bg), var(--surface)) !important;
-  box-shadow: 0 0 0 4px rgba(23, 107, 82, 0.1);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--forest) 10%, transparent);
 }
 
 .telecoms-request-layout .rules-accept-box .tx-check input {
@@ -9882,15 +9808,15 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 }
 
 .telecoms-request-layout .step-pipeline li.active-step .step-num {
-  background: linear-gradient(135deg, #176b52, #11563f) !important;
-  border-color: #176b52 !important;
+  background: linear-gradient(135deg, var(--forest), var(--forest-dim)) !important;
+  border-color: var(--forest) !important;
   color: #ffffff !important;
   animation: tx-step-pulse 2.4s ease-in-out infinite;
 }
 
 @keyframes tx-step-pulse {
-  0%, 100% { box-shadow: 0 0 0 4px #e2f4ea, 0 6px 14px rgba(23, 107, 82, 0.22); }
-  50% { box-shadow: 0 0 0 7px rgba(226, 244, 234, 0.55), 0 6px 14px rgba(23, 107, 82, 0.22); }
+  0%, 100% { box-shadow: 0 0 0 4px var(--green-bg), 0 6px 14px color-mix(in srgb, var(--forest) 22%, transparent); }
+  50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--green-bg) 55%, transparent), 0 6px 14px color-mix(in srgb, var(--forest) 22%, transparent); }
 }
 
 .telecoms-request-layout .step-pipeline li b {
@@ -13176,8 +13102,8 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 }
 
 .telecoms-lending-page{
-  --lending-accent:#176b52;
-  --lending-accent-strong:#11563f;
+  --lending-accent:var(--forest);
+  --lending-accent-strong:var(--forest-dim);
   --lending-accent-soft:#eaf5ef;
   --lending-field-border:#28352e;
   --lending-field-border-focus:#16231b;
@@ -13745,8 +13671,8 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 }
 
 .telecoms-bootcamps-page{
-  --bootcamp-accent:#176b52;
-  --bootcamp-accent-strong:#11563f;
+  --bootcamp-accent:var(--forest);
+  --bootcamp-accent-strong:var(--forest-dim);
   --bootcamp-accent-soft:#eaf5ef;
 }
 .telecoms-bootcamps-page>.live-page-heading{
@@ -13807,8 +13733,8 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 }
 
 .telecoms-bootcamp-create-dialog{
-  --bootcamp-accent:#176b52;
-  --bootcamp-accent-strong:#11563f;
+  --bootcamp-accent:var(--forest);
+  --bootcamp-accent-strong:var(--forest-dim);
   --bootcamp-field-border:#829789;
   position:fixed;
   top:50%;
@@ -15201,7 +15127,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 }
 
 .telecoms-request-board-page{
-  --request-board-accent:#176b52;
+  --request-board-accent:var(--forest);
   --request-board-new:#2d795c;
   --request-board-scheduled:#537ba7;
   --request-board-progress:#b27d32;
@@ -15702,12 +15628,12 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   align-items:flex-start;
   margin:0 0 18px!important;
   padding:18px 22px 20px;
-  border:1px solid color-mix(in srgb,#ffd166 24%,#176b52);
+  border:1px solid color-mix(in srgb,#ffd166 24%,var(--forest));
   border-radius:20px;
   background:
     radial-gradient(ellipse at 84% 8%,color-mix(in srgb,#ffd166 18%,transparent),transparent 38%),
-    linear-gradient(112deg,#0b3426,#176b52 67%,#0b3426)!important;
-  box-shadow:0 16px 36px color-mix(in srgb,#0b3426 18%,transparent);
+    linear-gradient(112deg,var(--forest-deep),var(--forest) 67%,var(--forest-deep))!important;
+  box-shadow:0 16px 36px color-mix(in srgb,var(--forest-deep) 18%,transparent);
 }
 .telecoms-theme .live-page:has(.telecoms-request-layout)::before{
   right:0;
@@ -15810,7 +15736,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   background:
     radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--panel-accent) 8%,transparent),transparent 34%),
     var(--surface)!important;
-  box-shadow:0 10px 28px color-mix(in srgb,#0b3426 12%,transparent)!important;
+  box-shadow:0 10px 28px color-mix(in srgb,var(--forest-deep) 12%,transparent)!important;
 }
 .telecoms-theme .telecoms-request-layout .tx-form::before,
 .telecoms-theme .telecoms-request-layout .telecoms-side-card::before{
@@ -15902,8 +15828,8 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 .telecoms-theme .telecoms-request-layout .tx-form .form-field textarea:focus,
 .telecoms-theme .telecoms-request-layout .curved-select-container.is-open .curved-select-trigger,
 .telecoms-theme .telecoms-request-layout .curved-select-trigger:focus-visible{
-  border-color:#58b783!important;
-  box-shadow:0 0 0 3px color-mix(in srgb,#58b783 18%,transparent)!important;
+  border-color:var(--forest-dim)!important;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--forest-dim) 18%,transparent)!important;
 }
 .telecoms-theme .telecoms-request-layout .tx-form .form-field input::placeholder,
 .telecoms-theme .telecoms-request-layout .tx-form .form-field textarea::placeholder{
