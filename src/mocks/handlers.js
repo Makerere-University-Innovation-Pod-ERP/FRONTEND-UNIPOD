@@ -198,9 +198,29 @@ const myReviewBySubmission = {
   'IH-26029': {
     decision: 'CHANGES_NEEDED',
     comment: 'The follow-up workflow needs a clearer description of how missed appointments are detected before this can move forward.',
-    decidedAt: '2026-10-02',
+    submittedAt: '2026-10-02',
+    assignmentVersion: 0,
   },
 };
+
+// Mirrors GET /cases/{id}/my-review: the reviewer's own assignment, with the
+// version required by POST /cases/{id}/reviews. Unstarted assignments are not
+// a 404 — the server returns the pending assignment so the client can submit.
+function myReviewFor(id, review) {
+  return {
+    briefId: id,
+    round: 1,
+    position: 1,
+    department: 'QA',
+    status: review?.decision ? 'SUBMITTED' : 'NOT_STARTED',
+    assignmentVersion: review?.assignmentVersion ?? 0,
+    mode: 'PARALLEL',
+    dueDate: '2026-12-30',
+    decision: review?.decision ?? null,
+    comment: review?.comment ?? null,
+    submittedAt: review?.submittedAt ?? null,
+  };
+}
 
 const factFindingChecks = new Map();
 const improvementRequestsBySubmission = new Map([
@@ -1413,15 +1433,44 @@ export const handlers = [
       return HttpResponse.json({ code: 'ALREADY_REVIEWED', detail: 'A decision has already been submitted for this case and cannot be edited.' }, { status: 409 });
     }
     const body = await request.json();
-    const review = { decision: body.decision, comment: body.comment, decidedAt: new Date().toISOString().slice(0, 10) };
+    if (body.assignmentVersion == null) {
+      return HttpResponse.json(
+        { code: 'ASSIGNMENT_VERSION_REQUIRED', detail: 'assignmentVersion is required.' },
+        { status: 422 },
+      );
+    }
+    if (body.assignmentVersion !== 0) {
+      return HttpResponse.json(
+        { code: 'ASSIGNMENT_CHANGED', detail: 'The reviewer assignment changed. Reload and try again.' },
+        { status: 409 },
+      );
+    }
+    if (!body.decision) {
+      return HttpResponse.json(
+        { code: 'DECISION_REQUIRED', detail: 'decision is required.' },
+        { status: 422 },
+      );
+    }
+    if (!String(body.comment ?? '').trim()) {
+      return HttpResponse.json(
+        { code: 'COMMENT_REQUIRED', detail: 'comment is required and must not be blank.' },
+        { status: 422 },
+      );
+    }
+    const review = {
+      decision: body.decision,
+      comment: body.comment,
+      submittedAt: new Date().toISOString(),
+      assignmentVersion: 0,
+    };
     myReviewBySubmission[id] = review;
-    return HttpResponse.json(review);
+    return HttpResponse.json(myReviewFor(id, review));
   }),
 
   http.get(`${API_BASE_URL}/cases/:id/my-review`, ({ params }) => {
-    const review = myReviewBySubmission[params.id];
-    if (!review) return new HttpResponse(null, { status: 404 });
-    return HttpResponse.json(review);
+    const submission = submissions.find((item) => item.id === params.id);
+    if (!submission) return new HttpResponse(null, { status: 404 });
+    return HttpResponse.json(myReviewFor(params.id, myReviewBySubmission[params.id]));
   }),
 
   http.get(`${API_BASE_URL}/notifications`, ({ request }) => {
