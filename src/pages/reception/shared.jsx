@@ -4,6 +4,16 @@ import { ApiError } from '@/services/api-client';
 import { formatDate } from '@/lib/presentation';
 import { categoryLabel } from './helpers';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
+import { PageHeroBanner } from '@/components/PageHeroBanner';
+import './reception.css';
+
+/**
+ * Shared dark-green editorial hero banner used across all Receptionist screens,
+ * matching the `.inbox-hero` layout in User Management and Notifications.
+ */
+export function ReceptionHero(props) {
+  return <PageHeroBanner {...props} className="reception-hero" />;
+}
 
 /** Red error box with an optional "Try again" button. Shows nothing when there is no error. */
 export function ErrorBanner({ error, fallback, onRetry }) {

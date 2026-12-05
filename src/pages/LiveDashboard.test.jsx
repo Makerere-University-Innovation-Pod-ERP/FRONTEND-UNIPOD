@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { backendApi } from '@/services/backend-api';
 import { bookingsApi } from '@/services/bookings';
@@ -98,6 +99,9 @@ const bookingsPage = {
 };
 
 function mockSupportingData() {
+  vi.spyOn(backendApi, 'me').mockResolvedValue({
+    profile: { fullName: 'Alice Johnson' },
+  });
   vi.spyOn(reportsApi, 'studentVsPublic').mockResolvedValue({
     student: 7,
     general: 5,
@@ -109,11 +113,19 @@ function mockSupportingData() {
   vi.spyOn(bookingsApi, 'list').mockResolvedValue(bookingsPage);
 }
 
-function renderDashboard() {
+function renderDashboard(props = {}) {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+    },
+  });
+
   return render(
-    <MemoryRouter>
-      <LiveDashboard token="test-token" roles={[]} onUnauthorized={vi.fn()} />
-    </MemoryRouter>,
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>
+        <LiveDashboard token="test-token" subject="Alice" roles={[]} onUnauthorized={vi.fn()} {...props} />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 
@@ -206,5 +218,21 @@ describe('LiveDashboard', () => {
 
     const equipmentRow = screen.getByText('Overdue equipment returns').parentElement;
     expect(within(equipmentRow).getByText('1')).toBeInTheDocument();
+  });
+
+  it('uses the signed-in account full name from /me in the greeting', async () => {
+    mockSupportingData();
+    vi.spyOn(backendApi, 'me').mockResolvedValue({
+      profile: { fullName: 'Daniel Kato' },
+    });
+    vi.spyOn(backendApi, 'dashboard').mockResolvedValue({
+      ...dashboardOverview,
+      needsAttention: [],
+    });
+
+    renderDashboard({ subject: 'daniel.kato@unipod.test' });
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Good morning, Daniel Kato.' }))
+      .toBeInTheDocument();
   });
 });

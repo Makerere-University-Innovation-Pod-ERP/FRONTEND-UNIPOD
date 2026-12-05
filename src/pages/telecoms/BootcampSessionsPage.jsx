@@ -22,6 +22,9 @@ import {
   useSaveBootcampAttendance,
   useTelecomsBootcamps,
 } from '@/hooks/useTelecoms';
+import { useTrainingDepartments } from '@/hooks/useTraining';
+import { useRules } from '@/hooks/useRules';
+import { allMustAcceptAccepted, computeAcceptedRulesVersion, RulesAcceptance } from '@/components/RulesAcceptance';
 import { ErrorBanner, Loading, PageHeading, PaymentStatus } from './shared';
 import { useUnauthorizedRedirect } from './helpers';
 
@@ -54,6 +57,9 @@ export function BootcampSessionsPage({ token, onUnauthorized }) {
   const [showEnroll, setShowEnroll] = useState(false);
   const [attendanceState, setAttendanceState] = useState({});
   const [notice, setNotice] = useState('');
+  const [acceptedRuleIds, setAcceptedRuleIds] = useState([]);
+  const rulesQuery = useRules(token);
+  const departmentsQuery = useTrainingDepartments(token);
 
   useUnauthorizedRedirect(
     onUnauthorized,
@@ -66,6 +72,13 @@ export function BootcampSessionsPage({ token, onUnauthorized }) {
   const sessions = bootcampsQuery.data ?? [];
   const activeSessionId = selectedSessionId || sessions[0]?.id;
   const currentSession = sessions.find((s) => s.id === activeSessionId);
+  const telecomsDepartmentId = (departmentsQuery.data ?? []).find((department) => /telecom/i.test(department.name))?.id ?? null;
+  const applicableRules = (rulesQuery.data ?? []).filter((rule) => (
+    rule.published
+    && (rule.scope === 'GENERAL' || (rule.scope === 'SECTOR' && rule.scopeId === telecomsDepartmentId))
+  ));
+  const requiredRules = applicableRules.filter((rule) => rule.mustAccept);
+  const rulesAccepted = requiredRules.length === 0 || allMustAcceptAccepted(requiredRules, acceptedRuleIds);
 
   // Initialize attendance map when session changes
   const currentAttendance = currentSession?.attendance ?? [];
@@ -117,14 +130,25 @@ export function BootcampSessionsPage({ token, onUnauthorized }) {
   const onSubmitEnroll = async (e) => {
     e.preventDefault();
     if (!currentSession) return;
+    if (rulesQuery.isError) {
+      setNotice('Could not load the department rules. Try again before registering.');
+      return;
+    }
+    if (!rulesAccepted) {
+      setNotice('Accept the required department rules before registering.');
+      return;
+    }
     try {
+      const acceptedRulesVersion = await computeAcceptedRulesVersion(requiredRules);
       await enrollParticipant.mutateAsync({
         sessionId: currentSession.id,
         participant: enrollForm,
+        acceptedRulesVersion,
       });
       setNotice(`Participant ${enrollForm.name} registered.`);
       setShowEnroll(false);
       setEnrollForm(EMPTY_ENROLL_FORM);
+      setAcceptedRuleIds([]);
     } catch {
       // Error handled
     }
@@ -177,7 +201,7 @@ export function BootcampSessionsPage({ token, onUnauthorized }) {
                   key={sess.id}
                   type="button"
                   className={`queue-row ${sess.id === activeSessionId ? 'active' : ''}`}
-                  onClick={() => { setSelectedSessionId(sess.id); setNotice(''); }}
+                  onClick={() => { setSelectedSessionId(sess.id); setNotice(''); setShowEnroll(false); setAcceptedRuleIds([]); }}
                 >
                   <div className="queue-row-header">
                     <span className="queue-code-badge">{sess.id}</span>
@@ -232,7 +256,7 @@ export function BootcampSessionsPage({ token, onUnauthorized }) {
                     type="button"
                     className="btn btn-primary btn-sm"
                     disabled={currentSession.enrolled.length >= currentSession.capacity}
-                    onClick={() => setShowEnroll((prev) => !prev)}
+                    onClick={() => { setShowEnroll((prev) => !prev); setAcceptedRuleIds([]); setNotice(''); }}
                   >
                     <UserPlus size={14} />Register Participant
                   </button>
@@ -317,11 +341,19 @@ export function BootcampSessionsPage({ token, onUnauthorized }) {
                         />
                       </div>
                     </div>
+                    {(rulesQuery.isLoading || rulesQuery.isError || applicableRules.length > 0) && (
+                      <div className="form-field">
+                        <span className="tx-label">Department rules</span>
+                        {rulesQuery.isLoading && <p className="field-note">Loading rules…</p>}
+                        {rulesQuery.isError && <p className="tx-field-error" role="alert">Could not load the department rules. Try again before registering.</p>}
+                        {rulesQuery.isSuccess && <RulesAcceptance rules={applicableRules} value={acceptedRuleIds} onChange={setAcceptedRuleIds} />}
+                      </div>
+                    )}
                     <div className="tx-actions">
-                      <button type="submit" className="btn btn-primary btn-sm" disabled={enrollParticipant.isPending}>
+                      <button type="submit" className="btn btn-primary btn-sm" disabled={enrollParticipant.isPending || rulesQuery.isLoading || rulesQuery.isError || !rulesAccepted}>
                         Confirm Enrollment
                       </button>
-                      <button type="button" className="btn btn-sm" onClick={() => setShowEnroll(false)}>Cancel</button>
+                      <button type="button" className="btn btn-sm" onClick={() => { setShowEnroll(false); setAcceptedRuleIds([]); }}>Cancel</button>
                     </div>
                   </form>
                 </div>

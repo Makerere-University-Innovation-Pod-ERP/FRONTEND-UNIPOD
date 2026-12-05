@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
-import { CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, UserPlus } from 'lucide-react';
 import { formatDate } from '@/lib/presentation';
+import { ReceptionHero } from './shared';
 
 /**
  * Shown right after a walk-in brief is created. It makes the acceptance rule visible:
@@ -14,30 +15,50 @@ export function WalkInSubmittedPage({ staffName }) {
   if (!submission || !onBehalfOf) {
     return (
       <div className="live-page page-enter">
-        <section className="live-panel">
-          <p className="eyebrow">NOTHING TO SHOW</p>
-          <h1>No walk-in brief was just submitted.</h1>
-          <Link className="btn btn-primary" to="/reception/walk-in">Start a walk-in submission</Link>
-        </section>
+        <ReceptionHero
+          id="walk-in-empty-title"
+          eyebrow="NOTHING TO SHOW"
+          title={<>No walk-in brief <em>submitted</em></>}
+          description="Start a new walk-in submission from the reception desk when helping an in-person visitor."
+          metaPrimary="Walk-in intake"
+          metaSecondary="Assisted submission flow"
+          icon={UserPlus}
+          statValue="Ready"
+          statLabel="front desk"
+          actions={(
+            <Link className="btn btn-primary" to="/reception/walk-in"><UserPlus size={15} />Start a walk-in submission</Link>
+          )}
+        />
       </div>
     );
   }
 
   return (
     <div className="live-page page-enter">
-      <section className="live-panel" role="status">
-        <p className="eyebrow">WALK-IN BRIEF SUBMITTED</p>
-        <h1><CheckCircle2 size={26} /> The brief is in.</h1>
+      <ReceptionHero
+        id="walk-in-submitted-title"
+        eyebrow="WALK-IN BRIEF SUBMITTED"
+        title={<>The brief <em>is in.</em></>}
+        description={`Recorded for ${onBehalfOf.name} with ${staffName || 'Reception'} listed as assisting.`}
+        metaPrimary={submission.code || submission.id}
+        metaSecondary={`Submitted ${formatDate(submission.createdAt)}`}
+        icon={CheckCircle2}
+        statValue={submission.code || 'In'}
+        statLabel="brief recorded"
+        actions={(
+          <>
+            <Link className="btn btn-primary" to="/reception/walk-in"><UserPlus size={15} />Help another walk-in</Link>
+            <Link className="btn btn-outline" to="/reception/home"><ArrowLeft size={15} />Back to reception home</Link>
+          </>
+        )}
+      />
+      <section className="live-panel" role="status" aria-labelledby="walk-in-submitted-title">
         <div className="case-fields">
           <div className="case-field"><span>Tracking reference</span><p>{submission.code || submission.id}</p></div>
           <div className="case-field"><span>Title</span><p>{submission.title}</p></div>
           <div className="case-field"><span>Owner</span><p>{onBehalfOf.name} ({onBehalfOf.email})</p></div>
           <div className="case-field"><span>Assisted by</span><p>{staffName || 'Reception'}</p></div>
           <div className="case-field"><span>Submitted</span><p>{formatDate(submission.createdAt)}</p></div>
-        </div>
-        <div className="action-row">
-          <Link className="btn btn-primary" to="/reception/walk-in">Help another walk-in</Link>
-          <Link className="btn btn-outline" to="/reception/home">Back to reception home</Link>
         </div>
       </section>
     </div>

@@ -114,11 +114,13 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
   const totalSeats = sessions.reduce((total, session) => total + session.capacity, 0);
   const upcomingCount = sessions.filter((session) => session.status === 'UPCOMING' || session.status === 'IN_PROGRESS').length;
   const selectedSession = sessions.find((session) => session.id === selectedSessionId) ?? null;
-  const registrationRules = (rulesQuery.data ?? []).filter((rule) => rule.published
-    && (rule.scope === 'GENERAL'
-      || (rule.scope === 'SECTOR' && rule.scopeId === selectedSession?.departmentId)));
+  const applicableRules = (rulesQuery.data ?? []).filter((rule) => (
+    rule.published
+    && (rule.scope === 'GENERAL' || (rule.scope === 'SECTOR' && rule.scopeId === selectedSession?.departmentId))
+  ));
+  const requiredRules = applicableRules.filter((rule) => rule.mustAccept);
   const registrationRulesAccepted = rulesQuery.isSuccess
-    && allMustAcceptAccepted(registrationRules, acceptedRuleIds);
+    && allMustAcceptAccepted(requiredRules, acceptedRuleIds);
 
   function setSessionField(field) {
     return (event) => {
@@ -221,14 +223,16 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
       setRosterError('An email address is required so the participant can receive the payment invoice.');
       return;
     }
-    if (!rulesQuery.isSuccess || !registrationRulesAccepted) {
-      setRosterError(rulesQuery.isError
-        ? 'Published department rules could not be loaded. Try again before registering.'
-        : 'Confirm that the participant has accepted all required published rules.');
+    if (rulesQuery.isError) {
+      setRosterError('Published department rules could not be loaded. Try again before registering.');
+      return;
+    }
+    if (!registrationRulesAccepted) {
+      setRosterError('Confirm that the participant has accepted all required published rules.');
       return;
     }
     await runRosterAction(async () => {
-      const acceptedRulesVersion = await computeAcceptedRulesVersion(registrationRules);
+      const acceptedRulesVersion = await computeAcceptedRulesVersion(requiredRules);
       await registerMutation.mutateAsync({
         sessionId: selectedSession.id,
         participant: {
@@ -241,6 +245,7 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
         },
       });
       setNewParticipant(NEW_PARTICIPANT_DEFAULTS);
+      setAcceptedRuleIds([]);
     });
   }
 
@@ -665,7 +670,7 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
                   <p className="tx-field-error" role="alert">Could not load current rules: {rulesQuery.error.message}</p>
                 ) : (
                   <RulesAcceptance
-                    rules={registrationRules}
+                    rules={applicableRules}
                     value={acceptedRuleIds}
                     onChange={setAcceptedRuleIds}
                     acceptanceLabel="The participant has read and accepted this rule."
@@ -674,7 +679,7 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
               </div>
               <div className="ops-modal-actions">
                 <button type="button" className="btn btn-outline" onClick={() => setSelectedSessionId(null)}>Done</button>
-                <button type="submit" className="btn btn-primary" disabled={sessionFull || registerMutation.isPending}>
+                <button type="submit" className="btn btn-primary" disabled={sessionFull || registerMutation.isPending || rulesQuery.isLoading || rulesQuery.isError || !registrationRulesAccepted}>
                   {registerMutation.isPending ? 'Signing up…' : 'Sign up'}
                 </button>
               </div>

@@ -1,10 +1,14 @@
 /*
  * Reception (Assignment 3) - small layout fixes only; colours come from the shared tokens.
+ * Hero banner rules live in src/components/PageHeroBanner.css.
  *
  * The shared `.api-form input { width: 100% }` rule in api.css also stretches radio
  * buttons and tick-boxes, which pushes their label text out of the card.
  * `.reception-choice` keeps them at their normal size, next to their text.
  */
+.reception-hero-fallback-back {
+  margin-bottom: 16px;
+}
 .reception-choice input[type='radio'],
 .reception-choice input[type='checkbox'] {
   width: auto;

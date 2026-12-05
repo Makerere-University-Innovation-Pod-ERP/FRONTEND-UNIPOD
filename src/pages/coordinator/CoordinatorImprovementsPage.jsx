@@ -4,12 +4,16 @@ import {
   ArrowRight,
   CalendarClock,
   CircleAlert,
+  CircleHelp,
   Clock,
   RotateCw,
   Search,
   TriangleAlert,
   X,
 } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { PageGuide, usePageGuide } from '@/components/PageGuide';
+import { PageHeroBanner } from '@/components/PageHeroBanner';
 import { useImprovementQueue } from '@/hooks/useCoordinator';
 import { ApiError } from '@/services/api-client';
 import { formatDate } from '@/lib/presentation';
@@ -32,6 +36,25 @@ const FILTERS = [
   { id: 'overdue', label: 'Overdue' },
 ];
 
+const COORDINATOR_IMPROVEMENTS_GUIDE_KEY = 'coordinator-improvements-guide-dismissed';
+const COORDINATOR_IMPROVEMENTS_GUIDE_STEPS = [
+  {
+    target: '#improvement-search',
+    title: 'Search refinements',
+    description: 'Find a brief by its title or reference when you need to follow up on a specific idea.',
+  },
+  {
+    target: '#coordinator-improvement-filters',
+    title: 'Filter by deadline',
+    description: 'Focus the queue on briefs that are within their deadline or already overdue.',
+  },
+  {
+    target: '#coordinator-improvement-queue',
+    title: 'Open an improvement request',
+    description: 'Open a case to see the changes requested from the submitter and the agreed deadline.',
+  },
+];
+
 const TONE_ICON = {
   overdue: TriangleAlert,
   attention: Clock,
@@ -44,6 +67,11 @@ export function CoordinatorImprovementsPage({ token, onUnauthorized }) {
   const { data, isLoading, error } = query;
   const [filterId, setFilterId] = useState('all');
   const [search, setSearch] = useState('');
+  const guide = usePageGuide({
+    storageKey: COORDINATOR_IMPROVEMENTS_GUIDE_KEY,
+    steps: COORDINATOR_IMPROVEMENTS_GUIDE_STEPS,
+    ready: !isLoading,
+  });
 
   const unauthorized = error instanceof ApiError && error.status === 401;
 
@@ -78,13 +106,45 @@ export function CoordinatorImprovementsPage({ token, onUnauthorized }) {
 
   return (
     <div className="live-page page-enter">
-      <div className="live-page-heading">
-        <div>
-          <p className="eyebrow">COORDINATOR · REFINEMENT</p>
-          <h1>Ideas being improved.</h1>
-          <p>Briefs waiting on an improved version from the submitter.</p>
-        </div>
-      </div>
+      <PageHeroBanner
+        id="coordinator-improvements-title"
+        className="coordinator-hero"
+        eyebrow="COORDINATOR · REFINEMENT"
+        title={<>Ideas being <em>improved.</em></>}
+        description="Briefs waiting on an improved version from the submitter."
+        metaPrimary={isLoading ? 'Loading queue' : `${cases.length} awaiting improvement`}
+        metaSecondary={`${overdueCount} overdue · ${dueSoonCount} due within 7 days`}
+        icon={CalendarClock}
+        statValue={isLoading ? '—' : cases.length}
+        statLabel="in refinement"
+        actions={(
+          <TooltipProvider delayDuration={0}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  ref={guide.triggerRef}
+                  type="button"
+                  aria-label="How to use this page"
+                  className={`btn btn-outline inbox-hero-guide-trigger${guide.dismissed ? ' is-compact' : ''}`}
+                  onClick={guide.openGuide}
+                >
+                  <CircleHelp size={15} aria-hidden="true" />
+                  <span className="guide-trigger-label">How to use this page</span>
+                </button>
+              </TooltipTrigger>
+              <TooltipContent
+                className="page-guide-trigger-tooltip"
+                side="bottom"
+                align="start"
+                sideOffset={8}
+                collisionPadding={12}
+              >
+                Open a guided walkthrough of searching, filtering, and opening refinement requests.
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        )}
+      />
 
       {error && !unauthorized && (
         <div className="api-error api-error-banner" role="alert">
@@ -108,7 +168,7 @@ export function CoordinatorImprovementsPage({ token, onUnauthorized }) {
             <Metric label="Due within 7 days" value={dueSoonCount} note="Deadline approaching" />
           </section>
 
-          <section className="live-panel">
+          <section id="coordinator-improvement-queue" className="live-panel">
             <div className="coordinator-queue-toolbar">
               <div className="coordinator-search">
                 <label className="visually-hidden" htmlFor="improvement-search">
@@ -133,7 +193,7 @@ export function CoordinatorImprovementsPage({ token, onUnauthorized }) {
                   </button>
                 )}
               </div>
-              <div className="coordinator-queue-filters" role="group" aria-label="Filter by deadline">
+              <div id="coordinator-improvement-filters" className="coordinator-queue-filters" role="group" aria-label="Filter by deadline">
                 {FILTERS.map((filter) => (
                   <button
                     key={filter.id}
@@ -182,6 +242,7 @@ export function CoordinatorImprovementsPage({ token, onUnauthorized }) {
           </section>
         </>
       )}
+      <PageGuide guide={guide} steps={COORDINATOR_IMPROVEMENTS_GUIDE_STEPS} label="Coordinator" titleId="coordinator-improvements-tour" />
     </div>
   );
 }

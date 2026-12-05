@@ -38,7 +38,8 @@ function formatSchedule(value) {
 }
 
 export function MediaServicesPage({ token }) {
-  const { data: overview, isLoading, error } = useMediaOverview(token);
+  const overviewQuery = useMediaOverview(token);
+  const overview = overviewQuery.data;
   const [searchParams] = useSearchParams();
   const updateStatus = useUpdateMediaStatus(token);
   const quoteRequest = useQuoteMediaRequest(token);
@@ -111,11 +112,11 @@ export function MediaServicesPage({ token }) {
         </div>
       </div>
 
-      <ErrorBanner error={error} fallback="Could not load media requests." />
+      <ErrorBanner error={overviewQuery.error} fallback="Could not load media requests." />
 
-      {isLoading ? (
-        <Loading label="Loading media requests…" variant="board" />
-      ) : !error && (
+      {overviewQuery.isLoading ? (
+        <Loading label="Loading media requests…" variant="board" columns={COLUMNS.length} />
+      ) : !overviewQuery.error && (
         <section className="ops-board" aria-label="Media Services Kanban board">
           {COLUMNS.map((column) => {
             const items = allRequests.filter((item) => item.status === column.key);

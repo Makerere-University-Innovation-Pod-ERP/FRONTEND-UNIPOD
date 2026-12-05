@@ -248,7 +248,8 @@ export function useCreateBootcampSession(token) {
 export function useEnrollBootcamp(token) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ sessionId, participant }) => telecomsApi.enrollBootcamp(token, sessionId, participant),
+    mutationFn: ({ sessionId, participant, acceptedRulesVersion }) =>
+      telecomsApi.enrollBootcamp(token, sessionId, participant, acceptedRulesVersion),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: telecomsKeys.bootcamps(token) });
     },

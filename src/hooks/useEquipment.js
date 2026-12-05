@@ -46,7 +46,9 @@ export function useUpdateEquipmentRepair(token) {
     mutationFn: ({ faultId, body }) => equipmentApi.updateRepair(faultId, body, token),
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: EQUIPMENT_KEY });
-      queryClient.invalidateQueries({ queryKey: equipmentFaultKey(variables.equipmentId) });
+      if (variables.equipmentId) {
+        queryClient.invalidateQueries({ queryKey: equipmentFaultKey(variables.equipmentId) });
+      }
     },
   });
 }

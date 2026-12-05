@@ -5,6 +5,8 @@ export const equipmentStateSchema = z.enum([
   'AVAILABLE', 'IN_USE', 'LOANED', 'UNDER_MAINTENANCE', 'FAULTY',
 ]);
 
+export const faultRepairStatusSchema = z.enum(['OPEN', 'IN_REPAIR', 'RESOLVED']);
+
 export const equipmentItemSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -24,7 +26,7 @@ export const equipmentFaultSchema = z.object({
   description: z.string(),
   reportedBy: z.string(),
   reportedAt: z.string(),
-  repairStatus: z.enum(['OPEN', 'IN_REPAIR', 'RESOLVED']),
+  repairStatus: faultRepairStatusSchema,
   assignedTo: z.string().nullable(),
   repairDueAt: z.string().nullable(),
   repairCostUgx: z.number().nullable(),

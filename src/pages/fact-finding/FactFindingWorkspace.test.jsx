@@ -1,9 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FactFindingWorkspace } from './FactFindingWorkspace';
+import { FactFindingOverview } from './FactFindingOverview';
+import { FactFindingCaseFile } from './FactFindingCaseFile';
+import { DepartmentQueue } from './DepartmentQueue';
 import { submissions } from '@/mocks/fixtures/submissions';
 
 // Each mutating test below picks its own distinct case: the underlying
@@ -28,10 +31,24 @@ async function selectCase(user, item) {
 }
 
 describe('FactFindingWorkspace', () => {
+  beforeEach(() => {
+    window.localStorage.setItem('fact-finding-workspace-guide-dismissed', 'true');
+  });
+
+  it('opens the guide on a first visit and remembers dismissal', async () => {
+    window.localStorage.removeItem('fact-finding-workspace-guide-dismissed');
+    renderWorkspace();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText('Pick a case')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Close fact-finding guide' }));
+    expect(window.localStorage.getItem('fact-finding-workspace-guide-dismissed')).toBe('true');
+  });
+
   it('renders the case summary and documents for the selected case', async () => {
     const user = userEvent.setup();
     const target = queueItems[0];
     renderWorkspace();
+    expect(screen.getByRole('region', { name: /assess a case/i })).toHaveClass('inbox-hero', 'fact-finding-hero');
     await selectCase(user, target);
 
     expect(screen.getByText(target.purpose)).toBeInTheDocument();
@@ -78,5 +95,46 @@ describe('FactFindingWorkspace', () => {
       await user.click(screen.getByRole('checkbox', { name: question }));
     }
     expect(screen.getByRole('button', { name: /request improvement/i })).toBeDisabled();
+  });
+});
+
+describe('Fact-finding secondary screens', () => {
+  it('renders the green hero banner on overview, department queue, and case file', async () => {
+    window.localStorage.setItem('fact-finding-overview-guide-dismissed', 'true');
+    window.localStorage.setItem('department-queue-guide-dismissed', 'true');
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    const { unmount } = render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <FactFindingOverview token="test-token" onUnauthorized={vi.fn()} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByRole('region', { name: /fact-finding queue/i })).toHaveClass('inbox-hero', 'fact-finding-hero');
+    unmount();
+
+    const dept = render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <DepartmentQueue token="test-token" onUnauthorized={vi.fn()} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByRole('region', { name: /briefs sent to my department/i })).toHaveClass('inbox-hero', 'fact-finding-hero');
+    dept.unmount();
+
+    const target = queueItems[0];
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={[`/fact-finding/cases/${target.id}`]}>
+          <Routes>
+            <Route path="/fact-finding/cases/:id" element={<FactFindingCaseFile token="test-token" onUnauthorized={vi.fn()} />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole('heading', { name: target.title })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: target.title })).toHaveClass('inbox-hero', 'fact-finding-hero');
   });
 });

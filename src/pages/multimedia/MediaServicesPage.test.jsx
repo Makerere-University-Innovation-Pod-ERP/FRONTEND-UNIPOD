@@ -4,6 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { mediaApi, mediaRequestSchema } from '@/services/media';
+import { http, HttpResponse } from 'msw';
+import { API_BASE_URL } from '@/services/api-client';
+import { server } from '@/mocks/server';
 import { MediaServicesPage } from './MediaServicesPage';
 
 afterEach(() => {
@@ -82,9 +85,11 @@ function overviewOf(items) {
   };
 }
 
-function renderPage(items = requests) {
-  vi.spyOn(mediaApi, 'getOverview').mockResolvedValue(overviewOf(items));
-  vi.spyOn(mediaApi, 'updateRequestStatus').mockResolvedValue({});
+function renderPage(items = requests, { mockApi = true } = {}) {
+  if (mockApi) {
+    vi.spyOn(mediaApi, 'getOverview').mockResolvedValue(overviewOf(items));
+    vi.spyOn(mediaApi, 'updateRequestStatus').mockResolvedValue({});
+  }
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: { retry: false },
@@ -127,7 +132,7 @@ describe('MediaServicesPage', () => {
   it('renders media request cards from the backend board', async () => {
     renderPage();
 
-    expect(await screen.findByText('Podcast – Innovation Spotlight Ep.12')).toBeInTheDocument();
+    expect(await screen.findByText(/Podcast.*Innovation Spotlight Ep\.12/)).toBeInTheDocument();
     expect(screen.getByText('Grace Namuli')).toBeInTheDocument();
 
     expect(screen.getByText('Product photography – Harvesting Kit')).toBeInTheDocument();
@@ -186,6 +191,24 @@ describe('MediaServicesPage', () => {
 
     const dialog = screen.getByRole('dialog');
     await waitFor(() => expect(within(dialog).getByText(/in production/i)).toBeInTheDocument());
+  });
+
+  it('shows a loading state instead of silently rendering fake data', () => {
+    server.use(http.get(`${API_BASE_URL}/operations/media/overview`, async () => {
+      await new Promise(() => {}); // never resolves within this test
+    }));
+    renderPage(undefined, { mockApi: false });
+
+    expect(screen.getByText(/loading media requests/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Podcast.*Innovation Spotlight Ep\.12/)).not.toBeInTheDocument();
+  });
+
+  it('shows an error banner instead of silently rendering fake data', async () => {
+    server.use(http.get(`${API_BASE_URL}/operations/media/overview`, () => new HttpResponse(null, { status: 500 })));
+    renderPage(undefined, { mockApi: false });
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText(/Podcast.*Innovation Spotlight Ep\.12/)).not.toBeInTheDocument();
   });
 
   it('lets staff issue a configured zero-rate quote and schedule the explicitly free request', async () => {

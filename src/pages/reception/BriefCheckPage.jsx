@@ -3,12 +3,12 @@ import { Link, useParams } from 'react-router-dom';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowLeft, MessageSquare, Send, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, ClipboardCheck, MessageSquare, Send, TriangleAlert } from 'lucide-react';
 import {
   useAddComment, useAskForMissingInfo, useDepartments, useForwardBrief, useReceptionBrief,
 } from '@/hooks/useReception';
 import { formatDate, formatStage } from '@/lib/presentation';
-import { ErrorBanner, Loading } from './shared';
+import { ErrorBanner, Loading, ReceptionHero } from './shared';
 import './reception.css';
 import { categoryLabel, useSignOutOn401 } from './helpers';
 
@@ -43,20 +43,32 @@ export function BriefCheckPage({ token, onUnauthorized }) {
 
   return (
     <div className="live-page page-enter">
-      <Link className="btn btn-outline" to="/reception/home"><ArrowLeft size={15} />Back to reception home</Link>
       {isLoading ? (
-        <Loading label="Loading brief…" variant="detail" />
+        <>
+          <Link className="btn btn-outline reception-hero-fallback-back" to="/reception/home"><ArrowLeft size={15} />Back to reception home</Link>
+          <Loading label="Loading brief…" variant="detail" />
+        </>
       ) : !brief ? (
-        <ErrorBanner error={error} fallback="Could not load this brief." onRetry={() => void refetch()} />
+        <>
+          <Link className="btn btn-outline reception-hero-fallback-back" to="/reception/home"><ArrowLeft size={15} />Back to reception home</Link>
+          <ErrorBanner error={error} fallback="Could not load this brief." onRetry={() => void refetch()} />
+        </>
       ) : (
         <>
-          <div className="live-page-heading">
-            <div>
-              <p className="eyebrow">RECEPTION · CHECK A BRIEF · {brief.id}</p>
-              <h1>{brief.title}</h1>
-              <p>Status: <span className="stage-pill">{formatStage(brief.stage)}</span></p>
-            </div>
-          </div>
+          <ReceptionHero
+            id="brief-check-title"
+            eyebrow={`RECEPTION · CHECK A BRIEF · ${brief.id}`}
+            title={brief.title}
+            description="Review submitted details, verify attached documents, and forward to a department."
+            metaPrimary={`Status: ${formatStage(brief.stage)}`}
+            metaSecondary={brief.submitter.name}
+            icon={ClipboardCheck}
+            statValue={brief.checklist?.length ?? 0}
+            statLabel="check items"
+            actions={(
+              <Link className="btn btn-outline" to="/reception/home"><ArrowLeft size={15} />Back to reception home</Link>
+            )}
+          />
           <BriefDetails brief={brief} />
           {brief.openRequest && <OpenRequestNotice request={brief.openRequest} />}
           {brief.stage === 'RECEIVED' ? (
