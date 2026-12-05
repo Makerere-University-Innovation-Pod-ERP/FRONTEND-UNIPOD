@@ -196,6 +196,7 @@ export function MediaServicesPage({ token }) {
                           type="button"
                           data-testid={`media-card-${item.id}`}
                           className="media-table-request"
+                          aria-label={`View media request: ${item.title}`}
                           onClick={() => openRequest(item)}
                         >
                           <span className="media-table-request__icon"><Camera size={16} aria-hidden="true" /></span>
@@ -243,12 +244,18 @@ export function MediaServicesPage({ token }) {
       )}
 
       {selectedRequest && (
-        <div role="dialog" aria-modal="true" className="ops-modal-overlay" onClick={closeRequest}>
-          <div className="ops-modal" onClick={(event) => event.stopPropagation()}>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="media-request-dialog-title"
+          className="ops-modal-overlay media-modal-overlay"
+          onClick={closeRequest}
+        >
+          <div className="ops-modal media-request-dialog" onClick={(event) => event.stopPropagation()}>
             <div className="ops-modal-head">
               <div>
-                <span className="ops-modal-eyebrow">Media Request</span>
-                <h3>{selectedRequest.title}</h3>
+                <span className="ops-modal-eyebrow">MEDIA PRODUCTION REQUEST</span>
+                <h3 id="media-request-dialog-title">{selectedRequest.title}</h3>
               </div>
               <button type="button" onClick={closeRequest} className="ops-modal-close" aria-label="Close">
                 <X size={16} />
@@ -304,7 +311,7 @@ export function MediaServicesPage({ token }) {
                   onClick={() => handleAdvanceStatus(selectedRequest)}
                 >
                   {selectedStep.blockedReason ? <Lock size={14} /> : <ArrowRight size={14} />}
-                  {selectedStep.label}
+                  {updateStatus.isPending ? 'Updating…' : selectedStep.label}
                 </button>
               )}
             </div>

@@ -1,0 +1,724 @@
+.students-followed-up-page {
+  max-width: 1320px;
+}
+
+.students-followed-up-page .mentorship-hero {
+  margin-bottom: 18px;
+  animation: mentorship-rise .48s ease both;
+}
+
+.students-followed-up-page .mentorship-hero .inbox-hero-copy {
+  max-width: 690px;
+}
+
+.students-followed-up-page .mentorship-hero .inbox-hero-description {
+  max-width: 510px;
+  font-size: 13px;
+}
+
+.students-followed-up-page .mentorship-metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.students-followed-up-page .mentorship-metric {
+  display: flex;
+  min-width: 0;
+  min-height: 116px;
+  align-items: center;
+  gap: 15px;
+  padding: 18px 20px;
+  border: 1px solid color-mix(in srgb, var(--ink) 9%, var(--border));
+  border-radius: 17px;
+  background: linear-gradient(145deg, var(--surface), color-mix(in srgb, var(--forest) 3%, var(--surface)));
+  box-shadow: 0 7px 22px color-mix(in srgb, var(--ink) 5%, transparent);
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+
+.students-followed-up-page .mentorship-metric:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--forest) 24%, var(--border));
+  box-shadow: 0 13px 28px color-mix(in srgb, var(--ink) 9%, transparent);
+}
+
+.students-followed-up-page .mentorship-metric-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--amber) 22%, var(--border));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--amber-bg) 76%, var(--surface));
+  color: var(--amber);
+}
+
+.students-followed-up-page .mentorship-metric--complete .mentorship-metric-icon {
+  border-color: color-mix(in srgb, var(--green) 20%, var(--border));
+  background: color-mix(in srgb, var(--green-bg) 76%, var(--surface));
+  color: var(--green);
+}
+
+.students-followed-up-page .mentorship-metric--total .mentorship-metric-icon {
+  border-color: color-mix(in srgb, var(--forest) 19%, var(--border));
+  background: color-mix(in srgb, var(--forest) 9%, var(--surface));
+  color: var(--forest);
+}
+
+.students-followed-up-page .mentorship-metric > div {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+
+.students-followed-up-page .mentorship-metric p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.students-followed-up-page .mentorship-metric strong {
+  color: var(--ink);
+  font: 650 30px/1 var(--font-serif);
+  letter-spacing: -.04em;
+}
+
+.students-followed-up-page .mentorship-metric small {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.students-followed-up-page .mentorship-register {
+  overflow: hidden;
+  margin-bottom: 16px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--ink) 10%, var(--border));
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 12px 34px color-mix(in srgb, var(--ink) 6%, transparent);
+  animation: mentorship-rise .55s .06s ease both;
+}
+
+.students-followed-up-page .mentorship-register-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 23px 26px 19px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.students-followed-up-page .mentorship-section-eyebrow {
+  margin: 0 0 7px;
+  color: var(--forest);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .17em;
+}
+
+.students-followed-up-page .mentorship-register-heading h2 {
+  margin: 0;
+  color: var(--ink);
+  font: 600 23px/1.2 var(--font-serif);
+  letter-spacing: -.035em;
+}
+
+.students-followed-up-page .mentorship-register-heading p:not(.mentorship-section-eyebrow) {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.students-followed-up-page .mentorship-record-count {
+  display: inline-flex;
+  min-height: 34px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+  padding: 0 11px;
+  border: 1px solid color-mix(in srgb, var(--forest) 16%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--forest) 6%, var(--surface));
+  color: var(--forest);
+  font-size: 9px;
+  font-weight: 750;
+}
+
+.students-followed-up-page .mentorship-register .live-table-wrap {
+  padding: 4px 10px 8px;
+}
+
+.students-followed-up-page .mentorship-table {
+  min-width: 980px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.students-followed-up-page .mentorship-table th {
+  padding: 14px 13px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 8px;
+  letter-spacing: .13em;
+}
+
+.students-followed-up-page .mentorship-table td {
+  padding: 14px 13px;
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--ink-soft);
+  font-size: 10px;
+  white-space: normal;
+  vertical-align: middle;
+}
+
+.students-followed-up-page .mentorship-table tbody tr {
+  cursor: pointer;
+  transition: background-color .16s ease;
+}
+
+.students-followed-up-page .mentorship-table tbody tr:hover {
+  background: color-mix(in srgb, var(--forest) 4%, var(--surface));
+}
+
+.students-followed-up-page .mentorship-table tbody tr:focus-within {
+  background: color-mix(in srgb, var(--forest) 6%, var(--surface));
+}
+
+.students-followed-up-page .mentorship-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.students-followed-up-page .mentorship-table th:first-child,
+.students-followed-up-page .mentorship-table td:first-child {
+  min-width: 240px;
+  padding-left: 15px;
+}
+
+.students-followed-up-page .mentorship-table th:nth-child(2),
+.students-followed-up-page .mentorship-table td:nth-child(2) {
+  min-width: 170px;
+}
+
+.students-followed-up-page .mentorship-table th:nth-child(3),
+.students-followed-up-page .mentorship-table td:nth-child(3) {
+  min-width: 205px;
+}
+
+.students-followed-up-page .mentorship-person {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 11px;
+}
+
+.students-followed-up-page .mentorship-avatar {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--forest) 16%, var(--border));
+  border-radius: 13px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--forest) 12%, var(--surface)), color-mix(in srgb, var(--mak-gold-500) 14%, var(--surface)));
+  color: var(--forest);
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: .04em;
+}
+
+.students-followed-up-page .mentorship-person-copy {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.students-followed-up-page .mentorship-person-copy .tx-strong {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.students-followed-up-page .mentorship-person-copy small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.students-followed-up-page .mentorship-mentor,
+.students-followed-up-page .mentorship-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink-soft);
+  line-height: 1.45;
+}
+
+.students-followed-up-page .mentorship-mentor svg,
+.students-followed-up-page .mentorship-date svg {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+
+.students-followed-up-page .mentorship-focus {
+  display: -webkit-box;
+  overflow: hidden;
+  max-width: 255px;
+  color: var(--muted);
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.students-followed-up-page .mentorship-table .tx-status {
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 8px;
+  font-weight: 800;
+}
+
+.students-followed-up-page .mentorship-table .tx-positive {
+  border-color: color-mix(in srgb, var(--green) 20%, var(--border));
+}
+
+.students-followed-up-page .mentorship-table .tx-attention {
+  border-color: color-mix(in srgb, var(--amber) 22%, var(--border));
+}
+
+.students-followed-up-page .mentorship-table .tx-danger {
+  border-color: color-mix(in srgb, var(--rose) 20%, var(--border));
+}
+
+.students-followed-up-page .mentorship-priority {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--ink-soft);
+  font-size: 8px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.students-followed-up-page .mentorship-priority i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.students-followed-up-page .mentorship-priority--high {
+  border-color: color-mix(in srgb, var(--amber) 24%, var(--border));
+  background: color-mix(in srgb, var(--amber-bg) 75%, var(--surface));
+  color: var(--amber);
+}
+
+.students-followed-up-page .mentorship-priority--urgent {
+  border-color: color-mix(in srgb, var(--rose) 22%, var(--border));
+  background: color-mix(in srgb, var(--rose-bg) 72%, var(--surface));
+  color: var(--rose);
+}
+
+.students-followed-up-page .mentorship-open-action {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface);
+  color: var(--forest);
+  cursor: pointer;
+  transition: transform .16s ease, border-color .16s ease, background .16s ease;
+}
+
+.students-followed-up-page .mentorship-open-action:hover {
+  transform: translate(1px, -1px);
+  border-color: color-mix(in srgb, var(--forest) 42%, var(--border));
+  background: color-mix(in srgb, var(--forest) 7%, var(--surface));
+}
+
+.students-followed-up-page .mentorship-open-action:focus-visible,
+.students-followed-up-page .btn:focus-visible,
+.students-followed-up-page .ops-modal-close:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--forest) 38%, transparent);
+  outline-offset: 3px;
+}
+
+.students-followed-up-page .mentorship-empty-state {
+  display: grid;
+  min-height: 270px;
+  justify-items: center;
+  align-content: center;
+  gap: 10px;
+  padding: 35px 20px;
+  text-align: center;
+}
+
+.students-followed-up-page .mentorship-empty-icon {
+  display: grid;
+  width: 54px;
+  height: 54px;
+  place-items: center;
+  margin-bottom: 3px;
+  border: 1px solid color-mix(in srgb, var(--forest) 16%, var(--border));
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--forest) 7%, var(--surface));
+  color: var(--forest);
+}
+
+.students-followed-up-page .mentorship-empty-state h3 {
+  margin: 0;
+  color: var(--ink);
+  font: 600 19px/1.25 var(--font-serif);
+}
+
+.students-followed-up-page .mentorship-empty-state p {
+  max-width: 360px;
+  margin: 0 0 5px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.students-followed-up-page .mentorship-empty-state .btn {
+  min-height: 41px;
+  border-radius: 11px;
+}
+
+.students-followed-up-page .mentorship-modal-overlay {
+  background: color-mix(in srgb, var(--ink) 60%, transparent);
+  backdrop-filter: blur(7px);
+  animation: mentorship-fade-in .18s ease both;
+}
+
+.students-followed-up-page .mentorship-dialog {
+  width: min(620px, calc(100vw - 32px));
+  max-height: min(88vh, 820px);
+  overflow-y: auto;
+  padding: 27px;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, var(--border));
+  border-radius: 22px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--forest) 4%, var(--surface)), var(--surface) 44%);
+  box-shadow: 0 28px 90px color-mix(in srgb, var(--ink) 28%, transparent);
+  animation: mentorship-dialog-in .22s cubic-bezier(.2,.8,.2,1) both;
+}
+
+.students-followed-up-page .mentorship-dialog .ops-modal-head {
+  align-items: flex-start;
+  margin-bottom: 20px;
+}
+
+.students-followed-up-page .mentorship-dialog .ops-modal-head h3 {
+  max-width: 470px;
+  font-size: 25px;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+
+.students-followed-up-page .mentorship-dialog .ops-modal-eyebrow {
+  color: var(--forest);
+  font-size: 9px;
+  letter-spacing: .14em;
+}
+
+.students-followed-up-page .mentorship-dialog .ops-modal-close {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border: 1px solid var(--border-soft);
+  transition: transform .16s ease, background .16s ease, color .16s ease;
+}
+
+.students-followed-up-page .mentorship-dialog .ops-modal-close:hover {
+  transform: rotate(90deg);
+  background: color-mix(in srgb, var(--forest) 8%, var(--surface));
+  color: var(--forest);
+}
+
+.students-followed-up-page .mentorship-dialog .ops-modal-facts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+  padding: 15px;
+  border-radius: 14px;
+}
+
+.students-followed-up-page .mentorship-dialog .ops-modal-fact {
+  align-items: flex-start;
+  line-height: 1.5;
+}
+
+.students-followed-up-page .mentorship-dialog .ops-modal-fact svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.students-followed-up-page .mentorship-focus-panel {
+  margin-bottom: 18px;
+  padding: 14px 15px;
+  border: 1px solid color-mix(in srgb, var(--forest) 15%, var(--border));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--forest) 5%, var(--surface));
+}
+
+.students-followed-up-page .mentorship-focus-panel span {
+  color: var(--forest);
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.students-followed-up-page .mentorship-focus-panel p {
+  margin: 6px 0 0;
+  color: var(--ink-soft);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.students-followed-up-page .mentorship-dialog .tx-field {
+  margin-top: 16px;
+}
+
+.students-followed-up-page .mentorship-dialog .tx-label {
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.students-followed-up-page .mentorship-dialog textarea {
+  min-height: 94px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 500 11px/1.55 var(--font-sans);
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+
+.students-followed-up-page .mentorship-dialog textarea:focus {
+  border-color: var(--forest);
+  outline: 0;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--forest) 16%, transparent);
+}
+
+.students-followed-up-page .mentorship-dialog .tx-field-error {
+  margin: 12px 0 0;
+  color: var(--rose);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.students-followed-up-page .mentorship-dialog .ops-modal-actions {
+  margin-top: 22px;
+}
+
+.students-followed-up-page .mentorship-dialog .ops-modal-actions .btn {
+  min-height: 41px;
+  padding-inline: 16px;
+  border-radius: 11px;
+  font-size: 10px;
+}
+
+.students-followed-up-page .mentorship-create-dialog {
+  max-width: 640px;
+}
+
+.students-followed-up-page .mentorship-dialog-intro {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.students-followed-up-page .mentorship-create-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.students-followed-up-page .mentorship-create-form .mentorship-field--full,
+.students-followed-up-page .mentorship-create-form .tx-field-error,
+.students-followed-up-page .mentorship-create-form .ops-modal-actions {
+  grid-column: 1 / -1;
+}
+
+.students-followed-up-page .mentorship-create-form .form-field {
+  min-width: 0;
+  gap: 7px;
+  color: var(--ink-soft);
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.students-followed-up-page .mentorship-create-form .form-field input,
+.students-followed-up-page .mentorship-create-form .form-field select,
+.students-followed-up-page .mentorship-create-form .form-field textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 43px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 500 11px/1.45 var(--font-sans);
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+
+.students-followed-up-page .mentorship-create-form .form-field textarea {
+  min-height: 94px;
+  resize: vertical;
+}
+
+.students-followed-up-page .mentorship-create-form .form-field input:hover,
+.students-followed-up-page .mentorship-create-form .form-field select:hover,
+.students-followed-up-page .mentorship-create-form .form-field textarea:hover {
+  border-color: color-mix(in srgb, var(--forest) 38%, var(--border));
+}
+
+.students-followed-up-page .mentorship-create-form .form-field input:focus,
+.students-followed-up-page .mentorship-create-form .form-field select:focus,
+.students-followed-up-page .mentorship-create-form .form-field textarea:focus {
+  border-color: var(--forest);
+  outline: 0;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--forest) 16%, transparent);
+}
+
+.students-followed-up-page .mentorship-create-form .form-field input::placeholder,
+.students-followed-up-page .mentorship-create-form .form-field textarea::placeholder {
+  color: var(--muted);
+}
+
+.students-followed-up-page .mentorship-create-form .ops-modal-actions {
+  margin-top: 5px;
+}
+
+@keyframes mentorship-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mentorship-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes mentorship-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 900px) {
+  .students-followed-up-page .mentorship-register-heading {
+    padding-inline: 20px;
+  }
+
+  .students-followed-up-page .mentorship-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .students-followed-up-page .mentorship-metric:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 600px) {
+  .students-followed-up-page .mentorship-metrics {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+  }
+
+  .students-followed-up-page .mentorship-metric,
+  .students-followed-up-page .mentorship-metric:last-child {
+    min-height: 92px;
+    grid-column: auto;
+    padding: 14px 16px;
+  }
+
+  .students-followed-up-page .mentorship-register-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+    padding: 19px 17px 16px;
+  }
+
+  .students-followed-up-page .mentorship-register-heading h2 {
+    font-size: 21px;
+  }
+
+  .students-followed-up-page .mentorship-register .live-table-wrap {
+    padding-inline: 4px;
+  }
+
+  .students-followed-up-page .mentorship-dialog {
+    max-height: 92vh;
+    padding: 21px 17px;
+    border-radius: 18px;
+  }
+
+  .students-followed-up-page .mentorship-dialog .ops-modal-head h3 {
+    font-size: 21px;
+  }
+
+  .students-followed-up-page .mentorship-dialog .ops-modal-facts,
+  .students-followed-up-page .mentorship-create-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .students-followed-up-page .mentorship-create-form .mentorship-field--full,
+  .students-followed-up-page .mentorship-create-form .tx-field-error,
+  .students-followed-up-page .mentorship-create-form .ops-modal-actions {
+    grid-column: auto;
+  }
+
+  .students-followed-up-page .mentorship-dialog .ops-modal-actions {
+    flex-direction: column-reverse;
+  }
+
+  .students-followed-up-page .mentorship-dialog .ops-modal-actions .btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .students-followed-up-page .mentorship-hero,
+  .students-followed-up-page .mentorship-register,
+  .students-followed-up-page .mentorship-modal-overlay,
+  .students-followed-up-page .mentorship-dialog {
+    animation: none;
+  }
+
+  .students-followed-up-page .mentorship-metric,
+  .students-followed-up-page .mentorship-open-action,
+  .students-followed-up-page .mentorship-dialog .ops-modal-close {
+    transition: none;
+  }
+}

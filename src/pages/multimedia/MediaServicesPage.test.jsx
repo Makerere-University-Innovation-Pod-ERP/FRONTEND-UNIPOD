@@ -121,6 +121,14 @@ describe('MediaServicesPage', () => {
     expect(screen.getByRole('heading', { level: 2, name: /production pipeline/i })).toBeInTheDocument();
   });
 
+  it('opens request details from an accessible table action', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: /view media request: product photography/i }));
+    expect(await screen.findByRole('dialog', { name: /product photography/i })).toBeInTheDocument();
+  });
+
   it('renders stage filters and request rows in a production table', async () => {
     renderPage();
 

@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Activity, Calendar, Plus, User, X } from 'lucide-react';
+import { Activity, ArrowUpRight, CalendarDays, CheckCircle2, Plus, RefreshCw, User, UsersRound, X } from 'lucide-react';
+import { PageHeroBanner } from '@/components/PageHeroBanner';
 import { useCreateFollowUp, useMentorshipFollowUps, useUpdateMentorshipFollowUp } from '@/hooks/useTraining';
 import { ErrorBanner, Loading } from './shared';
+import './StudentsFollowedUpPage.css';
 
 const STATUS_OPTIONS = [
   { value: 'PENDING_FOLLOW_UP', label: 'Pending Follow-up' },
@@ -11,15 +13,16 @@ const STATUS_OPTIONS = [
 ];
 const STATUS_LABEL = Object.fromEntries(STATUS_OPTIONS.map((option) => [option.value, option.label]));
 const PRIORITY_LABEL = { NORMAL: 'Normal', HIGH: 'High', URGENT: 'Urgent' };
-const NEW_FOLLOW_UP_DEFAULTS = {
-  title: '', mentee: '', mentor: '', scheduledDate: '', focus: '', priority: 'NORMAL', notes: '',
-  programName: '', cohort: '', outcome: '', nextSteps: '', progressPercent: '0',
-};
+const NEW_FOLLOW_UP_DEFAULTS = { title: '', mentee: '', mentor: '', scheduledDate: '', focus: '', priority: 'NORMAL', notes: '' };
 
 function formatDate(value) {
   if (!value) return '—';
   const date = new Date(`${value}T00:00:00`);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function getInitials(value) {
+  return value.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || '—';
 }
 
 function statusTone(status) {
@@ -34,9 +37,6 @@ export function StudentsFollowedUpPage({ token }) {
   const createFollowUp = useCreateFollowUp(token);
   const [selectedId, setSelectedId] = useState(null);
   const [notesDraft, setNotesDraft] = useState('');
-  const [outcomeDraft, setOutcomeDraft] = useState('');
-  const [nextStepsDraft, setNextStepsDraft] = useState('');
-  const [progressDraft, setProgressDraft] = useState('0');
   const [dialogError, setDialogError] = useState('');
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [newFollowUp, setNewFollowUp] = useState(NEW_FOLLOW_UP_DEFAULTS);
@@ -50,9 +50,6 @@ export function StudentsFollowedUpPage({ token }) {
   function openFollowUp(item) {
     setSelectedId(item.id);
     setNotesDraft(item.notes ?? '');
-    setOutcomeDraft(item.outcome ?? '');
-    setNextStepsDraft(item.nextSteps ?? '');
-    setProgressDraft(String(item.progressPercent ?? 0));
     setDialogError('');
   }
 
@@ -60,15 +57,7 @@ export function StudentsFollowedUpPage({ token }) {
     if (!selected) return;
     setDialogError('');
     try {
-      await updateFollowUp.mutateAsync({
-        id: selected.id,
-        status,
-        notes: notesDraft,
-        outcome: outcomeDraft,
-        nextSteps: nextStepsDraft,
-        progressPercent: Number(progressDraft),
-        version: selected.version,
-      });
+      await updateFollowUp.mutateAsync({ id: selected.id, status, notes: notesDraft, version: selected.version });
     } catch (reason) {
       setDialogError(reason instanceof Error ? reason.message : 'Could not save the follow-up.');
     }
@@ -81,7 +70,7 @@ export function StudentsFollowedUpPage({ token }) {
   async function submitNewFollowUp(event) {
     event.preventDefault();
     setCreateError('');
-    const { title, mentee, mentor, scheduledDate, focus, programName, cohort } = newFollowUp;
+    const { title, mentee, mentor, scheduledDate, focus } = newFollowUp;
     if (![title, mentee, mentor, scheduledDate, focus].every((value) => value.trim())) {
       setCreateError('Title, mentee, mentor, follow-up date and focus are all required.');
       return;
@@ -95,11 +84,6 @@ export function StudentsFollowedUpPage({ token }) {
         focus: focus.trim(),
         priority: newFollowUp.priority,
         ...(newFollowUp.notes.trim() ? { notes: newFollowUp.notes.trim() } : {}),
-        programName: programName.trim(),
-        cohort: cohort.trim(),
-        outcome: newFollowUp.outcome.trim(),
-        nextSteps: newFollowUp.nextSteps.trim(),
-        progressPercent: Number(newFollowUp.progressPercent) || 0,
       });
       setNewFollowUp(NEW_FOLLOW_UP_DEFAULTS);
       setShowCreateForm(false);
@@ -109,61 +93,165 @@ export function StudentsFollowedUpPage({ token }) {
   }
 
   return (
-    <div className="live-page page-enter">
-      <div className="live-page-heading">
-        <div>
-          <p className="eyebrow">OPERATIONS</p>
-          <h1>Students Followed Up</h1>
-          <p>Mentorship follow-ups for students supported through the Innovation Pod.</p>
-        </div>
-        <div className="heading-actions">
+    <div className="live-page page-enter students-followed-up-page">
+      <PageHeroBanner
+        id="students-followed-up-title"
+        className="mentorship-hero"
+        eyebrow="STUDENT SUPPORT · MULTIMEDIA"
+        title={<>Students <em>followed up</em></>}
+        description="Keep every mentorship check-in moving forward. See who needs support, what comes next, and where each student is headed."
+        metaPrimary={followUpsQuery.isPending
+          ? 'Loading follow-ups'
+          : `${followUps.length} follow-up${followUps.length === 1 ? '' : 's'} tracked`}
+        metaSecondary="Support plans that keep ideas moving"
+        icon={UsersRound}
+        statValue={followUpsQuery.isPending ? '—' : pendingCount}
+        statLabel="Need attention"
+        statIcon={Activity}
+        actions={(
           <button type="button" className="btn btn-primary" onClick={() => setShowCreateForm(true)}>
-            <Plus size={15} />Add follow-up
+            <Plus size={16} aria-hidden="true" />Add follow-up
           </button>
-        </div>
-      </div>
+        )}
+      />
 
       <ErrorBanner error={followUpsQuery.error} fallback="Could not load mentorship follow-ups." />
 
-      <section className="live-metrics tx-metrics" aria-label="Mentorship KPI metrics">
-        <article className="live-metric"><p>NEEDS FOLLOW-UP <Activity size={14} /></p><strong>{pendingCount}</strong></article>
-        <article className="live-metric"><p>COMPLETED <User size={14} /></p><strong>{completedCount}</strong></article>
-        <article className="live-metric"><p>TOTAL TRACKED <Calendar size={14} /></p><strong>{followUps.length}</strong></article>
+      <section className="live-metrics tx-metrics mentorship-metrics" aria-label="Mentorship overview">
+        <article className="live-metric mentorship-metric mentorship-metric--attention">
+          <span className="mentorship-metric-icon"><Activity size={18} aria-hidden="true" /></span>
+          <div>
+            <p>Needs follow-up</p>
+            <strong>{followUpsQuery.isPending ? '—' : pendingCount}</strong>
+            <small>Students awaiting their next check-in</small>
+          </div>
+        </article>
+        <article className="live-metric mentorship-metric mentorship-metric--complete">
+          <span className="mentorship-metric-icon"><CheckCircle2 size={18} aria-hidden="true" /></span>
+          <div>
+            <p>Completed</p>
+            <strong>{followUpsQuery.isPending ? '—' : completedCount}</strong>
+            <small>Milestones closed out</small>
+          </div>
+        </article>
+        <article className="live-metric mentorship-metric mentorship-metric--total">
+          <span className="mentorship-metric-icon"><UsersRound size={18} aria-hidden="true" /></span>
+          <div>
+            <p>Total tracked</p>
+            <strong>{followUpsQuery.isPending ? '—' : followUps.length}</strong>
+            <small>Mentorship records in view</small>
+          </div>
+        </article>
       </section>
 
-      <section className="live-panel tx-table-panel">
+      <section className="live-panel tx-table-panel mentorship-register" aria-labelledby="mentorship-register-title">
+        <div className="mentorship-register-heading">
+          <div>
+            <p className="mentorship-section-eyebrow">MENTORSHIP WORKSPACE</p>
+            <h2 id="mentorship-register-title">Follow-up register</h2>
+            <p>Review each student’s next check-in, focus area, and current progress.</p>
+          </div>
+          <span className="mentorship-record-count">
+            <UsersRound size={15} aria-hidden="true" />
+            {followUpsQuery.isPending ? 'Loading records' : `${followUps.length} ${followUps.length === 1 ? 'record' : 'records'}`}
+          </span>
+        </div>
         {followUpsQuery.isPending ? (
           <Loading label="Loading follow-ups…" variant="table" />
         ) : (
           <div className="live-table-wrap">
-            <table className="live-table">
+            <table className="live-table mentorship-table" aria-label="Mentorship follow-ups">
               <thead>
                 <tr>
-                  <th>MENTEE</th>
-                  <th>PROGRAM / COHORT</th>
-                  <th>MENTOR</th>
-                  <th>FOCUS</th>
-                  <th>NEXT FOLLOW-UP</th>
-                  <th>STATUS</th>
-                  <th>PRIORITY</th>
-                  <th>PROGRESS</th>
+                  <th scope="col">STUDENT &amp; PLAN</th>
+                  <th scope="col">MENTOR</th>
+                  <th scope="col">FOCUS AREA</th>
+                  <th scope="col">NEXT CHECK-IN</th>
+                  <th scope="col">STATUS</th>
+                  <th scope="col">PRIORITY</th>
+                  <th scope="col">PROGRESS</th>
+                  <th scope="col"><span className="visually-hidden">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
                 {followUps.map((item) => (
                   <tr key={item.id} data-testid={`followup-row-${item.id}`} onClick={() => openFollowUp(item)}>
-                    <td><b className="tx-strong">{item.mentee}</b></td>
-                    <td>{item.programName || '—'}{item.cohort ? <small className="tx-muted">{item.cohort}</small> : null}</td>
-                    <td>{item.mentor}</td>
-                    <td>{item.focus}</td>
-                    <td className="tx-mono">{formatDate(item.scheduledDate)}</td>
-                    <td><span className={`tx-status ${statusTone(item.status)}`}><i aria-hidden="true" />{STATUS_LABEL[item.status]}</span></td>
-                    <td>{PRIORITY_LABEL[item.priority]}</td>
-                    <td><progress value={item.progressPercent} max="100" aria-label={`${item.progressPercent}% progress`} /> {item.progressPercent}%</td>
+                    <td data-label="Student & plan">
+                      <div className="mentorship-person">
+                        <span className="mentorship-avatar" aria-hidden="true">{getInitials(item.mentee)}</span>
+                        <span className="mentorship-person-copy">
+                          <b className="tx-strong">{item.mentee}</b>
+                          <small title={item.title}>{item.title}</small>
+                          {(item.programName || item.cohort) && (
+                            <small className="tx-muted">
+                              {[item.programName, item.cohort].filter(Boolean).join(' · ')}
+                            </small>
+                          )}
+                        </span>
+                      </div>
+                    </td>
+                    <td data-label="Mentor">
+                      <span className="mentorship-mentor"><User size={14} aria-hidden="true" />{item.mentor}</span>
+                    </td>
+                    <td data-label="Focus area"><span className="mentorship-focus">{item.focus}</span></td>
+                    <td data-label="Next check-in">
+                      <span className="mentorship-date"><CalendarDays size={14} aria-hidden="true" />{formatDate(item.scheduledDate)}</span>
+                    </td>
+                    <td data-label="Status"><span className={`tx-status ${statusTone(item.status)}`}><i aria-hidden="true" />{STATUS_LABEL[item.status]}</span></td>
+                    <td data-label="Priority">
+                      <span className={`mentorship-priority mentorship-priority--${item.priority.toLowerCase()}`}>
+                        <i aria-hidden="true" />{PRIORITY_LABEL[item.priority]}
+                      </span>
+                    </td>
+                    <td data-label="Progress">
+                      <progress value={item.progressPercent} max="100" aria-label={`${item.progressPercent}% progress`} />
+                      {' '}{item.progressPercent}%
+                    </td>
+                    <td data-label="Actions">
+                      <button
+                        type="button"
+                        className="mentorship-open-action"
+                        aria-label={`Open follow-up for ${item.mentee}`}
+                        title="View follow-up"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          openFollowUp(item);
+                        }}
+                      >
+                        <ArrowUpRight size={16} aria-hidden="true" />
+                      </button>
+                    </td>
                   </tr>
                 ))}
-                {followUps.length === 0 && !followUpsQuery.error && (
-                  <tr><td colSpan={8} className="live-empty">No mentorship follow-ups recorded yet.</td></tr>
+                {followUps.length === 0 && (
+                  <tr>
+                    <td colSpan={8}>
+                      {followUpsQuery.error ? (
+                        <div className="mentorship-empty-state">
+                          <span className="mentorship-empty-icon"><Activity size={22} aria-hidden="true" /></span>
+                          <h3>Follow-ups could not load</h3>
+                          <p>Your mentorship records are safe. Try loading them again.</p>
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            onClick={() => void followUpsQuery.refetch()}
+                            disabled={followUpsQuery.isFetching}
+                          >
+                            <RefreshCw size={15} aria-hidden="true" />Try again
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="mentorship-empty-state">
+                          <span className="mentorship-empty-icon"><UsersRound size={22} aria-hidden="true" /></span>
+                          <h3>No mentorship follow-ups yet</h3>
+                          <p>Create a follow-up to keep a student’s next step clear and on track.</p>
+                          <button type="button" className="btn btn-primary" onClick={() => setShowCreateForm(true)}>
+                            <Plus size={15} aria-hidden="true" />Add the first follow-up
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
                 )}
               </tbody>
             </table>
@@ -172,12 +260,12 @@ export function StudentsFollowedUpPage({ token }) {
       </section>
 
       {selected && (
-        <div role="dialog" aria-modal="true" className="ops-modal-overlay" onClick={() => setSelectedId(null)}>
-          <div className="ops-modal" onClick={(event) => event.stopPropagation()}>
+        <div role="dialog" aria-modal="true" aria-labelledby="mentorship-detail-title" className="ops-modal-overlay mentorship-modal-overlay" onClick={() => setSelectedId(null)}>
+          <div className="ops-modal mentorship-dialog" onClick={(event) => event.stopPropagation()}>
             <div className="ops-modal-head">
               <div>
-                <span className="ops-modal-eyebrow">Mentorship Follow-up</span>
-                <h3>{selected.title}</h3>
+                <span className="ops-modal-eyebrow">MENTORSHIP FOLLOW-UP</span>
+                <h3 id="mentorship-detail-title">{selected.title}</h3>
               </div>
               <button type="button" onClick={() => setSelectedId(null)} className="ops-modal-close" aria-label="Close">
                 <X size={16} />
@@ -187,11 +275,19 @@ export function StudentsFollowedUpPage({ token }) {
             <div className="ops-modal-facts">
               <div className="ops-modal-fact"><User size={14} color="var(--muted)" /><span><strong>Mentee:</strong> {selected.mentee}</span></div>
               <div className="ops-modal-fact"><User size={14} color="var(--muted)" /><span><strong>Mentor:</strong> {selected.mentor}</span></div>
-              <div className="ops-modal-fact"><Calendar size={14} color="var(--muted)" /><span><strong>Next follow-up:</strong> {formatDate(selected.scheduledDate)}</span></div>
-              {selected.programName && <div className="ops-modal-fact"><Activity size={14} color="var(--muted)" /><span><strong>Programme:</strong> {selected.programName}{selected.cohort ? ` · ${selected.cohort}` : ''}</span></div>}
+              <div className="ops-modal-fact"><CalendarDays size={14} color="var(--muted)" /><span><strong>Next follow-up:</strong> {formatDate(selected.scheduledDate)}</span></div>
+              {(selected.programName || selected.cohort) && (
+                <div className="ops-modal-fact">
+                  <Activity size={14} color="var(--muted)" />
+                  <span><strong>Programme:</strong> {[selected.programName, selected.cohort].filter(Boolean).join(' · ')}</span>
+                </div>
+              )}
             </div>
 
-            <p className="ops-modal-desc">{selected.focus}</p>
+            <div className="mentorship-focus-panel">
+              <span>Focus area</span>
+              <p>{selected.focus}</p>
+            </div>
 
             <div className="tx-field form-field">
               <span className="tx-label">Status</span>
@@ -215,18 +311,6 @@ export function StudentsFollowedUpPage({ token }) {
               <label className="tx-label" htmlFor="follow-up-notes">Notes</label>
               <textarea id="follow-up-notes" rows={3} value={notesDraft} onChange={(event) => setNotesDraft(event.target.value)} />
             </div>
-            <div className="tx-field form-field">
-              <label className="tx-label" htmlFor="follow-up-outcome">Outcome / progress evidence</label>
-              <textarea id="follow-up-outcome" rows={3} value={outcomeDraft} onChange={(event) => setOutcomeDraft(event.target.value)} />
-            </div>
-            <div className="tx-field form-field">
-              <label className="tx-label" htmlFor="follow-up-next-steps">Next steps</label>
-              <textarea id="follow-up-next-steps" rows={2} value={nextStepsDraft} onChange={(event) => setNextStepsDraft(event.target.value)} />
-            </div>
-            <div className="tx-field form-field">
-              <label className="tx-label" htmlFor="follow-up-progress">Progress (%)</label>
-              <input id="follow-up-progress" type="number" min="0" max="100" value={progressDraft} onChange={(event) => setProgressDraft(event.target.value)} />
-            </div>
 
             {dialogError && <p className="tx-field-error" role="alert">{dialogError}</p>}
 
@@ -241,19 +325,20 @@ export function StudentsFollowedUpPage({ token }) {
       )}
 
       {showCreateForm && (
-        <div role="dialog" aria-modal="true" className="ops-modal-overlay" onClick={() => setShowCreateForm(false)}>
-          <div className="ops-modal" onClick={(event) => event.stopPropagation()}>
+        <div role="dialog" aria-modal="true" aria-labelledby="mentorship-create-title" className="ops-modal-overlay mentorship-modal-overlay" onClick={() => setShowCreateForm(false)}>
+          <div className="ops-modal mentorship-dialog mentorship-create-dialog" onClick={(event) => event.stopPropagation()}>
             <div className="ops-modal-head">
               <div>
-                <span className="ops-modal-eyebrow">Mentorship Follow-up</span>
-                <h3>Add a follow-up</h3>
+                <span className="ops-modal-eyebrow">STUDENT SUPPORT</span>
+                <h3 id="mentorship-create-title">Add a follow-up</h3>
+                <p className="mentorship-dialog-intro">Set a clear next step and keep the student’s progress moving.</p>
               </div>
               <button type="button" onClick={() => setShowCreateForm(false)} className="ops-modal-close" aria-label="Close">
                 <X size={16} />
               </button>
             </div>
-            <form className="tx-form" onSubmit={submitNewFollowUp}>
-              <div className="tx-field form-field">
+            <form className="tx-form mentorship-create-form" onSubmit={submitNewFollowUp}>
+              <div className="tx-field form-field mentorship-field--full">
                 <label className="tx-label" htmlFor="new-followup-title">Title</label>
                 <input id="new-followup-title" value={newFollowUp.title} onChange={setNewField('title')} />
               </div>
@@ -269,17 +354,9 @@ export function StudentsFollowedUpPage({ token }) {
                 <label className="tx-label" htmlFor="new-followup-date">Follow-up date</label>
                 <input id="new-followup-date" type="date" value={newFollowUp.scheduledDate} onChange={setNewField('scheduledDate')} />
               </div>
-              <div className="tx-field form-field">
+              <div className="tx-field form-field mentorship-field--full">
                 <label className="tx-label" htmlFor="new-followup-focus">Focus</label>
                 <input id="new-followup-focus" value={newFollowUp.focus} onChange={setNewField('focus')} />
-              </div>
-              <div className="tx-field form-field">
-                <label className="tx-label" htmlFor="new-followup-program">Programme</label>
-                <input id="new-followup-program" value={newFollowUp.programName} onChange={setNewField('programName')} placeholder="Startup readiness, business motivation…" />
-              </div>
-              <div className="tx-field form-field">
-                <label className="tx-label" htmlFor="new-followup-cohort">Cohort</label>
-                <input id="new-followup-cohort" value={newFollowUp.cohort} onChange={setNewField('cohort')} />
               </div>
               <div className="tx-field form-field">
                 <label className="tx-label" htmlFor="new-followup-priority">Priority</label>
@@ -287,7 +364,7 @@ export function StudentsFollowedUpPage({ token }) {
                   {Object.entries(PRIORITY_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
               </div>
-              <div className="tx-field form-field">
+              <div className="tx-field form-field mentorship-field--full">
                 <label className="tx-label" htmlFor="new-followup-notes">Notes (capacity building, startup motivation…)</label>
                 <textarea id="new-followup-notes" rows={3} value={newFollowUp.notes} onChange={setNewField('notes')} />
               </div>
