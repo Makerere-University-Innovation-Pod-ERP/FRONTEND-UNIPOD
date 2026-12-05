@@ -109,6 +109,44 @@ describe('SubmitterBriefPage', () => {
     expect(await screen.findByText('Campus solar map')).toBeInTheDocument();
     expect(backendApi.submitterSubmissionDetail).toHaveBeenCalledWith('test-token', 'IH-26029', expect.any(AbortSignal));
   });
+
+  it('shows resubmitted briefs as awaiting coordinator review', async () => {
+    vi.spyOn(backendApi, 'submitterSubmissionDetail').mockResolvedValue({
+      submission: {
+        id: 'IH-26030',
+        code: 'IH-26030',
+        stage: 'RESUBMITTED',
+        title: 'Campus solar map',
+        category: 'student',
+        purpose: 'Map solar potential',
+        problemAddressed: 'No shared map exists',
+        responsibleSectorName: null,
+        studentNumber: null,
+        programme: null,
+        supervisor: null,
+        receivedAt: null,
+        updatedAt: null,
+      },
+      documents: [],
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/submissions/IH-26030']}>
+        <Routes>
+          <Route
+            path="/submissions/:id"
+            element={<SubmitterBriefPage session={SESSION} onUnauthorized={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Campus solar map')).toBeInTheDocument();
+    expect(screen.getByText('Resubmitted', { selector: '.stage-pill' })).toBeInTheDocument();
+    expect(screen.getByText('Awaiting coordinator')).toBeInTheDocument();
+    expect(screen.getByText(/resubmitted brief is waiting for the Innovation Coordinator/i)).toBeInTheDocument();
+    expect(screen.queryByText(/No action is needed right now/)).not.toBeInTheDocument();
+  });
 });
 
 afterEach(() => {
