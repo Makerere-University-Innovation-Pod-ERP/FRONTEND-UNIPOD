@@ -134,8 +134,8 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #6ea87b;
-  box-shadow: 0 0 0 4px color-mix(in srgb, #6ea87b 15%, transparent);
+  background: var(--green);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--green) 15%, transparent);
 }
 
 .media-production-table {
@@ -195,64 +195,64 @@
 }
 
 .media-status-filter:focus-visible {
-  outline: 2px solid #6f9a74;
+  outline: 2px solid var(--green);
   outline-offset: 2px;
 }
 
 .media-status-filter.is-active {
-  border-color: #6f9a7438;
-  background: #eaf3eb;
-  color: #315a39;
-  box-shadow: 0 3px 8px #315a3912;
+  border-color: color-mix(in srgb, var(--green) 22%, transparent);
+  background: var(--green-bg);
+  color: var(--green);
+  box-shadow: 0 3px 8px color-mix(in srgb, var(--green) 7%, transparent);
 }
 
 .media-status-filter.is-active b {
-  background: #d7e9d8;
-  color: #315a39;
+  background: var(--green-bg);
+  color: var(--green);
 }
 
 .media-status-filter--requested.is-active {
-  border-color: #bb825138;
-  background: #fbf0e5;
-  color: #885c31;
+  border-color: color-mix(in srgb, var(--amber) 22%, transparent);
+  background: var(--amber-bg);
+  color: var(--amber);
 }
 
 .media-status-filter--requested.is-active b {
-  background: #f3e1cb;
-  color: #885c31;
+  background: var(--amber-bg);
+  color: var(--amber);
 }
 
 .media-status-filter--scheduled.is-active {
-  border-color: #647faf38;
-  background: #edf2fb;
-  color: #4a6390;
+  border-color: color-mix(in srgb, var(--sky) 22%, transparent);
+  background: var(--sky-bg);
+  color: var(--sky);
 }
 
 .media-status-filter--scheduled.is-active b {
-  background: #dce5f6;
-  color: #4a6390;
+  background: var(--sky-bg);
+  color: var(--sky);
 }
 
 .media-status-filter--in-production.is-active {
-  border-color: #aa70a738;
-  background: #f5edf6;
-  color: #80527d;
+  border-color: color-mix(in srgb, var(--purple) 22%, transparent);
+  background: var(--purple-bg);
+  color: var(--purple);
 }
 
 .media-status-filter--in-production.is-active b {
-  background: #ead9ec;
-  color: #80527d;
+  background: var(--purple-bg);
+  color: var(--purple);
 }
 
 .media-status-filter--delivered.is-active {
-  border-color: #53846338;
-  background: #eaf4ec;
-  color: #3e6e4c;
+  border-color: color-mix(in srgb, var(--green) 22%, transparent);
+  background: var(--green-bg);
+  color: var(--green);
 }
 
 .media-status-filter--delivered.is-active b {
-  background: #d9eadd;
-  color: #3e6e4c;
+  background: var(--green-bg);
+  color: var(--green);
 }
 
 .media-table-shell {
@@ -320,7 +320,7 @@
 
 .media-table-request:focus-visible {
   border-radius: 8px;
-  outline: 2px solid #6f9a74;
+  outline: 2px solid var(--green);
   outline-offset: 4px;
 }
 
@@ -360,7 +360,7 @@
 }
 
 .media-table-request:hover .media-table-request__copy small {
-  color: #80527d;
+  color: var(--purple);
 }
 
 .media-table-detail {
@@ -401,47 +401,47 @@
 }
 
 .media-table-pill--stage-requested {
-  border-color: #bb825138;
-  background: #fbf0e5;
-  color: #885c31;
+  border-color: color-mix(in srgb, var(--amber) 22%, transparent);
+  background: var(--amber-bg);
+  color: var(--amber);
 }
 
 .media-table-pill--stage-scheduled {
-  border-color: #647faf38;
-  background: #edf2fb;
-  color: #4a6390;
+  border-color: color-mix(in srgb, var(--sky) 22%, transparent);
+  background: var(--sky-bg);
+  color: var(--sky);
 }
 
 .media-table-pill--stage-in-production {
-  border-color: #aa70a738;
-  background: #f5edf6;
-  color: #80527d;
+  border-color: color-mix(in srgb, var(--purple) 22%, transparent);
+  background: var(--purple-bg);
+  color: var(--purple);
 }
 
 .media-table-pill--stage-delivered {
-  border-color: #53846338;
-  background: #eaf4ec;
-  color: #3e6e4c;
+  border-color: color-mix(in srgb, var(--green) 22%, transparent);
+  background: var(--green-bg);
+  color: var(--green);
 }
 
 .media-table-pill--payment-confirmed,
 .media-table-pill--payment-free {
-  border-color: #53846338;
-  background: #eaf4ec;
-  color: #3e6e4c;
+  border-color: color-mix(in srgb, var(--green) 22%, transparent);
+  background: var(--green-bg);
+  color: var(--green);
 }
 
 .media-table-pill--payment-awaiting-proof,
 .media-table-pill--payment-proof-submitted {
-  border-color: #bb825138;
-  background: #fbf0e5;
-  color: #885c31;
+  border-color: color-mix(in srgb, var(--amber) 22%, transparent);
+  background: var(--amber-bg);
+  color: var(--amber);
 }
 
 .media-table-pill--payment-rejected {
-  border-color: #be676738;
-  background: #faeded;
-  color: #a34a4a;
+  border-color: color-mix(in srgb, var(--rose) 22%, transparent);
+  background: var(--rose-bg);
+  color: var(--rose);
 }
 
 .media-table-empty {

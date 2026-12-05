@@ -157,28 +157,28 @@
   height: 36px;
   flex: none;
   place-items: center;
-  border: 1px solid #647faf30;
+  border: 1px solid color-mix(in srgb, var(--sky) 19%, transparent);
   border-radius: 11px;
-  background: #edf2fb;
-  color: #4a6390;
+  background: var(--sky-bg);
+  color: var(--sky);
 }
 
 .equipment-loan-metric--pending .equipment-loan-metric-icon {
-  border-color: #bb825138;
-  background: #fbf0e5;
-  color: #885c31;
+  border-color: color-mix(in srgb, var(--amber) 22%, transparent);
+  background: var(--amber-bg);
+  color: var(--amber);
 }
 
 .equipment-loan-metric--overdue .equipment-loan-metric-icon {
-  border-color: #be676738;
-  background: #faeded;
-  color: #a34a4a;
+  border-color: color-mix(in srgb, var(--rose) 22%, transparent);
+  background: var(--rose-bg);
+  color: var(--rose);
 }
 
 .equipment-loan-metric--returned .equipment-loan-metric-icon {
-  border-color: #53846338;
-  background: #eaf4ec;
-  color: #3e6e4c;
+  border-color: color-mix(in srgb, var(--green) 22%, transparent);
+  background: var(--green-bg);
+  color: var(--green);
 }
 
 .equipment-loan-metric > div {
@@ -445,47 +445,47 @@
 }
 
 .equipment-loan-filter.is-active {
-  border-color: #647faf38;
-  background: #edf2fb;
-  color: #4a6390;
+  border-color: color-mix(in srgb, var(--sky) 22%, transparent);
+  background: var(--sky-bg);
+  color: var(--sky);
 }
 
 .equipment-loan-filter.is-active b {
-  background: #dce5f6;
-  color: #4a6390;
+  background: var(--sky-bg);
+  color: var(--sky);
 }
 
 .equipment-loan-filter--pending.is-active {
-  border-color: #bb825138;
-  background: #fbf0e5;
-  color: #885c31;
+  border-color: color-mix(in srgb, var(--amber) 22%, transparent);
+  background: var(--amber-bg);
+  color: var(--amber);
 }
 
 .equipment-loan-filter--pending.is-active b {
-  background: #f3e1cb;
-  color: #885c31;
+  background: var(--amber-bg);
+  color: var(--amber);
 }
 
 .equipment-loan-filter--returned.is-active {
-  border-color: #53846338;
-  background: #eaf4ec;
-  color: #3e6e4c;
+  border-color: color-mix(in srgb, var(--green) 22%, transparent);
+  background: var(--green-bg);
+  color: var(--green);
 }
 
 .equipment-loan-filter--returned.is-active b {
-  background: #d9eadd;
-  color: #3e6e4c;
+  background: var(--green-bg);
+  color: var(--green);
 }
 
 .equipment-loan-filter--rejected.is-active {
-  border-color: #be676738;
-  background: #faeded;
-  color: #a34a4a;
+  border-color: color-mix(in srgb, var(--rose) 22%, transparent);
+  background: var(--rose-bg);
+  color: var(--rose);
 }
 
 .equipment-loan-filter--rejected.is-active b {
-  background: #f3dada;
-  color: #a34a4a;
+  background: var(--rose-bg);
+  color: var(--rose);
 }
 
 .equipment-loan-search {
