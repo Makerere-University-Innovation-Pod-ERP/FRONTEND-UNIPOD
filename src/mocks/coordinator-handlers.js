@@ -120,6 +120,130 @@ export const coordinatorHandlers = [
     return HttpResponse.json(brief);
   }),
 
+  /** Actionable refinement queue used by the coordinator improvements page. */
+  http.get(`${API_BASE_URL}/queues/refinement`, ({ request }) => {
+    const url = new URL(request.url);
+    const page = Number(url.searchParams.get('page') ?? 0);
+    const size = Number(url.searchParams.get('size') ?? 25);
+    const today = new Date().toISOString().slice(0, 10);
+    const rows = Object.values(coordinatorBriefs)
+      .filter((brief) => brief.stage === 'IMPROVEMENT_REQUESTED' || brief.stage === 'RESUBMITTED')
+      .map((brief) => {
+        const hasRequest = Boolean(brief.refinement);
+        const ready = brief.stage === 'RESUBMITTED';
+        return {
+          briefId: brief.id,
+          trackingReference: brief.code,
+          title: brief.title,
+          briefType: String(brief.category ?? 'general').toUpperCase(),
+          stage: brief.stage,
+          cycle: hasRequest ? 1 : null,
+          source: hasRequest ? 'REVIEW' : null,
+          dueDate: brief.refinement?.dueDate ?? null,
+          state: ready ? 'READY_TO_ACCEPT' : hasRequest ? 'WAITING_FOR_SUBMITTER' : 'NEEDS_REQUEST',
+          overdue: Boolean(brief.refinement?.dueDate) && brief.refinement.dueDate < today,
+          requestedChanges: (brief.refinement?.changes ?? []).map((text, index) => ({
+            position: index + 1,
+            text,
+          })),
+          versionsSoFar: brief.versions,
+          latestRevisionId: ready ? brief.versions : null,
+        };
+      })
+      .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
+    const start = page * size;
+    return HttpResponse.json({
+      rows: {
+        items: rows.slice(start, start + size),
+        page,
+        size,
+        totalElements: rows.length,
+        totalPages: Math.max(1, Math.ceil(rows.length / size)),
+      },
+      waitingForSubmitter: rows.filter((row) => row.state === 'WAITING_FOR_SUBMITTER').length,
+      overdue: rows.filter((row) => row.overdue).length,
+      readyToAccept: rows.filter((row) => row.state === 'READY_TO_ACCEPT').length,
+      needsRequest: rows.filter((row) => row.state === 'NEEDS_REQUEST').length,
+    });
+  }),
+
+  http.post(`${API_BASE_URL}/cases/:id/revisions/:revisionId/accept`, ({ params }) => {
+    const brief = coordinatorBriefs[params.id];
+    if (!brief) return new HttpResponse(null, { status: 404 });
+    const today = new Date().toISOString().slice(0, 10);
+    brief.stage = 'IN_REVIEW';
+    brief.updatedAt = today;
+    if (brief.refinement) brief.refinement = { ...brief.refinement, status: 'resolved' };
+    return HttpResponse.json({
+      briefId: brief.id,
+      revisionId: Number(params.revisionId),
+      versionNumber: brief.versions,
+      briefStage: brief.stage,
+      acceptedBy: 'Sarah Kintu',
+      acceptedAt: new Date().toISOString(),
+    });
+  }),
+
+  http.get(`${API_BASE_URL}/cases/:id/reviewers`, ({ params }) => {
+    const brief = coordinatorBriefs[params.id];
+    if (!brief) return new HttpResponse(null, { status: 404 });
+    const panel = brief.reviewPanel;
+    const completed = panel.assignments.filter((item) => item.decisionStatus !== 'pending').length;
+    return HttpResponse.json({
+      briefId: brief.id,
+      configured: panel.assignments.length > 0,
+      round: 1,
+      mode: panel.mode,
+      reviewsNeeded: panel.requiredReviews,
+      dueDate: panel.dueDate,
+      version: 1,
+      quorum: {
+        required: panel.requiredReviews,
+        completed,
+        met: panel.requiredReviews > 0 && completed >= panel.requiredReviews,
+      },
+      reviewers: panel.assignments.map((item) => ({
+        reviewerId: item.reviewerId,
+        department: '',
+        position: item.step,
+        status: item.decisionStatus === 'pending' ? 'ASSIGNED' : 'COMPLETED',
+        assignedBy: 'Sarah Kintu',
+        decision: null,
+        submittedAt: null,
+      })),
+    });
+  }),
+
+  http.post(`${API_BASE_URL}/cases/:id/review-rounds`, async ({ params, request }) => {
+    const brief = coordinatorBriefs[params.id];
+    if (!brief) return new HttpResponse(null, { status: 404 });
+    if (brief.stage !== 'IN_REVIEW') {
+      return HttpResponse.json(
+        { detail: 'A review round can only start while the brief is in review.' },
+        { status: 409 },
+      );
+    }
+    const body = await request.json().catch(() => ({}));
+    brief.reviewPanel = {
+      mode: body.mode ?? brief.reviewPanel.mode,
+      requiredReviews: body.reviewsNeeded ?? brief.reviewPanel.requiredReviews,
+      completedReviews: 0,
+      dueDate: body.dueDate ?? null,
+      assignments: [],
+    };
+    return HttpResponse.json({
+      briefId: brief.id,
+      configured: true,
+      round: 2,
+      mode: brief.reviewPanel.mode,
+      reviewsNeeded: brief.reviewPanel.requiredReviews,
+      dueDate: brief.reviewPanel.dueDate,
+      version: 2,
+      quorum: { required: brief.reviewPanel.requiredReviews, completed: 0, met: false },
+      reviewers: [],
+    });
+  }),
+
   /**
    * The "Ideas being improved" queue (page 3). Filtered to briefs awaiting an
    * improved version — search and the deadline filters are applied in the

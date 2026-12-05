@@ -37,4 +37,11 @@ describe('RespondToRequestPage', () => {
     expect(refinementCase.stage).toBe('RESUBMITTED');
     expect(refinementCase.version).toBe(versionBefore + 1);
   });
+
+  it('does not allow a response when there is no open improvement request', async () => {
+    renderPage('IH-26031');
+
+    expect(await screen.findByText('No improvement request is open on this brief right now.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /submit response/i })).toBeDisabled();
+  });
 });

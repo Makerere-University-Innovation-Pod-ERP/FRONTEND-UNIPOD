@@ -1,22 +1,10 @@
-/**
- * UNVERIFIED — these tests have never been executed.
- *
- * `npm test` still cannot run in this repo: vitest fails to start any worker
- * with `TypeError: Cannot read properties of undefined (reading 'bind')` from
- * node_modules/undici/lib/interceptor/decompress.js under Node v22.13.1. The
- * breakage pre-dates this branch and fixing it needs a dependency change,
- * which is out of scope. Treat every assertion below as unconfirmed.
- *
- * Note: the deadline assertions use fake timers pinned to 2026-11-13 so they
- * do not rot as the fixtures' dates pass. The date arithmetic itself is
- * covered by src/lib/case-status.test.js, which DOES run (node environment).
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CoordinatorImprovementsPage } from './CoordinatorImprovementsPage';
+import { coordinatorBriefs } from '@/mocks/fixtures/coordinator';
 
 function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -40,14 +28,15 @@ describe('CoordinatorImprovementsPage', () => {
     vi.useRealTimers();
   });
 
-  it('lists both refinement cases with applicant, dates and version', async () => {
+  it('lists refinement cases with state, cycle and deadline', async () => {
     renderPage();
     expect(screen.getByRole('region', { name: /ideas being improved/i })).toHaveClass('inbox-hero', 'coordinator-hero');
     expect(await screen.findByText('Maternal Health Follow-up Platform')).toBeInTheDocument();
     expect(screen.getByText('Inclusive Learning Audio Notes')).toBeInTheDocument();
-    expect(screen.getByText('Brian Ssekandi')).toBeInTheDocument();
-    expect(screen.getByText('Patience Amongin')).toBeInTheDocument();
+    expect(screen.getAllByText('Waiting for submitter')).toHaveLength(2);
+    expect(screen.getAllByText('Refinement cycle')).toHaveLength(2);
     expect(screen.getByText('IH-26029 · STU-2026-002')).toBeInTheDocument();
+    expect(screen.getByText(/Oct\s+30,?\s+2026|30\s+Oct\s+2026/)).toBeInTheDocument();
     expect(screen.getByText('v2')).toBeInTheDocument();
   });
 
@@ -109,6 +98,22 @@ describe('CoordinatorImprovementsPage', () => {
     const links = await screen.findAllByRole('link', { name: /open request/i });
     expect(links[0]).toHaveAttribute('href', expect.stringContaining('/coordinator/briefs/'));
     expect(links).toHaveLength(2);
+  });
+
+  it('accepts a submitted revision from the queue', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const brief = coordinatorBriefs['IH-26029'];
+    const previousStage = brief.stage;
+    brief.stage = 'RESUBMITTED';
+    try {
+      renderPage();
+      await screen.findByText('Maternal Health Follow-up Platform');
+      await user.click(screen.getByRole('button', { name: /accept revision/i }));
+      expect(await screen.findByText('Inclusive Learning Audio Notes')).toBeInTheDocument();
+      expect(screen.queryByText('Maternal Health Follow-up Platform')).not.toBeInTheDocument();
+    } finally {
+      brief.stage = previousStage;
+    }
   });
 
   it('is read-only — no form controls beyond search and filters', async () => {

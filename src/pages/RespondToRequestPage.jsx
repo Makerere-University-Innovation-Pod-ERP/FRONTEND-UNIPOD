@@ -7,30 +7,35 @@ import { LoadingSkeleton } from '@/components/LoadingSkeleton';
 export function RespondToRequestPage({ token, onUnauthorized }) {
   const { id = '' } = useParams();
   const navigate = useNavigate();
-  const [caseFile, setCaseFile] = useState(null);
+  const [loadedCase, setLoadedCase] = useState(null);
   const [title, setTitle] = useState('');
   const [purpose, setPurpose] = useState('');
   const [problemAddressed, setProblemAddressed] = useState('');
   const [responseNote, setResponseNote] = useState('');
   const [noteError, setNoteError] = useState('');
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [actionError, setActionError] = useState(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async (signal) => {
     try {
-      const current = await backendApi.caseFile(token, id, signal);
-      setCaseFile(current);
+      const [current, requestView] = await Promise.all([
+        backendApi.caseFile(token, id, signal),
+        backendApi.myImprovement(token, id, signal),
+      ]);
+      setLoadedCase({ id, caseFile: current, improvement: requestView, error: '' });
       setTitle(current.submission.title);
       setPurpose(current.submission.purpose);
       setProblemAddressed(current.submission.problemAddressed);
     } catch (thrown) {
       if (thrown instanceof ApiError && thrown.status === 401) onUnauthorized();
-      else if (!(thrown instanceof DOMException && thrown.name === 'AbortError')) {
-        setError(thrown instanceof Error ? thrown.message : 'Could not load this case.');
+      if (!(thrown instanceof DOMException && thrown.name === 'AbortError')) {
+        setLoadedCase({
+          id,
+          caseFile: null,
+          improvement: null,
+          error: thrown instanceof Error ? thrown.message : 'Could not load this case.',
+        });
       }
-    } finally {
-      setLoading(false);
     }
   }, [token, id, onUnauthorized]);
 
@@ -40,6 +45,14 @@ export function RespondToRequestPage({ token, onUnauthorized }) {
     return () => controller.abort();
   }, [load]);
 
+  const currentLoad = loadedCase?.id === id ? loadedCase : null;
+  const caseFile = currentLoad?.caseFile ?? null;
+  const improvement = currentLoad?.improvement ?? null;
+  const error = actionError?.id === id
+    ? actionError.message
+    : currentLoad?.error ?? '';
+  const loading = currentLoad === null;
+
   async function submit(event) {
     event.preventDefault();
     if (!responseNote.trim()) {
@@ -48,9 +61,9 @@ export function RespondToRequestPage({ token, onUnauthorized }) {
     }
     setNoteError('');
     setBusy(true);
-    setError('');
+    setActionError(null);
     try {
-      await backendApi.respondToRequest(token, id, {
+      await backendApi.submitImprovedVersion(token, id, {
         title: title.trim(),
         purpose: purpose.trim(),
         problemAddressed: problemAddressed.trim(),
@@ -59,7 +72,10 @@ export function RespondToRequestPage({ token, onUnauthorized }) {
       navigate(`/submissions/${id}`);
     } catch (thrown) {
       if (thrown instanceof ApiError && thrown.status === 401) onUnauthorized();
-      else setError(thrown instanceof Error ? thrown.message : 'Could not submit your response.');
+      setActionError({
+        id,
+        message: thrown instanceof Error ? thrown.message : 'Could not submit your response.',
+      });
     } finally {
       setBusy(false);
     }
@@ -99,12 +115,32 @@ export function RespondToRequestPage({ token, onUnauthorized }) {
             <label className="form-field">Problem addressed<textarea required maxLength={5000} rows={3} value={problemAddressed} onChange={(event) => setProblemAddressed(event.target.value)} /></label>
           </div>
         </div>
+        {improvement?.openRequest ? (
+          <div className="requirement-block" style={{ marginBottom: 16 }}>
+            <p className="form-section-title" style={{ marginBottom: 8 }}>WHAT WAS REQUESTED</p>
+            <div className="case-fields">
+              <div className="case-field"><span>Instructions</span><p>{improvement.openRequest.guidanceNote ?? 'See the changes below.'}</p></div>
+              <div className="case-field"><span>Due</span><p>{improvement.openRequest.dueDate ?? 'No deadline set'}</p></div>
+            </div>
+            {improvement.openRequest.requestedChanges?.length ? (
+              <ul className="document-list">
+                {improvement.openRequest.requestedChanges.map((change) => (
+                  <li key={change.position}><span><b>{change.text}</b></span></li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : (
+          <p className="live-note" style={{ marginBottom: 16 }} role="note">
+            No improvement request is open on this brief right now.
+          </p>
+        )}
         <label className="form-field">What did you change? <span className="field-note">Required</span>
           <textarea rows={3} maxLength={2000} value={responseNote} onChange={(event) => { setResponseNote(event.target.value); setNoteError(''); }} placeholder="Summarize how you addressed the reviewer's request" />
         </label>
         {noteError && <p className="api-error" role="alert">{noteError}</p>}
         <div className="form-actions">
-          <button className="btn btn-primary" type="submit" disabled={busy}>
+          <button className="btn btn-primary" type="submit" disabled={busy || !improvement?.openRequest}>
             {busy ? <LoaderCircle size={15} className="spin" /> : <Send size={15} />}
             Submit response
           </button>

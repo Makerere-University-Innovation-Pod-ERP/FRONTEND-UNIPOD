@@ -12,7 +12,7 @@ import { submissions } from '@/mocks/fixtures/submissions';
 // Each mutating test below picks its own distinct case: the underlying
 // fixture is shared, mutable module state, and submitting a fact-finding
 // action for one case must not affect another test's selection.
-const queueItems = submissions.filter((item) => ['FORWARDED', 'IN_FACT_FINDING', 'RESUBMITTED'].includes(item.stage));
+const queueItems = submissions.filter((item) => ['FORWARDED', 'IN_FACT_FINDING'].includes(item.stage));
 
 function renderWorkspace() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -61,6 +61,9 @@ describe('FactFindingWorkspace', () => {
     renderWorkspace();
     await selectCase(user, target);
 
+    for (const question of [/is the title clear/i, /is the purpose clear/i, /is there enough evidence/i, /is it relevant to the hub/i]) {
+      await user.click(screen.getByRole('checkbox', { name: question }));
+    }
     await user.click(screen.getByRole('button', { name: /send to review/i }));
 
     expect(await screen.findByText(/recorded/i)).toBeInTheDocument();

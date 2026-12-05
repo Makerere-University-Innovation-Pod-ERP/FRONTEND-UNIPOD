@@ -190,6 +190,33 @@ export const backendApi = {
     id,
     body,
   ) => request(`/cases/${encodeURIComponent(id)}/fact-finding/complete`, { token, body }),
+  factFinding: (token, id, signal) =>
+    request(`/cases/${encodeURIComponent(id)}/fact-finding`, { token, signal }),
+  saveFactFinding: (token, id, body) =>
+    request(`/cases/${encodeURIComponent(id)}/fact-finding`, { token, method: 'PUT', body }),
+  needsInformation: (token, id, body) =>
+    request(`/cases/${encodeURIComponent(id)}/fact-finding/needs-information`, { token, body }),
+  factFindingQueue: (token, page = 0, size = 25, signal) => {
+    const query = new URLSearchParams({ page: String(page), size: String(size) });
+    return request(`/queues/fact-finding?${query}`, { token, signal });
+  },
+  refinementQueue: (token, page = 0, size = 25, signal) => {
+    const query = new URLSearchParams({ page: String(page), size: String(size) });
+    return request(`/queues/refinement?${query}`, { token, signal });
+  },
+  myImprovement: (token, id, signal) =>
+    request(`/cases/${encodeURIComponent(id)}/my-improvement`, { token, signal }),
+  submitImprovedVersion: (token, id, body) =>
+    request(`/cases/${encodeURIComponent(id)}/improved-version`, { token, body }),
+  reviewersPanel: (token, id, signal) =>
+    request(`/cases/${encodeURIComponent(id)}/reviewers`, { token, signal }),
+  startReviewRound: (token, id, body) =>
+    request(`/cases/${encodeURIComponent(id)}/review-rounds`, { token, body }),
+  acceptRevision: (token, id, revisionId, body) =>
+    request(`/cases/${encodeURIComponent(id)}/revisions/${encodeURIComponent(revisionId)}/accept`, {
+      token,
+      body,
+    }),
   reviewQueue: (token, signal) =>
     request('/queues/reviews', { token, signal }),
   submitReview: (

@@ -166,6 +166,37 @@ export const improvementListSchema = z.object({
   items: z.array(improvementCaseSchema),
 });
 
+/** One row of the new actionable refinement queue. */
+export const refinementQueueRowSchema = z.object({
+  briefId: z.string(),
+  trackingReference: z.string().nullable(),
+  title: z.string(),
+  briefType: z.string(),
+  stage: stageSchema,
+  cycle: z.number().int().nullable().default(null),
+  source: z.string().nullable().default(null),
+  dueDate: z.string().nullable(),
+  state: z.enum(['WAITING_FOR_SUBMITTER', 'READY_TO_ACCEPT', 'NEEDS_REQUEST']),
+  overdue: z.boolean(),
+  requestedChanges: z.array(z.object({ position: z.number().int(), text: z.string() })).default([]),
+  versionsSoFar: z.number().int().min(0),
+  latestRevisionId: z.number().int().nullable(),
+});
+
+export const refinementQueueSchema = z.object({
+  rows: z.object({
+    items: z.array(refinementQueueRowSchema),
+    page: z.number().int().default(0),
+    size: z.number().int().default(0),
+    totalElements: z.number().int().default(0),
+    totalPages: z.number().int().default(1),
+  }),
+  waitingForSubmitter: z.number().int().default(0),
+  overdue: z.number().int().default(0),
+  readyToAccept: z.number().int().default(0),
+  needsRequest: z.number().int().default(0),
+});
+
 /**
  * Everything the ask-for-changes screen (page 4) needs: the brief, what the
  * reviewers said, the refinement request if one has been written, and the
@@ -219,6 +250,76 @@ export const coordinatorApi = {
     const payload = await request('/coordinator/improvements', { token, signal });
     return improvementListSchema.parse(payload).items;
   },
+  /**
+   * The actionable refinement queue: unlike the read-only improvements list it
+   * knows which rows are ready to accept and carries the latest revision id,
+   * so the coordinator can accept without opening the version history.
+   */
+  refinementQueue: async (token, signal) => {
+    const size = 100;
+    const items = [];
+    let totals = { totalPages: 1, totalElements: 0 };
+    let counters = { waitingForSubmitter: 0, overdue: 0, readyToAccept: 0, needsRequest: 0 };
+    for (let page = 0; ; page += 1) {
+      const payload = await request(`/queues/refinement?page=${page}&size=${size}`, {
+        token,
+        signal,
+      });
+      const parsed = refinementQueueSchema.parse(payload);
+      items.push(...parsed.rows.items);
+      counters = {
+        waitingForSubmitter: parsed.waitingForSubmitter,
+        overdue: parsed.overdue,
+        readyToAccept: parsed.readyToAccept,
+        needsRequest: parsed.needsRequest,
+      };
+      totals = { totalPages: parsed.rows.totalPages, totalElements: parsed.rows.totalElements };
+      if (page + 1 >= parsed.rows.totalPages || parsed.rows.items.length === 0) break;
+    }
+    const mapped = items
+      .map((row) => ({
+        id: row.briefId,
+        code: row.trackingReference,
+        title: row.title,
+        category: String(row.briefType ?? 'general').toLowerCase(),
+        stage: row.stage,
+        cycle: row.cycle,
+        source: row.source,
+        dueDate: row.dueDate,
+        state: row.state,
+        overdue: row.overdue,
+        requestedChanges: row.requestedChanges,
+        versions: row.versionsSoFar,
+        latestRevisionId: row.latestRevisionId,
+      }))
+      .sort((a, b) => {
+        if (a.dueDate === b.dueDate) return 0;
+        if (!a.dueDate) return 1;
+        if (!b.dueDate) return -1;
+        return a.dueDate < b.dueDate ? -1 : 1;
+      });
+    return { items: mapped, counters, ...totals };
+  },
+  /** Accepts the submitter's latest revision, moving the case back to review. */
+  acceptRevision: async (token, id, revisionId, caseVersion) => {
+    let version = caseVersion;
+    if (version == null) {
+      try {
+        const caseFile = await request(`/cases/${encodeURIComponent(id)}`, { token });
+        version = caseFile?.submission?.version;
+      } catch {
+        // Let the accept call itself surface a missing case or stale version.
+      }
+    }
+    return request(
+      `/cases/${encodeURIComponent(id)}/revisions/${encodeURIComponent(revisionId)}/accept`,
+      { token, body: { caseVersion: version }, method: 'POST' },
+    );
+  },
+  reviewersPanel: (token, id, signal) =>
+    request(`/cases/${encodeURIComponent(id)}/reviewers`, { token, signal }),
+  startReviewRound: (token, id, body) =>
+    request(`/cases/${encodeURIComponent(id)}/review-rounds`, { token, body, method: 'POST' }),
   versionsView: async (token, id, signal) => {
     const payload = await request(`/coordinator/briefs/${encodeURIComponent(id)}/versions`, {
       token,
