@@ -4,7 +4,7 @@
  * PLACEHOLDERS - waiting for answers (see QUESTIONS.md):
  * - the check list items (Question 4)
  * - the department list (Question 2)
- * - the stage names RECEIVED / FORWARDED (Question 3)
+ * - the stage names SUBMITTED / FORWARDED (Question 3)
  */
 
 /** Makes a date string "n days ago", so "updated recently" always has data. */
@@ -47,7 +47,7 @@ export const receptionBriefs = [
       { id: 'd-1', name: 'Project brief', status: 'ATTACHED' },
       { id: 'd-2', name: 'Supporting photos', status: 'ATTACHED' },
     ],
-    stage: 'RECEIVED',
+    stage: 'SUBMITTED',
     submittedAt: daysAgo(2),
     updatedAt: daysAgo(2),
     checklist: newChecklist(),
@@ -67,7 +67,7 @@ export const receptionBriefs = [
       { id: 'd-3', name: 'Project brief', status: 'ATTACHED' },
       { id: 'd-4', name: 'Recommendation letter', status: 'MISSING' },
     ],
-    stage: 'RECEIVED',
+    stage: 'SUBMITTED',
     submittedAt: daysAgo(4),
     updatedAt: daysAgo(4),
     checklist: newChecklist(),
@@ -84,7 +84,7 @@ export const receptionBriefs = [
     problemAddressed: 'Few local success stories are shared with students.',
     suggestedDepartmentId: 'dep-multimedia',
     documents: [{ id: 'd-5', name: 'Project brief', status: 'ATTACHED' }],
-    stage: 'RECEIVED',
+    stage: 'SUBMITTED',
     submittedAt: daysAgo(12),
     updatedAt: daysAgo(12),
     checklist: newChecklist(),
@@ -104,7 +104,7 @@ export const receptionBriefs = [
       { id: 'd-6', name: 'Project brief', status: 'ATTACHED' },
       { id: 'd-7', name: 'Recommendation letter', status: 'MISSING' },
     ],
-    stage: 'RECEIVED',
+    stage: 'SUBMITTED',
     submittedAt: daysAgo(9),
     updatedAt: daysAgo(3),
     checklist: newChecklist(),

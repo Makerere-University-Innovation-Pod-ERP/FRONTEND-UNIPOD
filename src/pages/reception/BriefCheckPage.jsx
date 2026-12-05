@@ -71,7 +71,7 @@ export function BriefCheckPage({ token, onUnauthorized }) {
           />
           <BriefDetails brief={brief} />
           {brief.openRequest && <OpenRequestNotice request={brief.openRequest} />}
-          {brief.stage === 'RECEIVED' ? (
+          {brief.stage === 'SUBMITTED' ? (
             <>
               <ForwardPanel token={token} brief={brief} onUnauthorized={onUnauthorized} />
               <MissingInfoPanel token={token} brief={brief} onUnauthorized={onUnauthorized} />

@@ -32,7 +32,7 @@ function findBrief(id) {
 }
 
 function isWaitingAtReception(brief) {
-  return brief.stage === 'RECEIVED';
+  return brief.stage === 'SUBMITTED';
 }
 
 function isRecent(date) {
