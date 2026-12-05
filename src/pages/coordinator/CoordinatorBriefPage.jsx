@@ -34,6 +34,7 @@ import { formatDate, formatStage } from '@/lib/presentation';
 import { coordinatorNextStep, reviewProgressLabel } from '@/lib/case-status';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
 import './coordinator.css';
+import './CoordinatorBriefPage.css';
 
 const QUEUE_FILTERS = [
   { id: 'all', label: 'All', stages: null },
@@ -67,6 +68,7 @@ const COORDINATOR_BRIEF_GUIDE_STEPS = [
  */
 const DECISION_PRESENTATION = {
   pending: { label: 'Pending', Icon: CircleDashed },
+  submitted: { label: 'Submitted', Icon: CheckCircle2 },
   recommended: { label: 'Recommended', Icon: CheckCircle2 },
   changes_needed: { label: 'Changes needed', Icon: CircleAlert },
   not_recommended: { label: 'Not recommended', Icon: CircleSlash },
@@ -142,7 +144,7 @@ export function CoordinatorBriefPage({ token, onUnauthorized }) {
   );
 
   return (
-    <div className="live-page page-enter">
+    <div className="live-page page-enter coordinator-brief-page">
       <PageHeroBanner
         id="coordinator-briefs-title"
         className="coordinator-hero"

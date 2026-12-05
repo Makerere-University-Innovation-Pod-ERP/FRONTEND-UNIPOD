@@ -9,8 +9,18 @@ import { REVIEW_DECISION_STATUSES, REVIEW_MODES, STAGES } from '@/lib/case-statu
  */
 
 const stageSchema = z.enum(STAGES);
-const decisionStatusSchema = z.enum(REVIEW_DECISION_STATUSES);
-const reviewModeSchema = z.enum(REVIEW_MODES);
+const reviewModeSchema = z.preprocess(
+  (value) => (typeof value === 'string' ? value.toLowerCase() : value),
+  z.enum(REVIEW_MODES),
+);
+const reviewDecisionStatusSchema = z.preprocess(
+  (value) => {
+    if (typeof value !== 'string') return value;
+    const normalized = value.toLowerCase();
+    return normalized === 'submitted' ? 'submitted' : normalized;
+  },
+  z.enum([...REVIEW_DECISION_STATUSES, 'submitted']),
+);
 
 export const coordinatorBriefSummarySchema = z.object({
   id: z.string(),
@@ -32,7 +42,7 @@ export const reviewAssignmentSchema = z.object({
   mode: reviewModeSchema,
   step: z.number().int().min(1),
   of: z.number().int().min(1),
-  decisionStatus: decisionStatusSchema,
+  decisionStatus: reviewDecisionStatusSchema,
   assignedAt: z.string(),
   dueDate: z.string().nullable(),
 });
@@ -98,7 +108,7 @@ export const reviewerDecisionSchema = z.object({
   reviewerName: z.string(),
   step: z.number().int().min(1),
   of: z.number().int().min(1),
-  decisionStatus: decisionStatusSchema,
+  decisionStatus: reviewDecisionStatusSchema,
   comment: z.string().nullable(),
   decidedAt: z.string().nullable(),
 });
