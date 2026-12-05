@@ -15,7 +15,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ApiError, backendApi } from '@/services/backend-api';
 import { formatDate, formatStage } from '@/lib/presentation';
 import {
@@ -51,8 +51,18 @@ export function MySubmissionsPage({
   token,
   onUnauthorized,
 }) {
+  const navigate = useNavigate();
   const [result, setResult] = useState(null);
   const [page, setPage] = useState(0);
+
+  // Tapping anywhere on a row opens that submission's detail page. Clicks on
+  // the row's own links and buttons keep their behaviour, and selecting text
+  // in a row does not navigate.
+  function openSubmissionFromRow(event, submissionId) {
+    if (event.target.closest('a, button, input, select, textarea, label')) return;
+    if (window.getSelection?.()?.toString()) return;
+    navigate(`/submissions/${submissionId}`);
+  }
   const [searchTerm, setSearchTerm] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -239,7 +249,11 @@ export function MySubmissionsPage({
                   const isDraft = item.stage === 'DRAFT';
                   const stageClass = item.stage.toLowerCase().replaceAll('_', '-');
                   return (
-                    <tr key={item.id}>
+                    <tr
+                      key={item.id}
+                      className="my-submissions-row-link"
+                      onClick={(event) => openSubmissionFromRow(event, item.id)}
+                    >
                       <td data-label="Submission">
                         <Link className="case-title" to={isDraft ? `/submissions/${item.id}/edit` : `/submissions/${item.id}`}>
                           <b>{item.title}</b>

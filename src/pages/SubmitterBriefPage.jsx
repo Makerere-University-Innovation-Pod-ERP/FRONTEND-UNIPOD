@@ -22,6 +22,7 @@ import {
   inferBriefType,
 } from '@/lib/brief';
 import { formatDate, formatStage } from '@/lib/presentation';
+import './SubmitterBriefPage.css';
 
 // A coarse, 5-milestone view of the real 14-stage model (src/lib/case-status.js)
 // — not every real stage gets its own slot; a stage with no slot of its own
@@ -160,7 +161,7 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
   const answeredRequests = brief?.infoRequests.filter((request) => request.status === 'ANSWERED') ?? [];
 
   return (
-    <div className="live-page page-enter">
+    <div className="live-page page-enter submitter-brief-page">
       <Link to="/my-submissions" className="back-link"><ArrowLeft size={15} />Back to my submissions</Link>
 
       <div className="live-page-heading detail-heading">

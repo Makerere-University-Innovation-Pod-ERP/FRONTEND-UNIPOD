@@ -3,7 +3,10 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { http, HttpResponse } from 'msw';
 import { makeMockToken } from '@/mocks/jwt';
+import { server } from '@/mocks/server';
+import { API_BASE_URL } from '@/services/api-client';
 import { ReceptionHomePage } from './ReceptionHomePage';
 import { BriefCheckPage } from './BriefCheckPage';
 import { MissingDocumentsPage } from './MissingDocumentsPage';
@@ -87,6 +90,31 @@ describe('Brief check and forward', () => {
     renderAt('/reception/briefs/IH-26103');
     expect(await screen.findByText('Record stories of young founders to inspire others.')).toBeInTheDocument();
     expect(screen.queryByDisplayValue('Record stories of young founders to inspire others.')).not.toBeInTheDocument();
+  });
+
+  it('opens a preview of an attached document when it is tapped', async () => {
+    const user = userEvent.setup();
+    const createObjectURL = vi.fn(() => 'blob:preview');
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL }));
+    server.use(
+      http.get(`${API_BASE_URL}/submissions/:id/documents/:documentId/file`, () =>
+        HttpResponse.text('Solar dryer project brief — draft 2.')),
+    );
+    renderAt('/reception/briefs/IH-26101');
+
+    await user.click(await screen.findByRole('button', { name: 'Preview Project brief' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Project brief' });
+    // jsdom cannot read the fetched body back as text (it comes through as
+    // "[object Blob]"), so assert the text viewer is chosen rather than its contents.
+    expect(await within(dialog).findByText('Text file')).toBeInTheDocument();
+    expect(dialog.querySelector('.doc-preview-text pre')).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: 'Download Project brief' })).toHaveAttribute('href', 'blob:preview');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Close preview' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:preview');
+    vi.unstubAllGlobals();
   });
 
   it('needs a due date before asking for missing information', async () => {

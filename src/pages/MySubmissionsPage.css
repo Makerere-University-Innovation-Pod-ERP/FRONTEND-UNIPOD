@@ -382,3 +382,8 @@
   .my-submissions-row-action,
   .my-submissions-delete-dialog-confirm{transition:none}
 }
+
+/* Whole row opens the submission's detail page. */
+.my-submissions-page .my-submissions-table tbody tr.my-submissions-row-link{
+  cursor:pointer;
+}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BackendWorkspace } from '@/components/BackendWorkspace';
+import { AccessRestricted } from '@/components/AccessRestricted';
 import {
   clearSession,
   canCreateSubmission,
@@ -149,10 +150,6 @@ function OtherModulePage({ title }) {
       </div>
     </div>
   );
-}
-
-function AccessRestricted({ label }) {
-  return <div className="live-panel not-found-live"><p className="eyebrow">ACCESS RESTRICTED</p><h1>{label}</h1></div>;
 }
 
 function AuthenticatedApp({
