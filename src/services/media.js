@@ -1,11 +1,17 @@
 import { z } from 'zod';
 import { request } from './api-client';
 
+// COMPLETED and CANCELLED are real lifecycle states (set elsewhere, not via the
+// board's status-change endpoint, which 400s on them) — included so parsing a
+// request already in one of those states doesn't throw. The board only ever
+// renders the 4 active columns.
 export const mediaStatusSchema = z.enum([
   'REQUESTED',
   'SCHEDULED',
   'IN_PRODUCTION',
   'DELIVERED',
+  'COMPLETED',
+  'CANCELLED',
 ]);
 
 // Same 5 values as Textile's and Telecoms' payment status (src/lib/textile.js,

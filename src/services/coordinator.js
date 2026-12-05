@@ -310,7 +310,11 @@ export const coordinatorApi = {
       });
     return { items: mapped, counters, ...totals };
   },
-  /** Accepts the submitter's latest revision, moving the case back to review. */
+  /**
+   * Accepts the submitter's resubmission, moving the case back into review
+   * without repeating fact-finding. There's no dedicated "accept" endpoint —
+   * this is just the generic case transition to IN_REVIEW.
+   */
   acceptRevision: async (token, id, revisionId, caseVersion) => {
     let version = caseVersion;
     if (version == null) {
@@ -318,18 +322,23 @@ export const coordinatorApi = {
         const caseFile = await request(`/cases/${encodeURIComponent(id)}`, { token });
         version = caseFile?.submission?.version;
       } catch {
-        // Let the accept call itself surface a missing case or stale version.
+        // Let the transition call itself surface a missing case or stale version.
       }
     }
     return request(
-      `/cases/${encodeURIComponent(id)}/revisions/${encodeURIComponent(revisionId)}/accept`,
-      { token, body: { caseVersion: version }, method: 'POST' },
+      `/cases/${encodeURIComponent(id)}/transitions`,
+      { token, body: { to_stage: 'IN_REVIEW', version }, method: 'POST' },
     );
   },
   reviewersPanel: (token, id, signal) =>
     request(`/cases/${encodeURIComponent(id)}/reviewers`, { token, signal }),
-  startReviewRound: (token, id, body) =>
-    request(`/cases/${encodeURIComponent(id)}/review-rounds`, { token, body, method: 'POST' }),
+  /** body: { mode, reviewsNeeded, dueDate, settingsVersion } */
+  startReviewRound: (token, id, { settingsVersion, ...body }) =>
+    request(`/cases/${encodeURIComponent(id)}/review-settings`, {
+      token,
+      body: { ...body, version: settingsVersion },
+      method: 'PUT',
+    }),
   versionsView: async (token, id, signal) => {
     const payload = await request(`/coordinator/briefs/${encodeURIComponent(id)}/versions`, {
       token,

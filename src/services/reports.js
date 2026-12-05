@@ -1,5 +1,21 @@
 import { z } from 'zod';
-import { request } from './api-client';
+import { request, requestFile } from './api-client';
+
+export const exportReportSchema = z.enum([
+  'SUBMISSIONS_BY_STAGE',
+  'STUDENT_VS_PUBLIC',
+  'COMPLETION_RATE',
+  'INCOME_TREND',
+  'DEPARTMENT_WORKLOAD',
+]);
+
+export const exportSchema = z.object({
+  id: z.string(),
+  report: z.string(),
+  format: z.string(),
+  fileName: z.string(),
+  createdAt: z.string(),
+});
 
 export const stageCountsSchema = z.object({
   total: z.number(),
@@ -71,5 +87,20 @@ export const reportsApi = {
       this.departmentWorkload(token, signal),
     ]);
     return { stages, split, completion, income, workload };
+  },
+
+  /** Builds the file now; the id is only good for `downloadExport` right after. */
+  async createExport(report, format, token, signal) {
+    const data = await request('/exports', {
+      method: 'POST',
+      body: { report, format },
+      token,
+      signal,
+    });
+    return exportSchema.parse(data);
+  },
+
+  downloadExport(id, token, signal) {
+    return requestFile(`/exports/${encodeURIComponent(id)}`, token, signal);
   },
 };

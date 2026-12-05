@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { reportsApi } from '@/services/reports';
 import { ReportsAnalyticsPage } from './ReportsAnalyticsPage';
@@ -124,5 +125,34 @@ describe('ReportsAnalyticsPage', () => {
     expect(within(screen.getByRole('region', { name: 'Completion rate' })).getByText('0%')).toBeInTheDocument();
     expect(screen.getByText('No confirmed payments in the last 12 weeks.')).toBeInTheDocument();
     expect(screen.getByText('No active departments have open work.')).toBeInTheDocument();
+  });
+
+  it('exports a single report as a real file instead of a client-built CSV', async () => {
+    const user = userEvent.setup();
+    renderPage(populatedReports);
+    URL.createObjectURL = vi.fn(() => 'blob:export-reference');
+    URL.revokeObjectURL = vi.fn();
+    const created = { id: 'exp-1', report: 'SUBMISSIONS_BY_STAGE', format: 'CSV', fileName: 'submissions-by-stage.csv', createdAt: '2026-12-05T00:00:00Z' };
+    const file = new Blob(['code,count'], { type: 'text/csv' });
+    const createExportSpy = vi.spyOn(reportsApi, 'createExport').mockResolvedValue(created);
+    const downloadExportSpy = vi.spyOn(reportsApi, 'downloadExport').mockResolvedValue(file);
+
+    const stages = await screen.findByRole('region', { name: 'Submissions by stage' });
+    await user.click(within(stages).getByRole('button', { name: 'Export submissions by stage as CSV' }));
+
+    expect(createExportSpy).toHaveBeenCalledWith('SUBMISSIONS_BY_STAGE', 'CSV', 'test-token');
+    expect(downloadExportSpy).toHaveBeenCalledWith('exp-1', 'test-token');
+    expect(URL.createObjectURL).toHaveBeenCalledWith(file);
+  });
+
+  it('shows an error when an export fails', async () => {
+    const user = userEvent.setup();
+    renderPage(populatedReports);
+    vi.spyOn(reportsApi, 'createExport').mockRejectedValue(new Error('Could not build the export.'));
+
+    const stages = await screen.findByRole('region', { name: 'Submissions by stage' });
+    await user.click(within(stages).getByRole('button', { name: 'Export submissions by stage as CSV' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not build the export.');
   });
 });
