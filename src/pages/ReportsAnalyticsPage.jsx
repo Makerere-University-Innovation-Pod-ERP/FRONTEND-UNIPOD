@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { BarChart3, Building2, CircleAlert, CircleCheck, Download, PieChart, Wallet } from 'lucide-react';
 import { ApiError } from '@/services/api-client';
@@ -31,43 +31,15 @@ function formatUgx(value) {
   return `UGX ${ugxFormatter.format(value)}`;
 }
 
-function csvCell(value) {
-  return `"${String(value).replaceAll('"', '""')}"`;
-}
-
-function exportReport(reports, metrics) {
-  const rows = [
-    ['Report', 'Reports & Analytics'],
-    ['Generated', new Date().toLocaleDateString()],
-    ['Total submissions', reports.stages.total],
-    ['Active submissions', metrics.active],
-    ['Awaiting action', metrics.awaitingAction],
-    ['Awaiting review', metrics.awaitingReview],
-    ['Improvement requested', metrics.refinementRequested],
-    ['Student projects', reports.split.student],
-    ['General innovations', reports.split.general],
-    ['Service requests', reports.split.serviceRequests],
-    ['Completion rate', `${metrics.completionRate}%`],
-    ['Closed rate', `${metrics.closedRate}%`],
-    ['Confirmed income (UGX)', reports.income.totalUgx],
-    [],
-    ['Pipeline stage', 'Submissions'],
-    ...metrics.stageRows,
-    [],
-    ['Department', 'Open cases', 'Open invoices'],
-    ...reports.workload.departments.map((department) => [
-      department.departmentName,
-      department.openCases,
-      department.openInvoices,
-    ]),
-  ];
-  const csv = rows.map((row) => row.map(csvCell).join(',')).join('\r\n');
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+function downloadBlob(file, filename) {
+  const downloadUrl = URL.createObjectURL(file);
   const link = document.createElement('a');
-  link.href = url;
-  link.download = `reports-analytics-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.href = downloadUrl;
+  link.download = filename;
+  document.body.appendChild(link);
   link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 0);
 }
 
 function stageLabel(key) {
@@ -87,10 +59,45 @@ export function ReportsAnalyticsPage({ token, onUnauthorized }) {
     queryKey: ['reports', 'overview'],
     queryFn: ({ signal }) => reportsApi.getOverview(token, signal),
   });
+  const [exporting, setExporting] = useState(null);
+  const [exportError, setExportError] = useState(null);
 
   useEffect(() => {
     if (error instanceof ApiError && error.status === 401) onUnauthorized?.();
   }, [error, onUnauthorized]);
+
+  async function handleExport(report) {
+    setExporting(report);
+    setExportError(null);
+    try {
+      const created = await reportsApi.createExport(report, 'CSV', token);
+      const file = await reportsApi.downloadExport(created.id, token);
+      downloadBlob(file, created.fileName);
+    } catch (reason) {
+      if (reason instanceof ApiError && reason.status === 401) {
+        onUnauthorized?.();
+        return;
+      }
+      setExportError(reason instanceof Error ? reason.message : 'Could not export this report.');
+    } finally {
+      setExporting(null);
+    }
+  }
+
+  function ExportButton({ report, label }) {
+    return (
+      <button
+        type="button"
+        className="reports-export reports-card-export"
+        onClick={() => handleExport(report)}
+        disabled={exporting === report}
+        aria-label={`Export ${label} as CSV`}
+      >
+        <Download size={14} />
+        {exporting === report ? 'Exporting…' : 'Export'}
+      </button>
+    );
+  }
 
   if (isLoading) {
     return <LoadingSkeleton label="Loading reports…" variant="reports" />;
@@ -143,25 +150,16 @@ export function ReportsAnalyticsPage({ token, onUnauthorized }) {
         <div>
           <p className="reports-eyebrow">Management</p>
           <h1>Reports &amp; Analytics</h1>
-          <p>Department and management dashboards with exportable summaries.</p>
+          <p>Department and management dashboards. Export any report below as CSV.</p>
         </div>
-        <button
-          type="button"
-          className="reports-export"
-          onClick={() => exportReport(reports, {
-            active,
-            awaitingAction,
-            awaitingReview,
-            refinementRequested,
-            completionRate,
-            closedRate,
-            stageRows,
-          })}
-        >
-          <Download size={15} />
-          Export summary
-        </button>
       </header>
+
+      {exportError && (
+        <div className="api-error api-error-banner" role="alert">
+          <CircleAlert size={17} />
+          {exportError}
+        </div>
+      )}
 
       <section className="reports-metrics" aria-label="Submission metrics">
         <article className="reports-metric-card">
@@ -191,6 +189,7 @@ export function ReportsAnalyticsPage({ token, onUnauthorized }) {
           <div className="reports-card-heading">
             <span className="reports-card-icon" aria-hidden="true"><BarChart3 size={18} /></span>
             <h2 id="reports-stages-title">Submissions by stage</h2>
+            <ExportButton report="SUBMISSIONS_BY_STAGE" label="submissions by stage" />
           </div>
           {stageRows.length ? (
             <div className="reports-stage-list">
@@ -222,6 +221,7 @@ export function ReportsAnalyticsPage({ token, onUnauthorized }) {
           <div className="reports-card-heading">
             <span className="reports-card-icon" aria-hidden="true"><PieChart size={18} /></span>
             <h2 id="reports-split-title">Student vs. public split</h2>
+            <ExportButton report="STUDENT_VS_PUBLIC" label="student vs. public split" />
           </div>
           <div className="reports-split-content">
             <div
@@ -254,6 +254,7 @@ export function ReportsAnalyticsPage({ token, onUnauthorized }) {
           <div className="reports-card-heading">
             <span className="reports-card-icon" aria-hidden="true"><CircleCheck size={18} /></span>
             <h2 id="reports-completion-title">Completion rate</h2>
+            <ExportButton report="COMPLETION_RATE" label="completion rate" />
           </div>
           <strong>{completionRate}%</strong>
           <p>
@@ -266,6 +267,7 @@ export function ReportsAnalyticsPage({ token, onUnauthorized }) {
           <div className="reports-card-heading">
             <span className="reports-card-icon" aria-hidden="true"><Wallet size={18} /></span>
             <h2 id="reports-income-title">Income trend</h2>
+            <ExportButton report="INCOME_TREND" label="income trend" />
           </div>
           {income.totalUgx > 0 ? (
             <>
@@ -302,6 +304,7 @@ export function ReportsAnalyticsPage({ token, onUnauthorized }) {
           <div className="reports-card-heading">
             <span className="reports-card-icon" aria-hidden="true"><Building2 size={18} /></span>
             <h2 id="reports-workload-title">Department workload</h2>
+            <ExportButton report="DEPARTMENT_WORKLOAD" label="department workload" />
           </div>
           {workload.departments.length ? (
             <div className="reports-workload-list">
