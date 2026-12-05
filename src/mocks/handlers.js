@@ -10,6 +10,7 @@ import {
 } from './fixtures/submissions';
 import { receptionHandlers, receptionMockUsers, registeredMockUsers } from './reception-handlers';
 import { coordinatorHandlers, coordinatorMockUsers } from './coordinator-handlers';
+import { coordinatorBriefs } from './fixtures/coordinator';
 import { initialMentorshipFollowUps, initialTrainingSessions } from './fixtures/training';
 import { initialMediaRequests } from './fixtures/media';
 import { transitionError as mediaTransitionError } from '@/lib/media';
@@ -1080,6 +1081,16 @@ export const handlers = [
     item.stage = body.to_stage;
     item.updatedAt = new Date().toISOString().slice(0, 10);
     item.version += 1;
+    // Mirror onto the coordinator-pipeline fixture, which describes the same
+    // cases under its own, separate mock state (see fixtures/coordinator.js).
+    const brief = coordinatorBriefs[item.id];
+    if (brief) {
+      brief.stage = body.to_stage;
+      brief.updatedAt = item.updatedAt;
+      if (body.to_stage === 'IN_REVIEW' && brief.refinement) {
+        brief.refinement = { ...brief.refinement, status: 'resolved' };
+      }
+    }
     return HttpResponse.json(toCaseFile(item));
   }),
 
