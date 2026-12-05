@@ -2985,7 +2985,7 @@ td.tx-negative{color:var(--rose)}
 .ops-modal-facts{background:var(--surface-raised);border-radius:var(--r-sm);padding:14px;border:1px solid var(--border-soft);margin-bottom:16px;display:grid;gap:8px}
 .ops-modal-fact{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink-soft)}
 .ops-modal-desc{font-size:12px;color:var(--muted);line-height:1.5;margin:0 0 16px}
-.ops-modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+.ops-modal-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:20px}
 @media(max-width:720px){.ops-board{grid-template-columns:repeat(4,minmax(220px,78vw));scroll-snap-type:x mandatory}.ops-column{scroll-snap-align:start}}
 .partner-status{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:600;background:var(--surface-raised);color:var(--muted);border:none;font-family:inherit;cursor:default}
 button.partner-status{cursor:pointer}
