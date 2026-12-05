@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
@@ -255,6 +255,34 @@ describe('PriceListsInvoicesPage', () => {
     await user.click(rejectButton);
 
     expect(await screen.findByText(/previous proof rejected: the uploaded proof does not show the invoice amount/i)).toBeInTheDocument();
+  });
+
+  it('publishes a new authorised rate from the finance price list', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: /add rate/i }));
+    const form = screen.getByRole('button', { name: /publish rate/i }).closest('form');
+    await user.selectOptions(within(form).getByLabelText(/department/i), 'd1a7c6f0-0000-4000-8000-000000000001');
+    await user.type(within(form).getByLabelText(/^service/i), 'Studio lighting hire');
+    await user.type(within(form).getByLabelText(/price \(ugx\)/i), '50000');
+    await user.click(within(form).getByRole('button', { name: /publish rate/i }));
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: /publish rate/i })).not.toBeInTheDocument());
+  });
+
+  it('retires an authorised rate and closes its details', async () => {
+    const user = userEvent.setup();
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: /view details for Facility booking — half day/i }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Facility booking — half day' }))
+      .getByRole('button', { name: /retire rate/i }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Facility booking — half day' })).not.toBeInTheDocument());
+    expect(confirmSpy).toHaveBeenCalled();
+    confirmSpy.mockRestore();
   });
 });
 

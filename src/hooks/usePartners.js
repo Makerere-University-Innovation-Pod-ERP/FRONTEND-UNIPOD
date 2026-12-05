@@ -49,6 +49,18 @@ export function useRenewPartnerMOU(token) {
   });
 }
 
+export function useDeletePartner(token) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id) => partnersApi.deletePartner(id, token),
+    onSuccess: (_result, id) => {
+      queryClient.invalidateQueries({ queryKey: PARTNERS_OVERVIEW_KEY });
+      queryClient.invalidateQueries({ queryKey: ['partners', 'list'] });
+      queryClient.removeQueries({ queryKey: ['partners', 'detail', id] });
+    },
+  });
+}
+
 export function useUpdatePartner(token) {
   const queryClient = useQueryClient();
   return useMutation({

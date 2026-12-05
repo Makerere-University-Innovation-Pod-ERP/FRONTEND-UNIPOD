@@ -69,6 +69,14 @@ export const partnersApi = {
     return partnerSchema.parse(data);
   },
 
+  async deletePartner(id, token, signal) {
+    await request(`/operations/partners/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      token,
+      signal,
+    });
+  },
+
   async renewMOU(id, body, token, signal) {
     const data = await request(`/operations/partners/${id}/mou`, {
       method: 'PUT',

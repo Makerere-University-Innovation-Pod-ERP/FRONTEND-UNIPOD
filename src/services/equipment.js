@@ -41,6 +41,39 @@ export const equipmentApi = {
     return z.array(equipmentItemSchema).parse(data);
   },
 
+  async get(id, token, signal) {
+    const data = await request(`/operations/equipment/${encodeURIComponent(id)}`, { token, signal });
+    return equipmentItemSchema.parse(data);
+  },
+
+  async create(body, token, signal) {
+    const data = await request('/operations/equipment', {
+      method: 'POST',
+      body,
+      token,
+      signal,
+    });
+    return equipmentItemSchema.parse(data);
+  },
+
+  async update(id, body, token, signal) {
+    const data = await request(`/operations/equipment/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body,
+      token,
+      signal,
+    });
+    return equipmentItemSchema.parse(data);
+  },
+
+  async remove(id, token, signal) {
+    await request(`/operations/equipment/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      token,
+      signal,
+    });
+  },
+
   async reportFault(body, token, signal) {
     const data = await request('/operations/equipment/report-fault', {
       method: 'POST',

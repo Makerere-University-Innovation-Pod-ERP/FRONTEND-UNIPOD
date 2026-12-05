@@ -132,7 +132,7 @@ const financeSummarySchema = z.object({
   collectedUgx: z.number(),
 });
 
-const financePriceListItemSchema = z.object({
+export const financePriceListItemSchema = z.object({
   id: z.string().uuid(),
   departmentId: z.string().uuid(),
   service: z.string(),
@@ -318,6 +318,41 @@ export const invoicesApi = {
       ],
       priceList,
       invoices,
+    });
+  },
+
+  async listPriceListItems(token, { departmentId, status } = {}, signal) {
+    const params = new URLSearchParams();
+    if (departmentId) params.set('departmentId', departmentId);
+    if (status) params.set('status', status);
+    const suffix = params.toString() ? `?${params}` : '';
+    return z.array(financePriceListItemSchema).parse(
+      await request(`/price-list-items${suffix}`, { token, signal }),
+    );
+  },
+
+  async getPriceListItem(id, token, signal) {
+    return financePriceListItemSchema.parse(
+      await request(`/price-list-items/${encodeURIComponent(id)}`, { token, signal }),
+    );
+  },
+
+  async createPriceListItem(body, token, signal) {
+    return financePriceListItemSchema.parse(
+      await request('/price-list-items', {
+        method: 'POST',
+        body,
+        token,
+        signal,
+      }),
+    );
+  },
+
+  async retirePriceListItem(id, token, signal) {
+    await request(`/price-list-items/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      token,
+      signal,
     });
   },
 

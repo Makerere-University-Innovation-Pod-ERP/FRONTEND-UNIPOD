@@ -122,6 +122,25 @@ export const trainingApi = {
     );
   },
 
+  async updateSession(id, body, token, signal) {
+    return trainingSessionSchema.parse(
+      await request(`${base}/sessions/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body,
+        token,
+        signal,
+      }),
+    );
+  },
+
+  async deleteSession(id, token, signal) {
+    await request(`${base}/sessions/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      token,
+      signal,
+    });
+  },
+
   async registerParticipant(sessionId, participant, token, signal) {
     return trainingSessionSchema.parse(
       await request(`${base}/sessions/${encodeURIComponent(sessionId)}/participants`, {
@@ -206,8 +225,27 @@ export const trainingApi = {
     );
   },
 
+  async updateInstructorAvailability(id, body, token, signal) {
+    return instructorAvailabilitySchema.parse(
+      await request(`${base}/instructor-availability/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body,
+        token,
+        signal,
+      }),
+    );
+  },
+
   async deleteInstructorAvailability(id, token, signal) {
     await request(`${base}/instructor-availability/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      token,
+      signal,
+    });
+  },
+
+  async deleteFollowUp(id, token, signal) {
+    await request(`${base}/mentorship/${encodeURIComponent(id)}`, {
       method: 'DELETE',
       token,
       signal,

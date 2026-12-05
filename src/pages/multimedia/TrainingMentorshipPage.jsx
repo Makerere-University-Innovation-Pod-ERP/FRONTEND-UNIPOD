@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Activity, BookOpen, Calendar, CalendarDays, CheckCircle2, ChevronRight, Clock3, GraduationCap, MapPin, Plus, ShieldCheck, Sparkles, User, Users, Wallet, X } from 'lucide-react';
+import { Activity, BookOpen, Calendar, CalendarDays, CheckCircle2, ChevronRight, Clock3, GraduationCap, MapPin, Pencil, Plus, ShieldCheck, Sparkles, Trash2, User, Users, Wallet, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useRules } from '@/hooks/useRules';
 import { allMustAcceptAccepted, computeAcceptedRulesVersion, RulesAcceptance } from '@/components/RulesAcceptance';
@@ -9,12 +9,15 @@ import {
   useCreateSession,
   useCreateInstructorAvailability,
   useDeleteInstructorAvailability,
+  useDeleteSession,
   useMarkAttendance,
   useMarkPassed,
   useRegisterParticipant,
   useTrainingDepartments,
   useTrainingInstructorAvailability,
   useTrainingOverview,
+  useUpdateInstructorAvailability,
+  useUpdateSession,
 } from '@/hooks/useTraining';
 import { ErrorBanner, Loading } from './shared';
 import './TrainingMentorshipPage.css';
@@ -62,6 +65,14 @@ function formatDateTime(value) {
   return date.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', ' ·');
 }
 
+function toLocalDateTime(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const offset = date.getTimezoneOffset() * 60_000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+}
+
 function errorMessage(reason, fallback) {
   return reason instanceof Error ? reason.message : fallback;
 }
@@ -84,9 +95,16 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
   const markPassedMutation = useMarkPassed(token);
   const instructorAvailabilityQuery = useTrainingInstructorAvailability(token, canManage && !safety);
   const createInstructorAvailabilityMutation = useCreateInstructorAvailability(token);
+  const updateInstructorAvailabilityMutation = useUpdateInstructorAvailability(token);
   const deleteInstructorAvailabilityMutation = useDeleteInstructorAvailability(token);
+  const updateSessionMutation = useUpdateSession(token);
+  const deleteSessionMutation = useDeleteSession(token);
 
   const [selectedSessionId, setSelectedSessionId] = useState(null);
+  const [editSession, setEditSession] = useState(null);
+  const [editSessionError, setEditSessionError] = useState('');
+  const [sessionActionError, setSessionActionError] = useState('');
+  const [editingAvailabilityId, setEditingAvailabilityId] = useState(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [showAvailabilityModal, setShowAvailabilityModal] = useState(false);
   const [newSession, setNewSession] = useState(NEW_SESSION_DEFAULTS);
@@ -98,16 +116,17 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
   const [availabilityError, setAvailabilityError] = useState('');
 
   useEffect(() => {
-    if (!showCreateForm && !showAvailabilityModal) return undefined;
+    if (!showCreateForm && !showAvailabilityModal && !editSession) return undefined;
     const closeOnEscape = (event) => {
       if (event.key === 'Escape') {
         setShowCreateForm(false);
         setShowAvailabilityModal(false);
+        setEditSession(null);
       }
     };
     document.addEventListener('keydown', closeOnEscape);
     return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [showCreateForm, showAvailabilityModal]);
+  }, [showCreateForm, showAvailabilityModal, editSession]);
 
   const canBookMachine = roles.includes('ROLE_CNC_DOMAIN_OWNER') || roles.includes('ROLE_ADMINISTRATOR');
   const overview = overviewQuery.data;
@@ -195,6 +214,90 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
     }
   }
 
+  function openEditSession(session) {
+    setSessionActionError('');
+    setEditSessionError('');
+    setEditSession({
+      title: session.title,
+      facilitator: session.facilitator,
+      date: toLocalDateTime(session.date),
+      endsAt: toLocalDateTime(session.endsAt),
+      venue: session.venue,
+      capacity: String(session.capacity),
+      description: session.description ?? '',
+      fee: String(session.fee ?? 0),
+      studentFee: String(session.studentFee ?? 0),
+      publicFee: String(session.publicFee ?? 0),
+      track: session.track ?? 'OTHER',
+      modules: session.modules ?? '',
+      certificateTitle: session.certificateTitle ?? '',
+      safetyCourse: session.safetyCourse,
+    });
+  }
+
+  function setEditSessionField(field) {
+    return (event) => {
+      const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
+      setEditSession((prev) => ({ ...prev, [field]: value }));
+    };
+  }
+
+  async function submitEditSession(event) {
+    event.preventDefault();
+    if (!selectedSession || !editSession) return;
+    setEditSessionError('');
+    const capacity = Number(editSession.capacity);
+    if (!editSession.title.trim() || !editSession.facilitator.trim() || !editSession.date || !editSession.venue.trim()) {
+      setEditSessionError('Title, facilitator, date and venue are required.');
+      return;
+    }
+    if (!Number.isInteger(capacity) || capacity < 1) {
+      setEditSessionError('Capacity must be at least 1 seat.');
+      return;
+    }
+    if (editSession.endsAt && new Date(editSession.endsAt) <= new Date(editSession.date)) {
+      setEditSessionError('The end time must be after the start time.');
+      return;
+    }
+    try {
+      await updateSessionMutation.mutateAsync({
+        id: selectedSession.id,
+        body: {
+          title: editSession.title.trim(),
+          facilitator: editSession.facilitator.trim(),
+          date: new Date(editSession.date).toISOString(),
+          endsAt: editSession.endsAt ? new Date(editSession.endsAt).toISOString() : null,
+          capacity,
+          venue: editSession.venue.trim(),
+          description: editSession.description.trim() || null,
+          fee: Number(editSession.fee) || 0,
+          studentFee: Number(editSession.studentFee) || 0,
+          publicFee: Number(editSession.publicFee) || 0,
+          safetyCourse: editSession.safetyCourse,
+          track: editSession.track,
+          modules: editSession.modules.trim(),
+          certificateTitle: editSession.certificateTitle.trim() || null,
+          publish: true,
+        },
+      });
+      setEditSession(null);
+    } catch (reason) {
+      setEditSessionError(errorMessage(reason, 'Could not update the session.'));
+    }
+  }
+
+  async function removeSession() {
+    if (!selectedSession) return;
+    if (!window.confirm(`Delete session "${selectedSession.title}"? This cannot be undone.`)) return;
+    setSessionActionError('');
+    try {
+      await deleteSessionMutation.mutateAsync(selectedSession.id);
+      setSelectedSessionId(null);
+    } catch (reason) {
+      setSessionActionError(errorMessage(reason, 'Could not delete the session.'));
+    }
+  }
+
   async function runRosterAction(action) {
     setRosterError('');
     try {
@@ -204,14 +307,38 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
     }
   }
 
+  function editAvailability(window) {
+    setAvailabilityError('');
+    setEditingAvailabilityId(window.id);
+    setAvailabilityForm({
+      facilitator: window.facilitator,
+      dayOfWeek: window.dayOfWeek,
+      startsAt: window.startsAt,
+      endsAt: window.endsAt,
+      effectiveFrom: window.effectiveFrom,
+      effectiveTo: window.effectiveTo ?? '',
+    });
+  }
+
+  function cancelAvailabilityEdit() {
+    setEditingAvailabilityId(null);
+    setAvailabilityForm((current) => ({ ...AVAILABILITY_DEFAULTS, effectiveFrom: current.effectiveFrom }));
+  }
+
   async function submitAvailability(event) {
     event.preventDefault();
     setAvailabilityError('');
+    const body = {
+      ...availabilityForm,
+      effectiveTo: availabilityForm.effectiveTo || null,
+    };
     try {
-      await createInstructorAvailabilityMutation.mutateAsync({
-        ...availabilityForm,
-        effectiveTo: availabilityForm.effectiveTo || null,
-      });
+      if (editingAvailabilityId) {
+        await updateInstructorAvailabilityMutation.mutateAsync({ id: editingAvailabilityId, body });
+        setEditingAvailabilityId(null);
+      } else {
+        await createInstructorAvailabilityMutation.mutateAsync(body);
+      }
       setAvailabilityForm((current) => ({ ...AVAILABILITY_DEFAULTS, effectiveFrom: current.effectiveFrom }));
     } catch (reason) {
       setAvailabilityError(errorMessage(reason, 'Could not save instructor availability.'));
@@ -222,6 +349,10 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
     setAvailabilityError('');
     try {
       await deleteInstructorAvailabilityMutation.mutateAsync(id);
+      if (editingAvailabilityId === id) {
+        setEditingAvailabilityId(null);
+        setAvailabilityForm((current) => ({ ...AVAILABILITY_DEFAULTS, effectiveFrom: current.effectiveFrom }));
+      }
     } catch (reason) {
       setAvailabilityError(errorMessage(reason, 'Could not remove instructor availability.'));
     }
@@ -420,7 +551,7 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
                 <div className="training-form-section__heading">
                   <span><Clock3 size={16} aria-hidden="true" /></span>
                   <div>
-                    <h3 id="availability-form-heading">Add a weekly time window</h3>
+                    <h3 id="availability-form-heading">{editingAvailabilityId ? 'Edit weekly time window' : 'Add a weekly time window'}</h3>
                     <p>Choose an instructor, day and date range for their recurring availability.</p>
                   </div>
                 </div>
@@ -504,9 +635,20 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
                   {availabilityError && <p className="tx-field-error training-create-error" role="alert">{availabilityError}</p>}
                   <div className="training-availability-submit">
                     <p>Availability windows are used to prevent sessions being booked outside an instructor’s schedule.</p>
-                    <button type="submit" className="btn btn-primary" disabled={createInstructorAvailabilityMutation.isPending}>
-                      {createInstructorAvailabilityMutation.isPending ? 'Saving…' : 'Add availability'}
-                      {!createInstructorAvailabilityMutation.isPending && <Plus size={15} aria-hidden="true" />}
+                    {editingAvailabilityId && (
+                      <button type="button" className="btn btn-outline" onClick={cancelAvailabilityEdit}>
+                        Cancel edit
+                      </button>
+                    )}
+                    <button
+                      type="submit"
+                      className="btn btn-primary"
+                      disabled={createInstructorAvailabilityMutation.isPending || updateInstructorAvailabilityMutation.isPending}
+                    >
+                      {createInstructorAvailabilityMutation.isPending || updateInstructorAvailabilityMutation.isPending
+                        ? 'Saving…'
+                        : editingAvailabilityId ? 'Save availability' : 'Add availability'}
+                      {!createInstructorAvailabilityMutation.isPending && !updateInstructorAvailabilityMutation.isPending && <Plus size={15} aria-hidden="true" />}
                     </button>
                   </div>
                 </form>
@@ -538,6 +680,15 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
                             <td>{window.dayOfWeek} · {window.startsAt}–{window.endsAt}</td>
                             <td>{window.effectiveFrom}–{window.effectiveTo || 'ongoing'}</td>
                             <td>
+                              <button
+                                type="button"
+                                className="btn btn-outline"
+                                onClick={() => editAvailability(window)}
+                                disabled={deleteInstructorAvailabilityMutation.isPending}
+                                aria-label={`Edit ${window.facilitator} ${window.dayOfWeek} availability`}
+                              >
+                                Edit
+                              </button>
                               <button
                                 type="button"
                                 className="btn btn-outline"
@@ -696,6 +847,20 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
             )}
             {selectedSession.certificateTitle && <p className="live-note">Certificate awarded: {selectedSession.certificateTitle}</p>}
 
+            {canManage && (
+              <div className="ops-modal-actions">
+                <button type="button" className="btn btn-outline" onClick={() => openEditSession(selectedSession)}>
+                  <Pencil size={14} />Edit session
+                </button>
+                {selectedSession.participants.length === 0 && (
+                  <button type="button" className="btn btn-outline" onClick={removeSession} disabled={deleteSessionMutation.isPending}>
+                    <Trash2 size={14} />{deleteSessionMutation.isPending ? 'Deleting…' : 'Delete session'}
+                  </button>
+                )}
+              </div>
+            )}
+            {sessionActionError && <p className="tx-field-error" role="alert">{sessionActionError}</p>}
+
             {rosterError && <p className="tx-field-error" role="alert">{rosterError}</p>}
 
             <div>
@@ -832,6 +997,143 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
                 <p>Contact your department coordinator or an administrator to register for this session and have your pass recorded after completion.</p>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {editSession && selectedSession && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="training-edit-title"
+          className="training-create-overlay"
+          onClick={() => setEditSession(null)}
+        >
+          <div className="training-create-modal" onClick={(event) => event.stopPropagation()}>
+            <div className="training-create-header">
+              <div className="training-create-heading">
+                <span className="training-create-icon"><Pencil size={20} aria-hidden="true" /></span>
+                <div>
+                  <span className="training-create-eyebrow">TRAINING · SESSION</span>
+                  <h2 id="training-edit-title">Edit training session</h2>
+                  <p>Update the schedule, capacity and programme details.</p>
+                </div>
+              </div>
+              <button type="button" onClick={() => setEditSession(null)} className="training-create-close" aria-label="Close">
+                <X size={16} />
+              </button>
+            </div>
+            <form className="training-create-form" onSubmit={submitEditSession}>
+              <div className="training-create-body">
+                <div className="training-form-grid">
+                  <div className="training-form-field training-form-field--wide">
+                    <label htmlFor="edit-session-title" data-required="true">Title</label>
+                    <input id="edit-session-title" required maxLength={200} value={editSession.title} onChange={setEditSessionField('title')} />
+                  </div>
+                  <div className="training-form-field">
+                    <label htmlFor="edit-session-facilitator" data-required="true">Facilitator</label>
+                    <input id="edit-session-facilitator" required maxLength={200} value={editSession.facilitator} onChange={setEditSessionField('facilitator')} />
+                  </div>
+                  <div className="training-form-field">
+                    <label htmlFor="edit-session-capacity" data-required="true">Capacity</label>
+                    <input
+                      id="edit-session-capacity"
+                      type="number"
+                      min={Math.max(1, selectedSession.participants.length)}
+                      required
+                      value={editSession.capacity}
+                      onChange={setEditSessionField('capacity')}
+                    />
+                  </div>
+                  <div className="training-form-field">
+                    <label htmlFor="edit-session-date" data-required="true">Date & time</label>
+                    <input id="edit-session-date" type="datetime-local" required value={editSession.date} onChange={setEditSessionField('date')} />
+                  </div>
+                  <div className="training-form-field">
+                    <label htmlFor="edit-session-ends">Ends <small>Optional</small></label>
+                    <input id="edit-session-ends" type="datetime-local" min={editSession.date || undefined} value={editSession.endsAt} onChange={setEditSessionField('endsAt')} />
+                  </div>
+                  <div className="training-form-field training-form-field--wide">
+                    <label htmlFor="edit-session-venue" data-required="true">Venue</label>
+                    <input id="edit-session-venue" required maxLength={200} value={editSession.venue} onChange={setEditSessionField('venue')} />
+                  </div>
+                  <div className="training-form-field training-form-field--wide">
+                    <label htmlFor="edit-session-description">Description <small>Optional</small></label>
+                    <textarea id="edit-session-description" rows={2} maxLength={2000} value={editSession.description} onChange={setEditSessionField('description')} />
+                  </div>
+                  <div className="training-form-field">
+                    <label htmlFor="edit-session-track">Training track</label>
+                    <select id="edit-session-track" value={editSession.track} onChange={setEditSessionField('track')}>
+                      {TRACK_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    </select>
+                  </div>
+                  <div className="training-form-field">
+                    <label htmlFor="edit-session-student-fee">Student fee <small>UGX · 0 = free</small></label>
+                    <input
+                      id="edit-session-student-fee"
+                      type="number"
+                      min="0"
+                      value={editSession.studentFee}
+                      onChange={setEditSessionField('studentFee')}
+                      disabled={selectedSession.participants.length > 0}
+                    />
+                  </div>
+                  <div className="training-form-field">
+                    <label htmlFor="edit-session-public-fee">Public fee <small>UGX · 0 = free</small></label>
+                    <input
+                      id="edit-session-public-fee"
+                      type="number"
+                      min="0"
+                      value={editSession.publicFee}
+                      onChange={setEditSessionField('publicFee')}
+                      disabled={selectedSession.participants.length > 0}
+                    />
+                  </div>
+                  <div className="training-form-field">
+                    <label htmlFor="edit-session-fee">Standard fee <small>UGX · 0 = free</small></label>
+                    <input
+                      id="edit-session-fee"
+                      type="number"
+                      min="0"
+                      value={editSession.fee}
+                      onChange={setEditSessionField('fee')}
+                      disabled={selectedSession.participants.length > 0}
+                    />
+                  </div>
+                  <div className="training-form-field training-form-field--wide">
+                    <label htmlFor="edit-session-modules">Course modules <small>One per line</small></label>
+                    <textarea id="edit-session-modules" rows={3} maxLength={2000} value={editSession.modules} onChange={setEditSessionField('modules')} />
+                  </div>
+                  <div className="training-form-field training-form-field--wide">
+                    <label htmlFor="edit-session-certificate">Certificate title <small>Optional</small></label>
+                    <input id="edit-session-certificate" maxLength={200} value={editSession.certificateTitle} onChange={setEditSessionField('certificateTitle')} />
+                  </div>
+                </div>
+                <label className="training-safety-toggle">
+                  <input
+                    type="checkbox"
+                    checked={editSession.safetyCourse}
+                    onChange={setEditSessionField('safetyCourse')}
+                    disabled={selectedSession.participants.length > 0}
+                  />
+                  <span className="training-safety-toggle__icon"><ShieldCheck size={16} aria-hidden="true" /></span>
+                  <span><strong>Safety course</strong><small>Record a verified safety pass for each attendee.</small></span>
+                </label>
+                {selectedSession.participants.length > 0 && (
+                  <p className="live-note">Fees, safety status and capacity below the current roster cannot be changed once participants have registered.</p>
+                )}
+                {editSessionError && <p className="tx-field-error training-create-error" role="alert">{editSessionError}</p>}
+              </div>
+              <div className="training-create-footer">
+                <span><Clock3 size={14} aria-hidden="true" />Changes are visible to participants immediately.</span>
+                <div className="training-create-actions">
+                  <button type="button" className="btn btn-outline" onClick={() => setEditSession(null)}>Cancel</button>
+                  <button type="submit" className="btn btn-primary" disabled={updateSessionMutation.isPending}>
+                    {updateSessionMutation.isPending ? 'Saving…' : 'Save session'}
+                  </button>
+                </div>
+              </div>
+            </form>
           </div>
         </div>
       )}

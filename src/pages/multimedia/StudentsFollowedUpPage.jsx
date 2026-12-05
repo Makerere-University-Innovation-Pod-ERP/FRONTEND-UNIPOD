@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Activity, ArrowUpRight, CalendarDays, CheckCircle2, Plus, RefreshCw, User, UsersRound, X } from 'lucide-react';
+import { Activity, ArrowUpRight, CalendarDays, CheckCircle2, Plus, RefreshCw, Trash2, User, UsersRound, X } from 'lucide-react';
 import { PageHeroBanner } from '@/components/PageHeroBanner';
-import { useCreateFollowUp, useMentorshipFollowUps, useUpdateMentorshipFollowUp } from '@/hooks/useTraining';
+import { useCreateFollowUp, useDeleteMentorshipFollowUp, useMentorshipFollowUps, useUpdateMentorshipFollowUp } from '@/hooks/useTraining';
 import { ErrorBanner, Loading } from './shared';
 import './StudentsFollowedUpPage.css';
 
@@ -34,6 +34,7 @@ function statusTone(status) {
 export function StudentsFollowedUpPage({ token }) {
   const followUpsQuery = useMentorshipFollowUps(token);
   const updateFollowUp = useUpdateMentorshipFollowUp(token);
+  const deleteFollowUp = useDeleteMentorshipFollowUp(token);
   const createFollowUp = useCreateFollowUp(token);
   const [selectedId, setSelectedId] = useState(null);
   const [notesDraft, setNotesDraft] = useState('');
@@ -60,6 +61,18 @@ export function StudentsFollowedUpPage({ token }) {
       await updateFollowUp.mutateAsync({ id: selected.id, status, notes: notesDraft, version: selected.version });
     } catch (reason) {
       setDialogError(reason instanceof Error ? reason.message : 'Could not save the follow-up.');
+    }
+  }
+
+  async function removeFollowUp() {
+    if (!selected) return;
+    if (!window.confirm(`Delete the follow-up for ${selected.mentee}? This cannot be undone.`)) return;
+    setDialogError('');
+    try {
+      await deleteFollowUp.mutateAsync(selected.id);
+      setSelectedId(null);
+    } catch (reason) {
+      setDialogError(reason instanceof Error ? reason.message : 'Could not delete the follow-up.');
     }
   }
 
@@ -316,6 +329,9 @@ export function StudentsFollowedUpPage({ token }) {
 
             <div className="ops-modal-actions">
               <button type="button" className="btn btn-outline" onClick={() => setSelectedId(null)}>Close</button>
+              <button type="button" className="btn btn-outline" onClick={removeFollowUp} disabled={deleteFollowUp.isPending}>
+                <Trash2 size={14} />{deleteFollowUp.isPending ? 'Deleting…' : 'Delete follow-up'}
+              </button>
               <button type="button" className="btn btn-primary" onClick={() => save(selected.status)} disabled={updateFollowUp.isPending}>
                 {updateFollowUp.isPending ? 'Saving…' : 'Save notes'}
               </button>

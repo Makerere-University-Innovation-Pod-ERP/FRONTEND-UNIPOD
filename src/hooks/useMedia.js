@@ -37,6 +37,18 @@ export function useQuoteMediaRequest(token) {
   });
 }
 
+export function useCancelMediaRequest(token) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id) => mediaApi.cancelRequest(id, token),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: MEDIA_OVERVIEW_KEY });
+      queryClient.invalidateQueries({ queryKey: ['media', 'requests'] });
+    },
+  });
+}
+
 export function useUpdateMediaStatus(token) {
   const queryClient = useQueryClient();
 
