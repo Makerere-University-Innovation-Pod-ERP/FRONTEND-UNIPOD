@@ -45,7 +45,8 @@ function stageLabel(stage) {
   if (stage === 'DRAFT') return 'Draft';
   if (stage === 'SUBMITTED' || stage === 'AWAITING_INFORMATION') return 'Received';
   if (stage === 'FORWARDED' || stage === 'IN_FACT_FINDING') return 'Fact-finding';
-  if (stage === 'READY_FOR_REVIEW' || stage === 'IN_REVIEW' || stage === 'RESUBMITTED' || stage === 'IMPROVEMENT_REQUESTED') return 'Under review';
+  if (stage === 'RESUBMITTED') return 'Resubmitted';
+  if (stage === 'READY_FOR_REVIEW' || stage === 'IN_REVIEW' || stage === 'IMPROVEMENT_REQUESTED') return 'Under review';
   if (stage === 'COMPLETED' || stage === 'CONFIRMED_AS_PROJECT' || stage === 'AWAITING_PAYMENT' || stage === 'IN_PROGRESS') {
     return 'Decision';
   }
@@ -195,7 +196,7 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
             const state = index < currentIndex ? 'complete' : index === currentIndex ? 'current' : 'upcoming';
             return <li key={item} className={`step-${state}`}>
               <span>{state === 'complete' ? <Check size={12} /> : `0${index + 1}`}</span>
-              <b>{stageLabel(item)}</b>
+              <b>{stage === 'RESUBMITTED' && item === 'IN_REVIEW' ? 'Awaiting coordinator' : stageLabel(item)}</b>
             </li>;
           })}
         </ol>
@@ -291,6 +292,8 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
                 ? 'Ask reception to register this brief. Once it is a backend case, progress and information requests appear here.'
                 : openRequests.length
                   ? 'Answer the open request above. The receiving officer will see your reply in the local record.'
+                  : stage === 'RESUBMITTED'
+                    ? 'Your resubmitted brief is waiting for the Innovation Coordinator to review it. No action is needed until you receive an update.'
                   : 'No action is needed right now. Reception and the receiving department will contact you if anything else is required.'}</p>
             </div>
             <Link className="btn btn-outline" to="/submissions/new"><FileText size={14} />Submit another brief<ArrowRight size={14} /></Link>
