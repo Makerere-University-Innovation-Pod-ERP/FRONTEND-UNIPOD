@@ -693,6 +693,7 @@ export function BackendWorkspace({
                 to="/submissions/new"
                 className="top-register"
                 data-testid="link-register-top"
+                aria-label={isSubmitter ? 'Submit an idea' : 'Register submission'}
                 {...tooltipEvents((event) => showActionTooltip(
                   event,
                   isSubmitter ? 'Submit an idea' : 'Register submission',
@@ -700,7 +701,7 @@ export function BackendWorkspace({
                 ))}
               >
                 <span>{isSubmitter ? 'Submit an idea' : 'Register submission'}</span>
-                <span className="register-plus">+</span>
+                <span className="register-plus" aria-hidden="true">+</span>
               </Link>
             )}
           </div>
