@@ -7,6 +7,12 @@ import '../notifications.css';
 import './EquipmentLendingPage.css';
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
+const LOAN_MANAGER_ROLES = [
+  'ROLE_ADMINISTRATOR',
+  'ROLE_INNOVATION_COORDINATOR',
+  'ROLE_DEPARTMENT_COORDINATOR',
+  'ROLE_SECTOR_OFFICER',
+];
 const LOAN_FILTERS = [
   { key: 'ALL', label: 'All loans' },
   { key: 'PENDING', label: 'Pending' },
@@ -36,12 +42,13 @@ function isOverdue(loan) {
   return loan.status === 'OUT' && new Date(loan.endsAt) < new Date();
 }
 
-export function EquipmentLendingPage({ token }) {
+export function EquipmentLendingPage({ token, roles = [] }) {
   const bookingsQuery = useBookings(token);
   const facilitiesQuery = useFacilities(token);
   const createBooking = useCreateBooking(token);
   const decideAllocation = useDecideAllocation(token);
   const returnAllocation = useReturnAllocation(token);
+  const canManageLoans = roles.some((role) => LOAN_MANAGER_ROLES.includes(role));
 
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_LOAN_FORM);
@@ -187,9 +194,11 @@ export function EquipmentLendingPage({ token }) {
           </div>
           <div className="equipment-lending-hero-actions">
             <Link className="btn btn-outline" to="/multimedia/equipment"><ArrowLeft size={14} />Equipment register</Link>
-            <button type="button" className="btn btn-primary" onClick={() => { setFormError(''); setShowForm(true); }}>
-              <Plus size={15} />Request equipment loan
-            </button>
+            {canManageLoans && (
+              <button type="button" className="btn btn-primary" onClick={() => { setFormError(''); setShowForm(true); }}>
+                <Plus size={15} />Request equipment loan
+              </button>
+            )}
           </div>
         </div>
         <div className="inbox-hero-art" aria-hidden="true">
@@ -227,7 +236,7 @@ export function EquipmentLendingPage({ token }) {
         </article>
       </section>
 
-      {returnLoan && (
+      {returnLoan && canManageLoans && (
         <section className="live-panel tx-narrow equipment-loan-form-panel">
           <h3 className="tx-panel-title">Record return: {returnLoan.equipmentName} ({returnLoan.reference})</h3>
           <form className="tx-form" onSubmit={onCompleteReturn}>
@@ -251,7 +260,7 @@ export function EquipmentLendingPage({ token }) {
         </section>
       )}
 
-      {declineLoan && (
+      {declineLoan && canManageLoans && (
         <section className="live-panel tx-narrow equipment-loan-form-panel">
           <h3 className="tx-panel-title">Decline loan: {declineLoan.equipmentName} ({declineLoan.reference})</h3>
           <form className="tx-form" onSubmit={onDecline}>
@@ -267,7 +276,7 @@ export function EquipmentLendingPage({ token }) {
         </section>
       )}
 
-      {showForm && (
+      {showForm && canManageLoans && (
         <div
           className="equipment-loan-modal-overlay"
           role="dialog"
@@ -345,6 +354,9 @@ export function EquipmentLendingPage({ token }) {
             <p className="eyebrow">CHECKOUT ACTIVITY</p>
             <h2>Active & historical loans</h2>
             <p>Review request status, loan periods and return conditions.</p>
+            {!canManageLoans && (
+              <p className="field-note">Loan requests, approvals and returns are handled by coordinators and administrators.</p>
+            )}
           </div>
           <span className="equipment-loans-count">{filteredLoans.length} of {loans.length} loans</span>
         </div>
@@ -405,7 +417,7 @@ export function EquipmentLendingPage({ token }) {
                       </td>
                       <td><AllocationStatusBadge status={loan.status} overdue={overdue} /></td>
                       <td>
-                        {loan.status === 'PENDING' && (
+                        {loan.status === 'PENDING' && (canManageLoans ? (
                           <div className="tx-actions">
                             <button
                               type="button"
@@ -417,10 +429,10 @@ export function EquipmentLendingPage({ token }) {
                             </button>
                             <button type="button" className="btn btn-sm btn-outline" onClick={() => { setDeclineId(loan.id); setDeclineReason(''); }}><X size={14} />Decline</button>
                           </div>
-                        )}
-                        {loan.status === 'OUT' && (
+                        ) : <span className="live-note">Awaiting manager review</span>)}
+                        {loan.status === 'OUT' && (canManageLoans ? (
                           <button type="button" className="btn btn-sm btn-outline" onClick={() => setReturnId(loan.id)}><CheckCircle size={14} />Mark returned</button>
-                        )}
+                        ) : <span className="live-note">On loan</span>)}
                         {loan.status === 'REJECTED' && <span className="live-note">{loan.rejectionReason || 'Declined'}</span>}
                         {loan.status === 'RETURNED' && <span className="live-note">Closed</span>}
                       </td>
