@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeftRight, BellRing, Camera, LoaderCircle, MapPin, Search, Sparkles, TriangleAlert, Wrench, X } from 'lucide-react';
+import { ArrowLeftRight, BellRing, Camera, LoaderCircle, MapPin, Pencil, Plus, Search, Sparkles, Trash2, TriangleAlert, Wrench, X } from 'lucide-react';
 import {
+  useCreateEquipment,
+  useDeleteEquipment,
   useEquipmentFaultHistory,
   useEquipmentList,
   useReportEquipmentFault,
+  useUpdateEquipment,
   useUpdateEquipmentRepair,
 } from '@/hooks/useEquipment';
 import { EquipmentStateBadge, ErrorBanner, Loading, StatusDot } from './shared';
@@ -126,7 +129,14 @@ export function EquipmentListPage({ token, roles = [] }) {
   const faultHistoryQuery = useEquipmentFaultHistory(token, selectedEquipmentId);
   const reportFault = useReportEquipmentFault(token);
   const updateRepair = useUpdateEquipmentRepair(token);
+  const createEquipment = useCreateEquipment(token);
+  const updateEquipment = useUpdateEquipment(token);
+  const deleteEquipment = useDeleteEquipment(token);
+  const [equipmentForm, setEquipmentForm] = useState(null);
+  const [equipmentFormError, setEquipmentFormError] = useState('');
+  const [assetFailure, setAssetFailure] = useState(null);
   const faultReportCloseRef = useRef(null);
+  const equipmentFormCloseRef = useRef(null);
   const items = equipmentQuery.data ?? [];
   const availableUnits = items.reduce((total, item) => total + item.availableQuantity, 0);
   const totalUnits = items.reduce((total, item) => total + item.totalQuantity, 0);
@@ -155,6 +165,89 @@ export function EquipmentListPage({ token, roles = [] }) {
       if (previouslyFocused instanceof HTMLElement) previouslyFocused.focus();
     };
   }, [faultReportEquipmentId]);
+
+  useEffect(() => {
+    if (!equipmentForm) return undefined;
+    const previouslyFocused = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    equipmentFormCloseRef.current?.focus();
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setEquipmentForm(null);
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', closeOnEscape);
+      if (previouslyFocused instanceof HTMLElement) previouslyFocused.focus();
+    };
+  }, [equipmentForm]);
+
+  function openCreateEquipment() {
+    setEquipmentFormError('');
+    setEquipmentForm({ id: null, name: '', category: '', assetTag: '', totalQuantity: '1', location: '', note: '' });
+  }
+
+  function openEditEquipment(item) {
+    setEquipmentFormError('');
+    setEquipmentForm({
+      id: item.id,
+      name: item.name,
+      category: item.category ?? '',
+      assetTag: item.assetTag,
+      totalQuantity: String(item.totalQuantity),
+      location: item.location ?? '',
+      note: item.note ?? '',
+    });
+  }
+
+  function setEquipmentField(field) {
+    return (event) => setEquipmentForm((prev) => ({ ...prev, [field]: event.target.value }));
+  }
+
+  async function submitEquipmentForm(event) {
+    event.preventDefault();
+    if (!equipmentForm) return;
+    setEquipmentFormError('');
+    const totalQuantity = Number(equipmentForm.totalQuantity);
+    if (!equipmentForm.name.trim() || !equipmentForm.assetTag.trim()) {
+      setEquipmentFormError('Name and asset tag are required.');
+      return;
+    }
+    if (!Number.isInteger(totalQuantity) || totalQuantity < 1) {
+      setEquipmentFormError('Total quantity must be at least one.');
+      return;
+    }
+    const body = {
+      name: equipmentForm.name.trim(),
+      category: equipmentForm.category.trim(),
+      assetTag: equipmentForm.assetTag.trim(),
+      totalQuantity,
+      location: equipmentForm.location.trim(),
+      note: equipmentForm.note.trim(),
+    };
+    try {
+      if (equipmentForm.id) {
+        await updateEquipment.mutateAsync({ id: equipmentForm.id, body });
+      } else {
+        await createEquipment.mutateAsync(body);
+      }
+      setEquipmentForm(null);
+    } catch (reason) {
+      setEquipmentFormError(reason instanceof Error ? reason.message : 'Could not save this equipment.');
+    }
+  }
+
+  async function removeEquipment(item) {
+    if (!window.confirm(`Delete ${item.name} (${item.assetTag})? This cannot be undone.`)) return;
+    setAssetFailure(null);
+    try {
+      await deleteEquipment.mutateAsync(item.id);
+      if (selectedEquipmentId === item.id) setSelectedEquipmentId(null);
+    } catch (reason) {
+      setAssetFailure(reason);
+    }
+  }
 
   async function submitFaultReport(event) {
     event.preventDefault();
@@ -198,6 +291,11 @@ export function EquipmentListPage({ token, roles = [] }) {
             <span>{availableUnits} of {totalUnits} units ready to book</span>
           </div>
           <div className="equipment-hero-actions">
+            {canManageRepairs && (
+              <button type="button" className="btn btn-outline" onClick={openCreateEquipment}>
+                <Plus size={15} />Add asset
+              </button>
+            )}
             <Link className="btn btn-primary" to="/multimedia/equipment/lending">
               <ArrowLeftRight size={15} />Take equipment out
             </Link>
@@ -217,7 +315,7 @@ export function EquipmentListPage({ token, roles = [] }) {
       </section>
 
       <ErrorBanner
-        error={equipmentQuery.error || faultHistoryQuery.error || repairFailure || updateRepair.error || (!faultReportEquipmentId && faultReportFailure)}
+        error={equipmentQuery.error || faultHistoryQuery.error || repairFailure || updateRepair.error || assetFailure || (!faultReportEquipmentId && faultReportFailure)}
         fallback="Could not load or update equipment."
       />
       {faultReportNotice && (
@@ -342,6 +440,16 @@ export function EquipmentListPage({ token, roles = [] }) {
                             <TriangleAlert size={13} />Report fault
                           </button>
                         )}
+                        {canManageRepairs && (
+                          <>
+                            <button type="button" className="btn btn-sm btn-outline" onClick={() => openEditEquipment(item)}>
+                              <Pencil size={13} />Edit asset
+                            </button>
+                            <button type="button" className="tx-link-button" onClick={() => removeEquipment(item)} disabled={deleteEquipment.isPending}>
+                              <Trash2 size={13} />Delete asset
+                            </button>
+                          </>
+                        )}
                       </td>
                     </tr>
                   );
@@ -449,6 +557,64 @@ export function EquipmentListPage({ token, roles = [] }) {
                   Report fault
                 </button>
                 <button type="button" className="btn btn-outline" onClick={() => setFaultReportEquipmentId(null)}>Cancel</button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+
+      {equipmentForm && (
+        <div
+          className="equipment-fault-modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="equipment-form-modal-title"
+          onClick={() => setEquipmentForm(null)}
+        >
+          <section className="equipment-fault-modal" onClick={(event) => event.stopPropagation()}>
+            <div className="equipment-fault-modal-heading">
+              <div>
+                <p className="eyebrow">EQUIPMENT · REGISTER</p>
+                <h2 id="equipment-form-modal-title">{equipmentForm.id ? 'Edit equipment' : 'Add equipment'}</h2>
+                <p>Register a studio asset or update its stock and storage details.</p>
+              </div>
+              <button
+                ref={equipmentFormCloseRef}
+                type="button"
+                className="equipment-fault-modal-close"
+                aria-label="Close equipment form"
+                onClick={() => setEquipmentForm(null)}
+              >
+                <X size={17} />
+              </button>
+            </div>
+            <form className="tx-form equipment-fault-modal-form" onSubmit={submitEquipmentForm}>
+              <div className="form-grid">
+                <label className="form-field">Name*
+                  <input required value={equipmentForm.name} onChange={setEquipmentField('name')} />
+                </label>
+                <label className="form-field">Asset tag*
+                  <input required value={equipmentForm.assetTag} onChange={setEquipmentField('assetTag')} />
+                </label>
+                <label className="form-field">Category
+                  <input value={equipmentForm.category} onChange={setEquipmentField('category')} />
+                </label>
+                <label className="form-field">Total quantity*
+                  <input type="number" min="1" max="100000" required value={equipmentForm.totalQuantity} onChange={setEquipmentField('totalQuantity')} />
+                </label>
+                <label className="form-field">Location
+                  <input value={equipmentForm.location} onChange={setEquipmentField('location')} />
+                </label>
+                <label className="form-field">Note
+                  <textarea rows={2} value={equipmentForm.note} onChange={setEquipmentField('note')} />
+                </label>
+              </div>
+              {equipmentFormError && <p className="tx-field-error" role="alert">{equipmentFormError}</p>}
+              <div className="tx-actions">
+                <button type="submit" className="btn btn-primary" disabled={createEquipment.isPending || updateEquipment.isPending}>
+                  {createEquipment.isPending || updateEquipment.isPending ? 'Saving…' : equipmentForm.id ? 'Save changes' : 'Add equipment'}
+                </button>
+                <button type="button" className="btn btn-outline" onClick={() => setEquipmentForm(null)}>Cancel</button>
               </div>
             </form>
           </section>

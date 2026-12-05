@@ -61,6 +61,42 @@ export const contractsApi = {
     return eventContractSchema.parse(await request('/media/contracts', { method: 'POST', body, token, signal }));
   },
 
+  async get(id, token, signal) {
+    return eventContractSchema.parse(
+      await request(`/media/contracts/${encodeURIComponent(id)}`, { token, signal }),
+    );
+  },
+
+  async update(id, contract, token, signal) {
+    const body = {
+      client: contract.client,
+      event_name: contract.eventName,
+      event_date: contract.eventDate,
+      venue: contract.venue || null,
+      agreed_price: contract.agreedPrice,
+      currency: contract.currency || 'UGX',
+      milestone_payment_dates: contract.milestones?.length ? contract.milestones : null,
+      assigned_staff: contract.assignedStaff?.length ? contract.assignedStaff : null,
+      signed_contract_doc_id: contract.signedContractDocId || null,
+    };
+    return eventContractSchema.parse(
+      await request(`/media/contracts/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body,
+        token,
+        signal,
+      }),
+    );
+  },
+
+  async remove(id, token, signal) {
+    await request(`/media/contracts/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      token,
+      signal,
+    });
+  },
+
   async transition(id, status, signedContractDocId, token, signal) {
     return eventContractSchema.parse(
       await request(`/media/contracts/${encodeURIComponent(id)}/status`, {

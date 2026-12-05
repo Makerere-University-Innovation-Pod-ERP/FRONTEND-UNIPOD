@@ -24,6 +24,7 @@ export const mediaRequestSchema = z.object({
   date: z.string().optional(),
   description: z.string().optional(),
   payment: z.object({ status: mediaPaymentStatusSchema }).nullable().optional(),
+  invoiceId: z.string().nullable().optional(),
 });
 
 const mediaDeliveryRequestSchema = z.object({
@@ -87,6 +88,14 @@ export const mediaApi = {
       body: { status },
     });
     return mediaRequestSchema.parse(data);
+  },
+
+  async cancelRequest(id, token, signal) {
+    await request(`/operations/media/requests/${encodeURIComponent(id)}`, {
+      token,
+      signal,
+      method: 'DELETE',
+    });
   },
 
   async getQuoteOptions(token, signal) {

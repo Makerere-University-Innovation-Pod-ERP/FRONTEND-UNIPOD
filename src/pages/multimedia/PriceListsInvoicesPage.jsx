@@ -14,6 +14,8 @@ import {
   DollarSign,
   RefreshCw,
   Sparkles,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 import {
   useInvoicesOverview,
@@ -22,7 +24,10 @@ import {
   useReleaseReceipt,
   useDownloadPaymentProof,
   useDownloadInvoiceReceipt,
+  useCreatePriceListItem,
+  useRetirePriceListItem,
 } from '@/hooks/useInvoices';
+import { useTrainingDepartments } from '@/hooks/useTraining';
 import { PageGuide, usePageGuide } from '@/components/PageGuide';
 import { invoicesApi } from '@/services/invoices';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
@@ -54,6 +59,21 @@ const INVOICES_GUIDE_STEPS = [
 ];
 const INVOICES_GUIDE_LOADING_STEPS = INVOICES_GUIDE_STEPS.slice(0, 1);
 
+const PRICE_UNIT_OPTIONS = [
+  ['PER_SESSION', 'Per session'],
+  ['PER_ITEM', 'Per item'],
+  ['PER_HOUR', 'Per hour'],
+  ['PER_DAY', 'Per day'],
+];
+
+const emptyPriceForm = {
+  departmentId: '',
+  service: '',
+  unit: 'PER_SESSION',
+  priceUgx: '',
+  effectiveFrom: '',
+};
+
 function downloadBlob(file, filename) {
   const downloadUrl = URL.createObjectURL(file);
   const link = document.createElement('a');
@@ -78,12 +98,19 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
   const receiptMutation = useReleaseReceipt(token);
   const proofDownloadMutation = useDownloadPaymentProof(token);
   const receiptDownloadMutation = useDownloadInvoiceReceipt(token);
+  const { data: departments = [] } = useTrainingDepartments(token);
+  const createPriceItemMutation = useCreatePriceListItem(token);
+  const retirePriceItemMutation = useRetirePriceListItem(token);
 
   // Modal states
   const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [invoiceToVerify, setInvoiceToVerify] = useState(null);
   const [selectedPriceItem, setSelectedPriceItem] = useState(null);
   const [rejectionReason, setRejectionReason] = useState('');
+  const [showPriceForm, setShowPriceForm] = useState(false);
+  const [priceForm, setPriceForm] = useState(emptyPriceForm);
+  const [priceFormError, setPriceFormError] = useState('');
+  const [priceActionError, setPriceActionError] = useState('');
   const priceItemTriggerRef = useRef(null);
   const priceItemCloseButtonRef = useRef(null);
   const linkedInvoiceId = searchParams.get('invoice');
@@ -154,6 +181,46 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
       trigger?.focus();
     };
   }, [selectedPriceItem]);
+
+  const setPriceField = (field) => (event) => {
+    setPriceForm((current) => ({ ...current, [field]: event.target.value }));
+  };
+
+  const handleCreatePriceItem = async (event) => {
+    event.preventDefault();
+    setPriceFormError('');
+    const service = priceForm.service.trim();
+    const priceUgx = Number(priceForm.priceUgx);
+    if (!priceForm.departmentId || !service || priceForm.priceUgx === '' || !Number.isInteger(priceUgx) || priceUgx < 0) {
+      setPriceFormError('Choose a department, name the service and enter a whole-number price.');
+      return;
+    }
+    try {
+      await createPriceItemMutation.mutateAsync({
+        departmentId: priceForm.departmentId,
+        service,
+        unit: priceForm.unit,
+        priceUgx,
+        ...(priceForm.effectiveFrom ? { effectiveFrom: priceForm.effectiveFrom } : {}),
+      });
+      setPriceForm(emptyPriceForm);
+      setShowPriceForm(false);
+    } catch (mutationError) {
+      setPriceFormError(mutationError.message || 'Could not publish this rate.');
+    }
+  };
+
+  const handleRetirePriceItem = async () => {
+    if (!selectedPriceItem) return;
+    if (!window.confirm(`Retire “${selectedPriceItem.service}”? Existing invoices keep their history.`)) return;
+    setPriceActionError('');
+    try {
+      await retirePriceItemMutation.mutateAsync(selectedPriceItem.id);
+      setSelectedPriceItem(null);
+    } catch (mutationError) {
+      setPriceActionError(mutationError.message || 'Could not retire this rate.');
+    }
+  };
 
   // Handle Verify Confirmation
   const handleConfirmVerify = async (invoiceId) => {
@@ -412,9 +479,67 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
       <section aria-label="Price Lists and Invoices Management" className="invoices-bottom-grid">
         {/* Left: Authorised price list */}
         <div id="finance-price-list" className="invoices-panel-card">
-          <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--ink)', margin: '0 0 16px 0' }}>
-            Authorised price list
-          </h2>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', margin: '0 0 16px 0' }}>
+            <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--ink)', margin: 0 }}>
+              Authorised price list
+            </h2>
+            <button
+              type="button"
+              className="btn btn-outline"
+              onClick={() => {
+                setPriceFormError('');
+                setShowPriceForm((current) => !current);
+              }}
+            >
+              <Plus size={14} />{showPriceForm ? 'Close form' : 'Add rate'}
+            </button>
+          </div>
+
+          {showPriceForm && (
+            <form onSubmit={handleCreatePriceItem} style={{ display: 'grid', gap: '8px', marginBottom: '16px' }}>
+              <label style={{ fontSize: '12px', color: 'var(--muted)' }}>
+                Department
+                <select required value={priceForm.departmentId} onChange={setPriceField('departmentId')} style={{ width: '100%', marginTop: '4px', padding: '7px 8px' }}>
+                  <option value="">Select department</option>
+                  {departments.map((department) => (
+                    <option key={department.id} value={department.id}>{department.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label style={{ fontSize: '12px', color: 'var(--muted)' }}>
+                Service
+                <input required maxLength={200} value={priceForm.service} onChange={setPriceField('service')} style={{ width: '100%', marginTop: '4px', padding: '7px 8px' }} />
+              </label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                <label style={{ fontSize: '12px', color: 'var(--muted)' }}>
+                  Billing unit
+                  <select value={priceForm.unit} onChange={setPriceField('unit')} style={{ width: '100%', marginTop: '4px', padding: '7px 8px' }}>
+                    {PRICE_UNIT_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  </select>
+                </label>
+                <label style={{ fontSize: '12px', color: 'var(--muted)' }}>
+                  Price (UGX)
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    required
+                    value={priceForm.priceUgx}
+                    onChange={setPriceField('priceUgx')}
+                    style={{ width: '100%', marginTop: '4px', padding: '7px 8px' }}
+                  />
+                </label>
+              </div>
+              <label style={{ fontSize: '12px', color: 'var(--muted)' }}>
+                Effective from <span style={{ color: 'var(--muted)' }}>Optional</span>
+                <input type="date" value={priceForm.effectiveFrom} onChange={setPriceField('effectiveFrom')} style={{ width: '100%', marginTop: '4px', padding: '7px 8px' }} />
+              </label>
+              {priceFormError && <p className="tx-field-error" role="alert">{priceFormError}</p>}
+              <button type="submit" className="btn btn-primary" disabled={createPriceItemMutation.isPending}>
+                {createPriceItemMutation.isPending ? 'Publishing…' : 'Publish rate'}
+              </button>
+            </form>
+          )}
 
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             {priceList.length === 0 ? (
@@ -429,6 +554,7 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
                   className="price-list-row"
                   onClick={(event) => {
                     priceItemTriggerRef.current = event.currentTarget;
+                    setPriceActionError('');
                     setSelectedPriceItem(item);
                   }}
                   aria-label={`View details for ${item.service}, ${item.rate}, ${item.unit}`}
@@ -901,15 +1027,29 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
               </p>
             </div>
 
+            {priceActionError && <p className="tx-field-error" role="alert">{priceActionError}</p>}
+
             <footer className="invoices-price-dialog-footer">
               <span><CheckCircle size={15} /> Listed in the authorised finance schedule</span>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => setSelectedPriceItem(null)}
-              >
-                Done
-              </button>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                {(!selectedPriceItem.status || selectedPriceItem.status === 'ACTIVE') && (
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={handleRetirePriceItem}
+                    disabled={retirePriceItemMutation.isPending}
+                  >
+                    <Trash2 size={14} />{retirePriceItemMutation.isPending ? 'Retiring…' : 'Retire rate'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => setSelectedPriceItem(null)}
+                >
+                  Done
+                </button>
+              </div>
             </footer>
           </section>
         </div>

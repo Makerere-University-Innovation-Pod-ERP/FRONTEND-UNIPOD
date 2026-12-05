@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Activity, ArrowRight, ArrowUpRight, Calendar, Camera, FileText, Lock, MapPin, Sparkles, User, X } from 'lucide-react';
+import { Activity, ArrowRight, ArrowUpRight, Ban, Calendar, Camera, FileText, Lock, MapPin, Sparkles, User, X } from 'lucide-react';
 import {
+  useCancelMediaRequest,
   useMediaOverview,
   useMediaQuoteOptions,
   useQuoteMediaRequest,
@@ -45,6 +46,7 @@ export function MediaServicesPage({ token }) {
   const [searchParams] = useSearchParams();
   const updateStatus = useUpdateMediaStatus(token);
   const quoteRequest = useQuoteMediaRequest(token);
+  const cancelRequest = useCancelMediaRequest(token);
   const [selectedRequest, setSelectedRequest] = useState(null);
   const [activeStatus, setActiveStatus] = useState('ALL');
   const [showQuoteForm, setShowQuoteForm] = useState(false);
@@ -75,6 +77,14 @@ export function MediaServicesPage({ token }) {
         },
       },
     );
+  };
+
+  const handleCancelRequest = () => {
+    if (!selectedRequest) return;
+    if (!window.confirm(`Cancel the request "${selectedRequest.title}"? This cannot be undone.`)) return;
+    cancelRequest.mutate(selectedRequest.id, {
+      onSuccess: closeRequest,
+    });
   };
 
   const selectedStep = selectedRequest ? nextMediaStep(selectedRequest) : null;
@@ -297,6 +307,13 @@ export function MediaServicesPage({ token }) {
 
             <div className="ops-modal-actions">
               <button type="button" className="btn btn-outline" onClick={closeRequest}>Close</button>
+              {selectedRequest.status !== 'DELIVERED'
+                && selectedRequest.quotedPriceUgx == null
+                && !selectedRequest.invoiceId && (
+                  <button type="button" className="btn btn-outline" onClick={handleCancelRequest} disabled={cancelRequest.isPending}>
+                    <Ban size={14} />{cancelRequest.isPending ? 'Cancelling…' : 'Cancel request'}
+                  </button>
+                )}
               {selectedRequest.quotedPriceUgx == null && !showQuoteForm && (
                 <button type="button" className="btn btn-outline" onClick={() => setShowQuoteForm(true)}>
                   Create quote
@@ -352,6 +369,9 @@ export function MediaServicesPage({ token }) {
             )}
             {updateStatus.error && (
               <p className="live-note" style={{ marginTop: 8 }} role="alert">{updateStatus.error.message}</p>
+            )}
+            {cancelRequest.error && (
+              <p className="live-note" style={{ marginTop: 8 }} role="alert">{cancelRequest.error.message}</p>
             )}
           </div>
         </div>

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertTriangle, Building2, Calendar as CalendarIcon, CheckCircle2, CircleHelp, FileText, Handshake, Mail, Plus, RefreshCw, Search, Sparkles, User, X } from 'lucide-react';
+import { AlertTriangle, Building2, Calendar as CalendarIcon, CheckCircle2, CircleHelp, FileText, Handshake, Mail, Plus, RefreshCw, Search, Sparkles, Trash2, User, X } from 'lucide-react';
 import { Calendar as DateCalendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PageGuide, usePageGuide } from '@/components/PageGuide';
-import { useCreatePartner, usePartnersOverview, useRenewPartnerMOU } from '@/hooks/usePartners';
+import { useCreatePartner, useDeletePartner, usePartnersOverview, useRenewPartnerMOU } from '@/hooks/usePartners';
 import { normalizePartnerStatus } from '@/services/partners';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
 import '../notifications.css';
@@ -137,6 +137,7 @@ export function PartnersMousPage({ token, roles = [] }) {
   const [searchParams] = useSearchParams();
   const createPartnerMutation = useCreatePartner(token);
   const renewMutation = useRenewPartnerMOU(token);
+  const deletePartnerMutation = useDeletePartner(token);
   const [selectedPartner, setSelectedPartner] = useState(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isCreateDateOpen, setIsCreateDateOpen] = useState(false);
@@ -230,6 +231,14 @@ export function PartnersMousPage({ token, roles = [] }) {
         },
       },
     );
+  };
+
+  const deletePartner = () => {
+    if (!selectedPartner) return;
+    if (!window.confirm(`Delete partner ${selectedPartner.name}? This cannot be undone.`)) return;
+    deletePartnerMutation.mutate(selectedPartner.id, {
+      onSuccess: () => setSelectedPartner(null),
+    });
   };
 
   return (
@@ -610,6 +619,7 @@ export function PartnersMousPage({ token, roles = [] }) {
                       setRenewalFormAttempted(false);
                       setIsRenewalDateOpen(false);
                       renewMutation.reset();
+                      deletePartnerMutation.reset();
                     }}
                     style={{
                       borderBottom: isLast ? 'none' : '1px solid var(--border-soft)',
@@ -848,6 +858,27 @@ export function PartnersMousPage({ token, roles = [] }) {
                 </div>
               )}
             </div>
+
+            {canManagePartner && (
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '4px' }}>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={deletePartner}
+                  disabled={deletePartnerMutation.isPending}
+                >
+                  <Trash2 size={13} />
+                  {deletePartnerMutation.isPending ? 'Deleting…' : 'Delete partner'}
+                </button>
+              </div>
+            )}
+            {deletePartnerMutation.isError && (
+              <p className="api-error" role="alert">
+                {deletePartnerMutation.error instanceof Error
+                  ? deletePartnerMutation.error.message
+                  : 'Could not delete the partner.'}
+              </p>
+            )}
 
             {canManagePartner && normalizePartnerStatus(selectedPartner.status) !== 'Active' ? (
               <form

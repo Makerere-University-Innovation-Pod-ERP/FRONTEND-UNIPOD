@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Ban, CalendarDays, CheckCircle2, FileSignature, Play, Plus, Search, Sparkles, Trash2, X } from 'lucide-react';
-import { useContracts, useCreateContract, useTransitionContract } from '@/hooks/useContracts';
+import { ArrowUpRight, Ban, CalendarDays, CheckCircle2, FileSignature, Pencil, Play, Plus, Search, Sparkles, Trash2, X } from 'lucide-react';
+import { useContracts, useCreateContract, useDeleteContract, useTransitionContract, useUpdateContract } from '@/hooks/useContracts';
 import { CONTRACT_TRANSITIONS } from '@/services/contracts';
 import { ContractStatusBadge, ErrorBanner, Loading } from './shared';
 import '../notifications.css';
@@ -37,9 +37,12 @@ function milestoneText(milestone) {
 export function ContractsPage({ token }) {
   const contractsQuery = useContracts(token);
   const createContract = useCreateContract(token);
+  const updateContract = useUpdateContract(token);
+  const deleteContract = useDeleteContract(token);
   const transitionContract = useTransitionContract(token);
 
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [formError, setFormError] = useState('');
   const [selectedId, setSelectedId] = useState(null);
@@ -66,7 +69,7 @@ export function ContractsPage({ token }) {
     document.body.style.overflow = 'hidden';
     createCloseRef.current?.focus();
     const closeOnEscape = (event) => {
-      if (event.key === 'Escape') setShowCreateForm(false);
+      if (event.key === 'Escape') closeForm();
     };
     document.addEventListener('keydown', closeOnEscape);
     return () => {
@@ -75,6 +78,43 @@ export function ContractsPage({ token }) {
       if (previouslyFocused instanceof HTMLElement) previouslyFocused.focus();
     };
   }, [showCreateForm]);
+
+  function closeForm() {
+    setShowCreateForm(false);
+    setEditingId(null);
+    setForm(EMPTY_FORM);
+    setFormError('');
+  }
+
+  function openCreate() {
+    setForm(EMPTY_FORM);
+    setEditingId(null);
+    setFormError('');
+    setShowCreateForm(true);
+  }
+
+  function openEdit(contract) {
+    setForm({
+      client: contract.client,
+      eventName: contract.eventName,
+      eventDate: contract.eventDate,
+      venue: contract.venue ?? '',
+      agreedPrice: String(contract.agreedPrice ?? ''),
+      assignedStaff: contract.assignedStaff.join(', '),
+      milestones: contract.milestonePaymentDates.map((milestone) => (
+        typeof milestone === 'string'
+          ? { label: milestone, date: '', amount: '' }
+          : {
+            label: milestone.label ?? '',
+            date: milestone.date ?? '',
+            amount: milestone.amount == null ? '' : String(milestone.amount),
+          }
+      )),
+    });
+    setEditingId(contract.id);
+    setFormError('');
+    setShowCreateForm(true);
+  }
 
   function set(field) {
     return (event) => setForm((prev) => ({ ...prev, [field]: event.target.value }));
@@ -106,20 +146,44 @@ export function ContractsPage({ token }) {
       setFormError('Every payment milestone needs a date.');
       return;
     }
+    const payload = {
+      client: form.client.trim(),
+      eventName: form.eventName.trim(),
+      eventDate: form.eventDate,
+      venue: form.venue.trim(),
+      agreedPrice,
+      milestones,
+      assignedStaff: form.assignedStaff.split(',').map((name) => name.trim()).filter(Boolean),
+    };
     try {
-      await createContract.mutateAsync({
-        client: form.client.trim(),
-        eventName: form.eventName.trim(),
-        eventDate: form.eventDate,
-        venue: form.venue.trim(),
-        agreedPrice,
-        milestones,
-        assignedStaff: form.assignedStaff.split(',').map((name) => name.trim()).filter(Boolean),
-      });
-      setForm(EMPTY_FORM);
-      setShowCreateForm(false);
+      if (editingId) {
+        const current = contracts.find((contract) => contract.id === editingId);
+        await updateContract.mutateAsync({
+          id: editingId,
+          contract: {
+            ...payload,
+            currency: current?.currency ?? 'UGX',
+            signedContractDocId: current?.signedContractDocId ?? null,
+          },
+        });
+      } else {
+        await createContract.mutateAsync(payload);
+      }
+      closeForm();
     } catch (reason) {
-      setFormError(reason instanceof Error ? reason.message : 'Could not create the contract.');
+      setFormError(reason instanceof Error ? reason.message : `Could not ${editingId ? 'update' : 'create'} the contract.`);
+    }
+  }
+
+  async function removeContract() {
+    if (!selected) return;
+    if (!window.confirm(`Delete draft contract ${selected.code}? This cannot be undone.`)) return;
+    setDialogError('');
+    try {
+      await deleteContract.mutateAsync(selected.id);
+      setSelectedId(null);
+    } catch (reason) {
+      setDialogError(reason instanceof Error ? reason.message : 'Could not delete this contract.');
     }
   }
 
@@ -162,7 +226,7 @@ export function ContractsPage({ token }) {
             <span>{activeContracts} active · {contracts.length - activeContracts} closed</span>
           </div>
           <div className="contracts-hero-actions">
-            <button type="button" className="btn btn-primary" onClick={() => setShowCreateForm(true)}>
+            <button type="button" className="btn btn-primary" onClick={openCreate}>
               <Plus size={15} />New contract
             </button>
           </div>
@@ -189,21 +253,21 @@ export function ContractsPage({ token }) {
           aria-modal="true"
           aria-labelledby="contracts-create-title"
           aria-describedby="contracts-create-description"
-          onClick={() => setShowCreateForm(false)}
+          onClick={closeForm}
         >
           <section className="contracts-create-dialog" onClick={(event) => event.stopPropagation()}>
             <div className="contracts-form-heading">
               <div>
                 <p className="eyebrow">CONTRACT DETAILS</p>
-                <h2 id="contracts-create-title">New event-coverage contract</h2>
+                <h2 id="contracts-create-title">{editingId ? 'Edit event-coverage contract' : 'New event-coverage contract'}</h2>
                 <p id="contracts-create-description">Capture the client agreement and any scheduled payment milestones.</p>
               </div>
               <button
                 ref={createCloseRef}
                 type="button"
                 className="contracts-create-close"
-                aria-label="Close new contract"
-                onClick={() => setShowCreateForm(false)}
+                aria-label={editingId ? 'Close edit contract' : 'Close new contract'}
+                onClick={closeForm}
               >
                 <X size={17} />
               </button>
@@ -264,9 +328,11 @@ export function ContractsPage({ token }) {
 
               {formError && <p className="tx-field-error" role="alert">{formError}</p>}
               <div className="tx-actions">
-                <button type="button" className="btn btn-outline" onClick={() => setShowCreateForm(false)}>Cancel</button>
-                <button type="submit" className="btn btn-primary" disabled={createContract.isPending}>
-                  {createContract.isPending ? 'Creating…' : 'Create contract'}
+                <button type="button" className="btn btn-outline" onClick={closeForm}>Cancel</button>
+                <button type="submit" className="btn btn-primary" disabled={createContract.isPending || updateContract.isPending}>
+                  {createContract.isPending || updateContract.isPending
+                    ? 'Saving…'
+                    : editingId ? 'Save changes' : 'Create contract'}
                 </button>
               </div>
             </form>
@@ -405,6 +471,16 @@ export function ContractsPage({ token }) {
 
             <div className="ops-modal-actions">
               <button type="button" className="btn btn-outline" onClick={() => setSelectedId(null)}>Close</button>
+              {selected.status === 'DRAFT' && selected.invoiceIds.length === 0 && (
+                <>
+                  <button type="button" className="btn btn-outline" onClick={() => openEdit(selected)}>
+                    <Pencil size={14} />Edit contract
+                  </button>
+                  <button type="button" className="btn btn-outline" onClick={removeContract} disabled={deleteContract.isPending}>
+                    <Trash2 size={14} />{deleteContract.isPending ? 'Deleting…' : 'Delete contract'}
+                  </button>
+                </>
+              )}
               {CONTRACT_TRANSITIONS[selected.status].map((status) => {
                 const { label, icon: Icon, className } = TRANSITION_BUTTON[status];
                 return (

@@ -77,6 +77,37 @@ export function useInvoicesOverview(token) {
   });
 }
 
+export function usePriceListItems(token, filters = {}, enabled = true) {
+  return useQuery({
+    queryKey: ['finance', 'price-list', filters],
+    queryFn: ({ signal }) => invoicesApi.listPriceListItems(token, filters, signal),
+    enabled: Boolean(token) && enabled,
+    staleTime: 1000 * 60,
+  });
+}
+
+export function useCreatePriceListItem(token) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body) => invoicesApi.createPriceListItem(body, token),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['finance', 'invoices', 'overview'] });
+      queryClient.invalidateQueries({ queryKey: ['finance', 'price-list'] });
+    },
+  });
+}
+
+export function useRetirePriceListItem(token) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id) => invoicesApi.retirePriceListItem(id, token),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['finance', 'invoices', 'overview'] });
+      queryClient.invalidateQueries({ queryKey: ['finance', 'price-list'] });
+    },
+  });
+}
+
 export function useVerifyInvoice(token) {
   const queryClient = useQueryClient();
   return useMutation({

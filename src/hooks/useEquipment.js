@@ -12,6 +12,36 @@ export function useEquipmentList(token) {
   });
 }
 
+export function useCreateEquipment(token) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body) => equipmentApi.create(body, token),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: EQUIPMENT_KEY }),
+  });
+}
+
+export function useUpdateEquipment(token) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }) => equipmentApi.update(id, body, token),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(EQUIPMENT_KEY, (old) =>
+        (old ?? []).map((item) => (item.id === updated.id ? updated : item)));
+    },
+  });
+}
+
+export function useDeleteEquipment(token) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id) => equipmentApi.remove(id, token),
+    onSuccess: (_result, id) => {
+      queryClient.setQueryData(EQUIPMENT_KEY, (old) => (old ?? []).filter((item) => item.id !== id));
+      queryClient.removeQueries({ queryKey: equipmentFaultKey(id) });
+    },
+  });
+}
+
 export function useReportEquipmentFault(token) {
   const queryClient = useQueryClient();
   return useMutation({
