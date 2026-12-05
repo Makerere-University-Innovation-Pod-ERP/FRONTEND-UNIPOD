@@ -350,12 +350,12 @@ export function EquipmentLendingPage({ token, roles = [] }) {
 
       <section className="live-panel tx-table-panel">
         <div className="equipment-loans-heading">
-          <div>
+          <div className="equipment-loans-heading-copy">
             <p className="eyebrow">CHECKOUT ACTIVITY</p>
             <h2>Active & historical loans</h2>
-            <p>Review request status, loan periods and return conditions.</p>
+            <p className="equipment-loans-description">Review request status, loan periods and return conditions.</p>
             {!canManageLoans && (
-              <p className="field-note">Loan requests, approvals and returns are handled by coordinators and administrators.</p>
+              <p className="field-note equipment-loans-role-note">Loan requests, approvals and returns are handled by coordinators and administrators.</p>
             )}
           </div>
           <span className="equipment-loans-count">{filteredLoans.length} of {loans.length} loans</span>
