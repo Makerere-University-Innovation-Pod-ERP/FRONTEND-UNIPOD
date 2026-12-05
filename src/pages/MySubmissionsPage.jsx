@@ -7,6 +7,8 @@ import {
   LockKeyhole,
   Plus,
   Search,
+  ShieldCheck,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -15,6 +17,7 @@ import { formatDate, formatStage } from '@/lib/presentation';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
 import { useSubmitterCapabilities } from '@/hooks/useSubmitter';
+import './MySubmissionsPage.css';
 
 function isSubmitterCapabilities(value) {
   return value !== null
@@ -81,11 +84,11 @@ export function MySubmissionsPage({
 
   return (
     <div className="live-page page-enter my-submissions-page">
-      <div className="live-page-heading">
-        <div>
+      <section className="my-submissions-hero" aria-labelledby="my-submissions-title">
+        <div className="my-submissions-hero-copy">
           <p className="eyebrow">MY WORKSPACE · SUBMITTER HOME</p>
           <div className="my-submissions-title-row">
-            <h1>My submissions</h1>
+            <h1 id="my-submissions-title">My submissions</h1>
             {capabilities && (
               <TooltipProvider delayDuration={0}>
                 <Tooltip>
@@ -112,12 +115,38 @@ export function MySubmissionsPage({
               </TooltipProvider>
             )}
           </div>
-          <p>Track cases linked to your account. Your case records are read-only.</p>
+          <p className="my-submissions-hero-description">
+            Keep your briefs close, catch important updates, and see what needs your attention.
+          </p>
+          <div className="my-submissions-hero-actions">
+            <Link className="btn btn-primary my-submissions-hero-action" to="/submissions/new">
+              <Plus size={16} aria-hidden="true" />
+              Submit a brief
+            </Link>
+            <span className="my-submissions-hero-note">
+              <ShieldCheck size={15} aria-hidden="true" />
+              Your case records are read-only
+            </span>
+          </div>
         </div>
-        <div className="heading-actions">
-          <Link className="btn btn-primary" to="/submissions/new"><Plus size={16} />Submit a brief</Link>
+        <div className="my-submissions-hero-visual">
+          <img src="/login-hero.jpg" alt="" />
+          <div className="my-submissions-hero-image-shade" aria-hidden="true" />
+          <div className="my-submissions-hero-orbit" aria-hidden="true" />
+          <aside className="my-submissions-hero-stat" aria-label="Submission overview">
+            <span className="my-submissions-hero-stat-label">
+              <Sparkles size={13} aria-hidden="true" />
+              YOUR WORKSPACE
+            </span>
+            <strong>{result ? result.totalElements : '—'}</strong>
+            <span>{result?.totalElements === 1 ? 'brief in your workspace' : 'briefs in your workspace'}</span>
+          </aside>
+          <div className="my-submissions-hero-caption">
+            <span>MAKERERE UNIVERSITY · UNIPOD</span>
+            <p>Big ideas start<br />with a first brief.</p>
+          </div>
         </div>
-      </div>
+      </section>
       {error && <div className="api-error api-error-banner" role="alert"><CircleAlert size={17} />{error}</div>}
       <section className="my-submissions-panel">
           <div className="my-submissions-toolbar">

@@ -92,6 +92,8 @@ describe('MySubmissionsPage account capabilities', () => {
     );
 
     expect(await screen.findByRole('table', { name: 'Brief submissions' })).toBeInTheDocument();
+    expect(screen.getByText('2', { selector: 'strong' })).toBeInTheDocument();
+    expect(screen.getByText('briefs in your workspace')).toBeInTheDocument();
     expect(screen.getByText('Maternal Health Follow-up Platform')).toBeInTheDocument();
     expect(screen.queryByRole('tablist', { name: 'My submissions sections' })).not.toBeInTheDocument();
 
