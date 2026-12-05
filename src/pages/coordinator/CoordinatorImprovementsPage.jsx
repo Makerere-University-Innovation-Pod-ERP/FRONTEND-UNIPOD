@@ -20,6 +20,7 @@ import { formatDate } from '@/lib/presentation';
 import { calendarDaysUntil, deadlineLabel } from '@/lib/case-status';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
 import './coordinator.css';
+import './CoordinatorImprovementsPage.css';
 
 /**
  * Innovation Coordinator — ideas being improved (Assignment 2, page 3).
@@ -126,7 +127,7 @@ export function CoordinatorImprovementsPage({ token, onUnauthorized }) {
   const filtering = Boolean(term) || filterId !== 'all';
 
   return (
-    <div className="live-page page-enter">
+    <div className="live-page page-enter coordinator-improvements-page">
       <PageHeroBanner
         id="coordinator-improvements-title"
         className="coordinator-hero"
@@ -184,9 +185,9 @@ export function CoordinatorImprovementsPage({ token, onUnauthorized }) {
       ) : (
         <>
           <section className="live-metrics" aria-label="Improvement queue summary">
-            <Metric label="In this queue" value={cases.length} note="Awaiting an improved version" />
-            <Metric label="Ready to accept" value={readyCount} note="Submitter has responded" />
-            <Metric label="Overdue" value={overdueCount} note="Past the agreed date" />
+            <Metric label="In this queue" value={cases.length} note="Awaiting an improved version" tone="total" />
+            <Metric label="Ready to accept" value={readyCount} note="Submitter has responded" tone="ready" />
+            <Metric label="Overdue" value={overdueCount} note="Past the agreed date" tone="overdue" />
           </section>
 
           {acceptError && (
@@ -287,7 +288,7 @@ function ImprovementCard({ item, accepting, onAccept }) {
 
   return (
     <li>
-      <article className="coordinator-improvement">
+      <article className={`coordinator-improvement tone-${deadline.tone}${ready ? ' is-ready' : ''}`}>
         <div className="coordinator-improvement-main">
           <h2>{item.title}</h2>
           <p className="coordinator-improvement-ref">
@@ -338,9 +339,9 @@ function ImprovementCard({ item, accepting, onAccept }) {
   );
 }
 
-function Metric({ label, value, note }) {
+function Metric({ label, value, note, tone }) {
   return (
-    <article className="live-metric">
+    <article className={`live-metric coordinator-improvements-metric metric-${tone}`}>
       <p>{label}</p>
       <strong>{value}</strong>
       <small>{note}</small>

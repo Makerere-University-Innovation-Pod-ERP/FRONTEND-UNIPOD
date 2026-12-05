@@ -1,0 +1,481 @@
+/* ───────── Coordinator improvements page — everything below the hero ─────────
+ * Scoped to .coordinator-improvements-page so the other coordinator screens
+ * that share coordinator.css are untouched. Colours are theme tokens only,
+ * so light mode, prefers-color-scheme dark and [data-theme="dark"] all follow.
+ */
+
+.coordinator-improvements-page {
+  --ci-radius: 20px;
+  --ci-radius-sm: 12px;
+  --ci-ease: cubic-bezier(.22, 1, .36, 1);
+  --ci-field-border: color-mix(in srgb, var(--ink) 30%, var(--surface));
+  --ci-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent),
+    0 12px 32px -14px color-mix(in srgb, var(--ink) 16%, transparent);
+  --ci-shadow-hover: 0 2px 4px color-mix(in srgb, var(--ink) 5%, transparent),
+    0 20px 40px -18px color-mix(in srgb, var(--ink) 26%, transparent);
+}
+
+@keyframes ci-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ── Error banners ── */
+.coordinator-improvements-page .api-error-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 12px 14px 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--rose) 28%, var(--border-soft));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--rose-bg) 80%, var(--surface));
+  color: var(--rose);
+  font-size: 12px;
+  font-weight: 650;
+  animation: ci-rise .35s var(--ci-ease) both;
+}
+
+.coordinator-improvements-page .api-error-banner > span {
+  flex: 1;
+}
+
+.coordinator-improvements-page .api-error-banner .btn {
+  min-height: 34px;
+  gap: 6px;
+  border-color: color-mix(in srgb, var(--rose) 30%, var(--border));
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--rose);
+  font-size: 11px;
+}
+
+/* ── Summary metrics ── */
+.coordinator-improvements-page .live-metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.coordinator-improvements-page .coordinator-improvements-metric {
+  --metric-accent: var(--forest);
+  --metric-tint: var(--green-bg);
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-height: 0;
+  overflow: hidden;
+  padding: 20px 22px 20px 26px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--ci-radius);
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--metric-tint) 70%, transparent) 0%, transparent 55%),
+    var(--surface);
+  box-shadow: var(--ci-shadow);
+  transition: transform .25s var(--ci-ease), box-shadow .25s var(--ci-ease);
+  animation: ci-rise .45s var(--ci-ease) both;
+}
+
+.coordinator-improvements-page .coordinator-improvements-metric::before {
+  content: '';
+  position: absolute;
+  inset: 18px auto 18px 0;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: var(--metric-accent);
+}
+
+.coordinator-improvements-page .coordinator-improvements-metric:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--ci-shadow-hover);
+}
+
+.coordinator-improvements-page .coordinator-improvements-metric:nth-child(2) { animation-delay: .05s; }
+.coordinator-improvements-page .coordinator-improvements-metric:nth-child(3) { animation-delay: .1s; }
+
+.coordinator-improvements-page .metric-ready {
+  --metric-accent: var(--green);
+  --metric-tint: var(--green-bg);
+}
+
+.coordinator-improvements-page .metric-overdue {
+  --metric-accent: var(--rose);
+  --metric-tint: var(--rose-bg);
+}
+
+.coordinator-improvements-page .coordinator-improvements-metric p {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.coordinator-improvements-page .coordinator-improvements-metric strong {
+  color: var(--ink);
+  font: 600 38px/1 var(--font-serif);
+  letter-spacing: -.02em;
+}
+
+.coordinator-improvements-page .metric-overdue strong {
+  color: var(--rose);
+}
+
+.coordinator-improvements-page .coordinator-improvements-metric small {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* ── Queue panel ── */
+.coordinator-improvements-page #coordinator-improvement-queue {
+  padding: 22px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--ci-radius);
+  background: color-mix(in srgb, var(--surface-raised) 45%, var(--surface));
+  box-shadow: var(--ci-shadow);
+  animation: ci-rise .5s var(--ci-ease) .08s both;
+}
+
+/* Toolbar */
+.coordinator-improvements-page .coordinator-queue-toolbar {
+  gap: 14px;
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.coordinator-improvements-page .coordinator-search {
+  min-height: 46px;
+  padding: 0 8px 0 14px;
+  border: 1.5px solid var(--ci-field-border);
+  border-radius: 999px;
+  background: var(--surface);
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+
+.coordinator-improvements-page .coordinator-search:hover {
+  border-color: color-mix(in srgb, var(--forest) 45%, var(--ci-field-border));
+}
+
+.coordinator-improvements-page .coordinator-search:focus-within {
+  border-color: var(--forest);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--forest) 16%, transparent);
+}
+
+.coordinator-improvements-page .coordinator-search input {
+  height: 44px;
+  font-size: 13px;
+}
+
+.coordinator-improvements-page .coordinator-search-clear {
+  transition: background .15s ease, color .15s ease;
+}
+
+.coordinator-improvements-page .coordinator-search-clear:hover {
+  background: color-mix(in srgb, var(--rose-bg) 70%, var(--surface));
+  color: var(--rose);
+}
+
+/* Filters: segmented control */
+.coordinator-improvements-page .coordinator-queue-filters {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: var(--surface-raised);
+}
+
+.coordinator-improvements-page .coordinator-filter {
+  min-height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background .2s var(--ci-ease), color .2s var(--ci-ease), box-shadow .2s var(--ci-ease);
+}
+
+.coordinator-improvements-page .coordinator-filter:hover {
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  color: var(--ink);
+}
+
+.coordinator-improvements-page .coordinator-filter[aria-pressed='true'] {
+  background: var(--forest);
+  color: var(--surface);
+  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--forest) 60%, transparent);
+}
+
+.coordinator-improvements-page .coordinator-result-count {
+  display: inline-flex;
+  align-items: center;
+  margin: 0 0 14px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--green-bg);
+  color: var(--forest);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+
+/* ── Improvement cards ── */
+.coordinator-improvements-page .coordinator-improvement-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.coordinator-improvements-page .coordinator-improvement-list > li {
+  animation: ci-rise .45s var(--ci-ease) both;
+}
+
+.coordinator-improvements-page .coordinator-improvement-list > li:nth-child(2) { animation-delay: .04s; }
+.coordinator-improvements-page .coordinator-improvement-list > li:nth-child(3) { animation-delay: .08s; }
+.coordinator-improvements-page .coordinator-improvement-list > li:nth-child(n + 4) { animation-delay: .12s; }
+
+.coordinator-improvements-page .coordinator-improvement {
+  --card-accent: var(--border);
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 20px;
+  align-items: center;
+  padding: 20px 22px 20px 26px;
+  overflow: hidden;
+  border: 1px solid var(--border-soft);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent);
+  transition: transform .25s var(--ci-ease), box-shadow .25s var(--ci-ease), border-color .25s var(--ci-ease);
+}
+
+.coordinator-improvements-page .coordinator-improvement::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--card-accent);
+}
+
+.coordinator-improvements-page .coordinator-improvement:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--card-accent) 40%, var(--border-soft));
+  box-shadow: var(--ci-shadow-hover);
+}
+
+.coordinator-improvements-page .coordinator-improvement.tone-overdue { --card-accent: var(--rose); }
+.coordinator-improvements-page .coordinator-improvement.tone-attention { --card-accent: var(--amber); }
+.coordinator-improvements-page .coordinator-improvement.tone-neutral { --card-accent: var(--forest); }
+.coordinator-improvements-page .coordinator-improvement.is-ready { --card-accent: var(--green); }
+
+.coordinator-improvements-page .coordinator-improvement.is-ready {
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--green-bg) 55%, transparent) 0%, transparent 45%),
+    var(--surface);
+}
+
+.coordinator-improvements-page .coordinator-improvement-main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.coordinator-improvements-page .coordinator-improvement-main h2 {
+  margin: 0;
+  color: var(--ink);
+  font: 600 19px/1.3 var(--font-serif);
+  letter-spacing: -.015em;
+  overflow-wrap: anywhere;
+}
+
+.coordinator-improvements-page .coordinator-improvement-ref {
+  margin: 0;
+  color: var(--muted);
+  font: 500 11px/1.4 var(--font-mono);
+  letter-spacing: .02em;
+}
+
+.coordinator-improvements-page .coordinator-improvement-meta {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 0;
+}
+
+.coordinator-improvements-page .coordinator-improvement-meta > div {
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--ci-radius-sm);
+  background: var(--surface-raised);
+}
+
+.coordinator-improvements-page .coordinator-improvement-meta dt {
+  margin-bottom: 3px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+
+.coordinator-improvements-page .coordinator-improvement-meta dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.coordinator-improvements-page .coordinator-improvement-side {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 190px;
+}
+
+.coordinator-improvements-page .coordinator-improvement-side .btn {
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  border-radius: 999px;
+  font-size: 12px;
+  transition: transform .2s var(--ci-ease), box-shadow .2s var(--ci-ease), background .2s ease, border-color .2s ease;
+}
+
+.coordinator-improvements-page .coordinator-improvement-side .btn-primary:not(:disabled):hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--forest) 70%, transparent);
+}
+
+.coordinator-improvements-page .coordinator-improvement-side .btn-outline svg {
+  transition: transform .2s var(--ci-ease);
+}
+
+.coordinator-improvements-page .coordinator-improvement-side .btn-outline:hover svg {
+  transform: translateX(3px);
+}
+
+/* Deadline chip */
+.coordinator-improvements-page .coordinator-deadline {
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* ── Empty state ── */
+.coordinator-improvements-page .coordinator-empty-block {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 36px 20px;
+  border: 1.5px dashed var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  text-align: center;
+}
+
+.coordinator-improvements-page .coordinator-empty-block .live-empty {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.coordinator-improvements-page .coordinator-empty-block .btn {
+  border-radius: 999px;
+}
+
+/* ── Responsive ── */
+@media (max-width: 1100px) {
+  .coordinator-improvements-page .coordinator-improvement-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
+  .coordinator-improvements-page .coordinator-improvement {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .coordinator-improvements-page .coordinator-improvement-side {
+    min-width: 0;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .coordinator-improvements-page .coordinator-improvement-side .coordinator-deadline {
+    margin-right: auto;
+  }
+}
+
+@media (max-width: 720px) {
+  .coordinator-improvements-page .live-metrics {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .coordinator-improvements-page .coordinator-improvements-metric strong {
+    font-size: 32px;
+  }
+
+  .coordinator-improvements-page #coordinator-improvement-queue {
+    padding: 16px 14px;
+  }
+
+  .coordinator-improvements-page .coordinator-queue-filters {
+    display: flex;
+    width: 100%;
+  }
+
+  .coordinator-improvements-page .coordinator-filter {
+    flex: 1;
+    padding: 0 10px;
+  }
+}
+
+@media (max-width: 520px) {
+  .coordinator-improvements-page .coordinator-improvement {
+    padding: 16px 16px 16px 20px;
+  }
+
+  .coordinator-improvements-page .coordinator-improvement-meta {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .coordinator-improvements-page .coordinator-improvement-side {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .coordinator-improvements-page .coordinator-improvement-side .coordinator-deadline {
+    margin-right: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coordinator-improvements-page *,
+  .coordinator-improvements-page *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
