@@ -34,6 +34,7 @@ import { formatDate, formatStage } from '@/lib/presentation';
 import { coordinatorNextStep, reviewProgressLabel } from '@/lib/case-status';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
 import './coordinator.css';
+import './CoordinatorBriefPage.css';
 
 const QUEUE_FILTERS = [
   { id: 'all', label: 'All', stages: null },
@@ -142,7 +143,7 @@ export function CoordinatorBriefPage({ token, onUnauthorized }) {
   );
 
   return (
-    <div className="live-page page-enter">
+    <div className="live-page page-enter coordinator-brief-page">
       <PageHeroBanner
         id="coordinator-briefs-title"
         className="coordinator-hero"
