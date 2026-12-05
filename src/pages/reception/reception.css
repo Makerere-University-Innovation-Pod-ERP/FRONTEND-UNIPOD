@@ -260,3 +260,480 @@
     gap: 7px;
   }
 }
+
+/* ------------------------------------------------------------------
+ * Brief check page (/reception/briefs/:id) — sections below the hero.
+ * Scoped under .brief-check; uses only shared tokens so dark mode follows.
+ * ------------------------------------------------------------------ */
+.brief-check {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+  margin-top: 18px;
+}
+
+.brief-check > .brief-check-full {
+  grid-column: 1 / -1;
+}
+
+.brief-check .brief-check-card {
+  position: relative;
+  padding: 24px 26px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.brief-check .brief-check-card:hover {
+  border-color: color-mix(in srgb, var(--forest) 22%, var(--border));
+}
+
+.brief-check .live-panel-heading {
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.brief-check .live-panel-heading .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--green-bg);
+  color: var(--forest);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.brief-check .live-panel-heading h2 {
+  margin-top: 8px;
+}
+
+/* Brief details */
+.brief-check-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 20px;
+}
+
+.brief-check-facts > div {
+  min-width: 0;
+  padding: 13px 15px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-md);
+  background: var(--surface-raised);
+}
+
+.brief-check-facts dt {
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.brief-check-facts dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.brief-check-prose {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.brief-check-block {
+  padding: 16px 18px;
+  border-left: 3px solid var(--forest);
+  border-radius: var(--r-sm);
+  background: var(--surface-raised);
+}
+
+.brief-check-block h3,
+.brief-check-subheading {
+  margin: 0 0 8px;
+  color: var(--ink-soft);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.brief-check-block p {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.brief-check-docs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.brief-check-docs li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 11px 14px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
+.brief-check-docs li.is-missing {
+  border-color: color-mix(in srgb, var(--rose) 35%, var(--border-soft));
+  background: color-mix(in srgb, var(--rose-bg) 45%, var(--surface));
+}
+
+.brief-check-doc-name {
+  min-width: 0;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.brief-check-pill {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.brief-check-docs .is-attached .brief-check-pill {
+  background: var(--green-bg);
+  color: var(--green);
+}
+
+.brief-check-docs .is-missing .brief-check-pill {
+  background: var(--rose-bg);
+  color: var(--rose);
+}
+
+/* Open request notice */
+.brief-check .brief-check-notice {
+  border-color: color-mix(in srgb, var(--amber) 40%, var(--border));
+  background: color-mix(in srgb, var(--amber-bg) 55%, var(--surface));
+}
+
+.brief-check .brief-check-notice::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  border-radius: var(--r-lg) 0 0 var(--r-lg);
+  background: var(--amber);
+}
+
+.brief-check-notice-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: var(--amber);
+  font-size: 13px;
+}
+
+.brief-check-notice-title b {
+  color: var(--ink);
+}
+
+.brief-check-notice-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.brief-check-notice-items li {
+  padding: 5px 12px;
+  border: 1px solid color-mix(in srgb, var(--amber) 30%, transparent);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.brief-check-notice-note {
+  margin: 0 0 10px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.brief-check-notice small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* "Left reception" status */
+.brief-check .brief-check-left {
+  border-color: color-mix(in srgb, var(--green) 30%, var(--border));
+  background: color-mix(in srgb, var(--green-bg) 55%, var(--surface));
+}
+
+.brief-check-left p {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Forms */
+.brief-check-form {
+  display: grid;
+  gap: 8px;
+}
+
+.brief-check-form > label {
+  margin-top: 8px;
+  color: var(--ink-soft);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.brief-check-form select,
+.brief-check-form textarea,
+.brief-check-form input[type='date'] {
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.brief-check-form textarea {
+  resize: vertical;
+  line-height: 1.55;
+}
+
+.brief-check-form select:hover,
+.brief-check-form textarea:hover,
+.brief-check-form input[type='date']:hover {
+  border-color: color-mix(in srgb, var(--forest) 35%, var(--border));
+}
+
+.brief-check-form select:focus,
+.brief-check-form textarea:focus,
+.brief-check-form input[type='date']:focus {
+  outline: none;
+  border-color: var(--forest);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--forest) 18%, transparent);
+}
+
+.brief-check-checklist {
+  gap: 8px;
+}
+
+.brief-check-checklist legend {
+  margin-bottom: 10px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.brief-check .brief-check-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-sm);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.brief-check .brief-check-choice:hover {
+  border-color: color-mix(in srgb, var(--forest) 35%, var(--border));
+}
+
+.brief-check .brief-check-choice.is-checked {
+  border-color: color-mix(in srgb, var(--forest) 45%, var(--border));
+  background: var(--green-bg);
+}
+
+.brief-check .brief-check-choice input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  margin-top: 1px;
+}
+
+.brief-check .brief-check-choice:has(input:focus-visible) {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--forest) 22%, transparent);
+}
+
+.brief-check-status {
+  justify-self: start;
+  margin: 6px 0 4px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--amber-bg);
+  color: var(--amber);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.brief-check-status.is-ready {
+  background: var(--green-bg);
+  color: var(--green);
+}
+
+.brief-check-actions {
+  justify-content: flex-end;
+  margin-top: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.brief-check-missing:not(.is-open) .live-panel-heading {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+/* History timeline */
+.brief-check .brief-check-timeline li {
+  gap: 5px;
+  margin-left: 6px;
+  padding: 0 0 18px 22px;
+  border-left: 2px solid var(--border-soft);
+}
+
+.brief-check .brief-check-timeline li:last-child {
+  border-left-color: transparent;
+}
+
+.brief-check .brief-check-timeline .history-dot {
+  left: -7px;
+  top: 1px;
+  width: 12px;
+  height: 12px;
+  border: 3px solid var(--surface);
+  background: var(--forest);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--forest) 40%, transparent);
+}
+
+.brief-check .brief-check-timeline li:not(:first-child) .history-dot {
+  background: var(--muted);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.brief-check .brief-check-timeline b {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.brief-check .brief-check-timeline small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.brief-check .brief-check-timeline p {
+  margin-top: 4px;
+  padding: 9px 12px;
+  border-radius: var(--r-sm);
+  background: var(--surface-raised);
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+@media (max-width: 1100px) {
+  .brief-check-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
+  .brief-check {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .brief-check-prose {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 520px) {
+  .brief-check {
+    gap: 14px;
+  }
+
+  .brief-check .brief-check-card {
+    padding: 18px 16px;
+  }
+
+  .brief-check-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .brief-check-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brief-check .brief-check-card,
+  .brief-check .brief-check-choice,
+  .brief-check-form select,
+  .brief-check-form textarea,
+  .brief-check-form input[type='date'] {
+    transition: none;
+  }
+}
+
+/* Notes section: make the comment box clearly visible. */
+.brief-check .brief-check-form textarea#reception-comment {
+  width: 100%;
+  min-height: 96px;
+  border: 1.5px solid var(--mak-silver-500);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
+.brief-check .brief-check-form textarea#reception-comment:hover {
+  border-color: var(--mak-silver-700);
+}
+
+.brief-check .brief-check-form textarea#reception-comment:focus {
+  border-color: var(--forest);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--forest) 18%, transparent);
+}
+
+.brief-check .brief-check-form textarea#reception-comment[aria-invalid='true'] {
+  border-color: var(--mak-red-600);
+}
