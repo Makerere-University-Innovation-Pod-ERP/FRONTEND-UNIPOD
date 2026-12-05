@@ -3,6 +3,35 @@ import { ArrowRight, Calendar, ChevronRight, CircleAlert, ClipboardCheck, FileTe
 import { Link } from 'react-router-dom';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError, backendApi } from '@/services/backend-api';
+import { BLOCKING_BOOKING_STATUSES, bookingsApi } from '@/services/bookings';
+import { equipmentApi } from '@/services/equipment';
+
+const pipelineStages = [
+  ['SUBMITTED', 'Submitted'],
+  ['IN_FACT_FINDING', 'Fact-finding'],
+  ['READY_FOR_REVIEW', 'Ready for review'],
+  ['IN_REVIEW', 'In review'],
+  ['IMPROVEMENT_REQUESTED', 'Improvement requested'],
+  ['COMPLETED', 'Completed'],
+];
+
+function submissionTotal(response, filterLabel) {
+  if (!Number.isInteger(response?.totalElements) || response.totalElements < 0) {
+    throw new TypeError(`The ${filterLabel} submissions response must include a valid totalElements count.`);
+  }
+  return response.totalElements;
+}
+
+function todayInKampala() {
+  const dateParts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Kampala',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const date = Object.fromEntries(dateParts.map(({ type, value }) => [type, value]));
+  return `${date.year}-${date.month}-${date.day}`;
+}
 
 function DashboardSkeleton() {
   return (
@@ -117,11 +146,49 @@ export function LiveDashboard({
 
   const load = useCallback(async (signal) => {
     try {
-      const [data] = await Promise.all([
+      const currentDate = todayInKampala();
+      const [data, countResponses, equipment, facilities, todayBookings] = await Promise.all([
         backendApi.dashboard(token, signal),
-        backendApi.submissions(token, { size: 6 }, signal),
+        Promise.all([
+          ...pipelineStages.map(([stage]) => (
+            backendApi.submissions(token, { stage, size: 1 }, signal)
+          )),
+          backendApi.submissions(token, { category: 'student', size: 1 }, signal),
+          backendApi.submissions(token, { category: 'general', size: 1 }, signal),
+        ]),
+        equipmentApi.list(token, signal),
+        bookingsApi.facilities(token, signal),
+        Promise.all(BLOCKING_BOOKING_STATUSES.map((status) => (
+          bookingsApi.list({
+            date: currentDate,
+            status,
+            page: 0,
+            size: 1,
+          }, token, signal)
+        ))),
       ]);
-      setOverview(data);
+      const pipelineAtAGlance = Object.fromEntries(
+        pipelineStages.map(([stage], index) => [
+          stage,
+          submissionTotal(countResponses[index], `stage=${stage}`),
+        ]),
+      );
+      const studentSubmissions = submissionTotal(countResponses[6], 'category=student');
+      const generalSubmissions = submissionTotal(countResponses[7], 'category=general');
+      setOverview({
+        ...data,
+        totalSubmissions: data.totalBriefs ?? data.totalSubmissions ?? 0,
+        awaitingReviewCount: data.waitingForReview ?? data.awaitingReviewCount ?? data.awaitingActionCount ?? 0,
+        improvementRequestedCount: data.needingImprovement ?? pipelineAtAGlance.IMPROVEMENT_REQUESTED,
+        pipelineAtAGlance,
+        studentSubmissions,
+        generalSubmissions,
+        equipmentUnderRepair: equipment.filter((item) => (
+          ['FAULTY', 'UNDER_MAINTENANCE'].includes(item.state)
+        )).length,
+        bookingsToday: todayBookings.reduce((total, page) => total + page.totalElements, 0),
+        facilitiesFreeNow: facilities.filter((facility) => facility.status === 'AVAILABLE').length,
+      });
     } catch (reason) {
       if (reason instanceof ApiError && reason.status === 401) onUnauthorized();
       else if (!(reason instanceof DOMException && reason.name === 'AbortError')) {
@@ -138,23 +205,14 @@ export function LiveDashboard({
     return () => controller.abort();
   }, [load]);
 
-  const pipelineStages = [
-    ['SUBMITTED', 'Submitted'],
-    ['IN_FACT_FINDING', 'Fact-finding'],
-    ['READY_FOR_REVIEW', 'Ready for review'],
-    ['IN_REVIEW', 'In review'],
-    ['IMPROVEMENT_REQUESTED', 'Improvement requested'],
-    ['COMPLETED', 'Completed'],
-  ];
-  const operations = overview?.operations;
   const finance = overview?.finance;
   const needsAttention = overview?.needsAttention ?? [];
   const metrics = overview ? [
     { label: 'Total submissions', value: overview.totalSubmissions ?? 0, note: `${overview.studentSubmissions ?? 0} student · ${overview.generalSubmissions ?? 0} public`, variant: 'default', icon: Folder },
-    { label: 'Awaiting review', value: overview.awaitingReviewCount ?? overview.awaitingActionCount ?? 0, note: 'Fact-finding + forwarded', variant: 'default', icon: FileText },
-    { label: 'Improvement requested', value: pipelineAtAGlance.IMPROVEMENT_REQUESTED ?? 2, note: 'Constructive next steps open', variant: 'forest', icon: ClipboardCheck },
-    { label: 'Equipment under repair', value: operations?.equipmentUnderRepair ?? 2, note: 'Needs maintenance follow-up', variant: 'burgundy', icon: Wrench },
-    { label: 'Bookings today', value: operations?.bookingsToday ?? 2, note: `${operations?.facilitiesFreeNow ?? 3} facilities free now`, variant: 'default', icon: Calendar },
+    { label: 'Awaiting review', value: overview.awaitingReviewCount, note: 'Ready for review + in review', variant: 'default', icon: FileText },
+    { label: 'Improvement requested', value: overview.improvementRequestedCount, note: 'Constructive next steps open', variant: 'forest', icon: ClipboardCheck },
+    { label: 'Equipment under repair', value: overview.equipmentUnderRepair, note: 'Needs maintenance follow-up', variant: 'burgundy', icon: Wrench },
+    { label: 'Bookings today', value: overview.bookingsToday, note: `${overview.facilitiesFreeNow} facilities free now`, variant: 'default', icon: Calendar },
   ] : [];
 
   return (
@@ -210,8 +268,8 @@ export function LiveDashboard({
               </div>
               <div className="pipeline-panel-footer">
                 <div className="pipeline-legend" aria-label="Project types">
-                  <span><i className="pipeline-legend-blue" />7 student projects</span>
-                  <span><i className="pipeline-legend-gold" />5 general innovations</span>
+                  <span><i className="pipeline-legend-blue" />{overview.studentSubmissions ?? 0} student projects</span>
+                  <span><i className="pipeline-legend-gold" />{overview.generalSubmissions ?? 0} general innovations</span>
                 </div>
                 <Link to="/submissions" className="pipeline-configure-link">
                   Configure pathway <ArrowRight size={13} />
@@ -219,21 +277,15 @@ export function LiveDashboard({
               </div>
             </div>
             <div className="overview-panel-card">
-              <div style={{ marginBottom: '14px' }}><h2 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--dashboard-ink)', margin: '0 0 3px' }}>Needs attention</h2><p style={{ fontSize: '12px', color: 'var(--dashboard-muted)', margin: 0 }}>{needsAttention.length || 5} items with an open next step</p></div>
+              <div style={{ marginBottom: '14px' }}><h2 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--dashboard-ink)', margin: '0 0 3px' }}>Needs attention</h2><p style={{ fontSize: '12px', color: 'var(--dashboard-muted)', margin: 0 }}>{needsAttention.length} {needsAttention.length === 1 ? 'item' : 'items'} with an open next step</p></div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                {(needsAttention.length ? needsAttention : [
-                  { id: '1', title: 'Community Waste-to-Energy Initiative', reason: 'Assessment in progress' },
-                  { id: '2', title: 'Maternal Health Follow-up Platform', reason: 'Updated information requested' },
-                  { id: '3', title: 'Solar-Powered Cold Storage', reason: 'Awaiting sector response' },
-                  { id: '4', title: 'Accessible Market Price Bulletin', reason: 'Assessment in progress' },
-                  { id: '5', title: 'Inclusive Learning Audio Notes', reason: 'Updated information requested' },
-                ]).slice(0, 5).map((item, index) => (
+                {needsAttention.length ? needsAttention.slice(0, 5).map((item, index) => (
                   <Link to={item.id?.startsWith?.('na-') ? '/submissions' : item.id ? `/submissions/${item.id}` : '/submissions'} key={item.id} style={{ display: 'flex', alignItems: 'center', width: '100%', padding: '9px 10px', borderRadius: '10px', textDecoration: 'none', color: 'inherit' }}>
                     <span style={{ width: '26px', height: '26px', borderRadius: '50%', background: 'var(--dashboard-positive-bg)', color: 'var(--dashboard-positive)', fontSize: '11px', fontWeight: 700, display: 'grid', placeItems: 'center', flexShrink: 0, marginRight: '12px' }}>{String(index + 1).padStart(2, '0')}</span>
                     <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: 'block', fontSize: '13px', color: 'var(--dashboard-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.title}</b><small style={{ display: 'block', fontSize: '11px', color: 'var(--dashboard-muted)', marginTop: '2px' }}>{item.subtext || item.reason}</small></span>
                     <ChevronRight size={15} style={{ color: 'var(--dashboard-muted)', flexShrink: 0 }} />
                   </Link>
-                ))}
+                )) : <p role="status" style={{ fontSize: '12px', color: 'var(--dashboard-muted)', margin: '8px 10px' }}>No items currently need attention.</p>}
               </div>
             </div>
           </section>

@@ -160,6 +160,10 @@ export const backendApi = {
     request('/me/capabilities', { token, signal }),
   createSubmission: (token, body) =>
     request('/submissions', { token, body }),
+  createSubmissionDraft: (token, body) =>
+    request('/submissions/drafts', { token, body }),
+  updateSubmissionDraft: (token, id, body) =>
+    request(`/submissions/drafts/${encodeURIComponent(id)}`, { token, method: 'PATCH', body }),
   updateSubmission: (
     token,
     id,
@@ -237,11 +241,18 @@ export const backendApi = {
       token,
       body: { stage },
     }),
-  respondToRequest: (
-    token,
-    id,
-    body,
-  ) => request(`/submissions/${encodeURIComponent(id)}/reply`, { token, body }),
+  respondToInformationRequest: (token, id, formData) =>
+    request(`/submissions/${encodeURIComponent(id)}/respond-info`, {
+      token,
+      method: 'POST',
+      body: formData,
+    }),
+  submitImprovedVersion: (token, id, body) =>
+    request(`/cases/${encodeURIComponent(id)}/improved-version`, {
+      token,
+      method: 'POST',
+      body,
+    }),
   assignReviewer: (token, id, subject) =>
     request(`/submissions/${encodeURIComponent(id)}/reviewer`, {
       token,

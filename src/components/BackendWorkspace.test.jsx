@@ -207,10 +207,14 @@ describe('BackendWorkspace', () => {
     expect(await screen.findByText(target.title)).toBeInTheDocument();
   });
 
-  it('navigates to the notifications page when the bell is clicked', async () => {
+  it('opens a notifications dropdown without navigating when the bell is clicked', async () => {
     const user = userEvent.setup();
     renderShell();
     await user.click(screen.getByRole('button', { name: /notifications/i }));
-    expect(await screen.findByTestId('current-path')).toHaveTextContent('/notifications');
+    expect(await screen.findByRole('dialog', { name: 'Notifications' })).toBeInTheDocument();
+    expect(await screen.findByText('Fact-finding assessment needed')).toBeInTheDocument();
+    expect(screen.getByTestId('current-path')).toHaveTextContent('/');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Notifications' })).not.toBeInTheDocument();
   });
 });

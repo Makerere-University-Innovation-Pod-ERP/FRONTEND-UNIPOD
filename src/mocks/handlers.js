@@ -4,9 +4,12 @@ import { makeMockToken } from './jwt';
 import { notifications } from './fixtures/notifications';
 import {
   documentsBySubmission,
+  missingItemsBySubmission,
+  openRefinementRequestsBySubmission,
   sectors,
   submissions,
   toCaseFile,
+  versionHistoryBySubmission,
 } from './fixtures/submissions';
 import { receptionHandlers, receptionMockUsers, registeredMockUsers } from './reception-handlers';
 import { coordinatorHandlers, coordinatorMockUsers } from './coordinator-handlers';
@@ -871,13 +874,146 @@ export const handlers = [
       submissionId: params.id,
       name: formData.get('name') || (file instanceof File ? file.name : 'Uploaded file'),
       status: formData.get('status') ?? 'SUBMITTED',
-      fileReference: null,
+      fileReference: `mock-file-${params.id}-${Date.now()}`,
       originalFilename: file instanceof File ? file.name : null,
       createdBy: 'Mock account',
       createdAt: new Date().toISOString().slice(0, 10),
     };
     documentsBySubmission[params.id] = [...(documentsBySubmission[params.id] ?? []), document];
     return HttpResponse.json(document);
+  }),
+
+  http.post(`${API_BASE_URL}/submissions/:id/respond-info`, async ({ params, request }) => {
+    const item = findSubmissionItem(params.id);
+    if (!item) return new HttpResponse(null, { status: 404 });
+    if (item.stage !== 'AWAITING_INFORMATION') {
+      return HttpResponse.json({ detail: 'This brief is not awaiting information.' }, { status: 409 });
+    }
+    const formData = await request.formData();
+    const note = String(formData.get('note') ?? '').trim();
+    const files = formData.getAll('files').filter((file) => file instanceof File && file.size > 0);
+    const documentItemIds = formData.getAll('documentItemIds').map(String);
+    if (!note && files.length === 0) {
+      return HttpResponse.json({ detail: 'Provide a reply or upload a requested document.' }, { status: 400 });
+    }
+
+    const missingItems = missingItemsBySubmission[params.id] ?? [];
+    if (files.length !== documentItemIds.length) {
+      return HttpResponse.json({ detail: 'Choose a requested document item for each uploaded file.' }, { status: 400 });
+    }
+    for (let index = 0; index < files.length; index += 1) {
+      const missingItem = missingItems.find((candidate) => (
+        candidate.id === documentItemIds[index]
+        && candidate.kind === 'DOCUMENT'
+        && candidate.status === 'OPEN'
+      ));
+      if (!missingItem) {
+        return HttpResponse.json({ detail: 'The selected document request is no longer open.' }, { status: 409 });
+      }
+      const file = files[index];
+      documentsBySubmission[params.id] = [
+        ...(documentsBySubmission[params.id] ?? []),
+        {
+          id: `doc-${params.id}-${Date.now()}-${index}`,
+          submissionId: params.id,
+          name: missingItem.label,
+          status: 'SUBMITTED',
+          documentType: missingItem.documentType,
+          fileReference: `mock-file-${params.id}-${Date.now()}-${index}`,
+          originalFilename: file.name,
+          fileSize: file.size,
+          createdBy: 'Mock submitter',
+          createdAt: new Date().toISOString(),
+        },
+      ];
+      missingItem.status = 'RESOLVED';
+      missingItem.resolvedBy = item.submitterId ?? 'Mock submitter';
+      missingItem.resolvedAt = new Date().toISOString();
+      missingItem.resolutionNote = note || null;
+    }
+    if (note) {
+      for (const missingItem of missingItems) {
+        if (missingItem.kind === 'INFORMATION' && missingItem.status === 'OPEN') {
+          missingItem.status = 'RESOLVED';
+          missingItem.resolvedBy = item.submitterId ?? 'Mock submitter';
+          missingItem.resolvedAt = new Date().toISOString();
+          missingItem.resolutionNote = note;
+        }
+      }
+    }
+
+    item.stage = 'SUBMITTED';
+    item.updatedAt = new Date().toISOString().slice(0, 10);
+    item.version += 1;
+    return HttpResponse.json(item);
+  }),
+
+  http.post(`${API_BASE_URL}/cases/:id/improved-version`, async ({ params, request }) => {
+    const item = findSubmissionItem(params.id);
+    if (!item) return new HttpResponse(null, { status: 404 });
+    const refinementRequest = openRefinementRequestsBySubmission[params.id];
+    if (item.stage !== 'IMPROVEMENT_REQUESTED' || refinementRequest?.status !== 'OPEN') {
+      return HttpResponse.json({ detail: 'This brief is not awaiting an improved version.' }, { status: 409 });
+    }
+
+    const body = await request.json();
+    if (!String(body.note ?? '').trim()) {
+      return HttpResponse.json({ detail: 'Describe what changed in this version.' }, { status: 422 });
+    }
+
+    const previousVersion = {
+      version: item.version,
+      title: item.title,
+      purpose: item.purpose,
+      problemAddressed: item.problemAddressed,
+      expectedResult: item.expectedResult ?? null,
+      studentNumber: item.studentNumber ?? null,
+      programme: item.programme ?? null,
+      supervisor: item.supervisor ?? null,
+      serviceRequested: item.serviceRequested ?? null,
+      department: item.department ?? null,
+      preferredAt: item.preferredAt ?? null,
+      changedAt: item.updatedAt ? new Date(`${item.updatedAt}T00:00:00.000Z`).toISOString() : item.createdAt ?? null,
+      changeNote: null,
+    };
+    const history = (versionHistoryBySubmission[params.id] ??= []);
+    if (!history.some((version) => version.version === previousVersion.version)) {
+      history.push(previousVersion);
+    }
+    Object.assign(item, {
+      ...(body.title != null ? { title: body.title } : {}),
+      ...(body.purpose != null ? { purpose: body.purpose } : {}),
+      ...(body.problemAddressed != null ? { problemAddressed: body.problemAddressed } : {}),
+      ...(body.expectedResult != null ? { expectedResult: body.expectedResult } : {}),
+      ...(body.studentNumber != null ? { studentNumber: body.studentNumber } : {}),
+      ...(body.programme != null ? { programme: body.programme } : {}),
+      ...(body.supervisor != null ? { supervisor: body.supervisor } : {}),
+      ...(body.serviceRequested != null ? { serviceRequested: body.serviceRequested } : {}),
+      ...(body.department != null ? { department: body.department } : {}),
+      ...(body.preferredAt != null ? { preferredAt: body.preferredAt } : {}),
+    });
+    item.previousVersionSnapshot = previousVersion;
+    item.stage = 'RESUBMITTED';
+    item.updatedAt = new Date().toISOString().slice(0, 10);
+    item.version += 1;
+    history.push({
+      version: item.version,
+      title: item.title,
+      purpose: item.purpose,
+      problemAddressed: item.problemAddressed,
+      expectedResult: item.expectedResult ?? null,
+      studentNumber: item.studentNumber ?? null,
+      programme: item.programme ?? null,
+      supervisor: item.supervisor ?? null,
+      serviceRequested: item.serviceRequested ?? null,
+      department: item.department ?? null,
+      preferredAt: item.preferredAt ?? null,
+      changeNote: body.note.trim(),
+      changedAt: new Date().toISOString(),
+    });
+    refinementRequest.status = 'RESPONDED';
+    refinementRequest.respondedAt = new Date().toISOString();
+    return HttpResponse.json(item, { status: 201 });
   }),
 
   http.get(`${API_BASE_URL}/submissions/:id/documents/:documentId/file`, () =>
@@ -935,22 +1071,6 @@ export const handlers = [
       item.previousVersionSnapshot = { title: item.title, purpose: item.purpose, problemAddressed: item.problemAddressed };
     }
     item.stage = body.to_stage;
-    item.updatedAt = new Date().toISOString().slice(0, 10);
-    item.version += 1;
-    return HttpResponse.json(toCaseFile(item));
-  }),
-
-  http.post(`${API_BASE_URL}/submissions/:id/reply`, async ({ params, request }) => {
-    const item = submissions.find((submission) => submission.id === params.id);
-    if (!item) return new HttpResponse(null, { status: 404 });
-    const body = await request.json();
-    item.title = body.title ?? item.title;
-    item.purpose = body.purpose ?? item.purpose;
-    item.problemAddressed = body.problemAddressed ?? item.problemAddressed;
-    // RESUBMITTED, not straight back to IN_REVIEW: the real stage model has a
-    // resubmission re-checked by fact-finding before it returns to review
-    // (SRS 8.2, "Resubmitted -> Fact-finding; Under review").
-    item.stage = 'RESUBMITTED';
     item.updatedAt = new Date().toISOString().slice(0, 10);
     item.version += 1;
     return HttpResponse.json(toCaseFile(item));

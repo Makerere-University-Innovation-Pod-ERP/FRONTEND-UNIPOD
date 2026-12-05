@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { getBrief, saveBrief } from '@/lib/brief';
@@ -75,12 +75,12 @@ describe('SubmitterBriefPage', () => {
     expect(getBrief('local-brief-2')?.infoRequests[0].status).toBe('ANSWERED');
   });
 
-  it('loads a backend brief from the submitter-scoped endpoint', async () => {
-    vi.spyOn(backendApi, 'submitterSubmissionDetail').mockResolvedValue({
+  it('loads backend request details and links to the response form', async () => {
+    vi.spyOn(backendApi, 'caseFile').mockResolvedValue({
       submission: {
         id: 'IH-26029',
         code: 'IH-26029',
-        stage: 'SUBMITTED',
+        stage: 'AWAITING_INFORMATION',
         title: 'Campus solar map',
         category: 'student',
         purpose: 'Map solar potential',
@@ -92,6 +92,17 @@ describe('SubmitterBriefPage', () => {
         receivedAt: null,
         updatedAt: null,
       },
+      openRequests: [{
+        id: 'request-1',
+        kind: 'INFORMATION',
+        label: 'Pilot locations',
+        reason: 'Reception needs to understand the rollout.',
+        message: 'Name the first locations.',
+        dueAt: '2026-12-10T17:00:00.000Z',
+        requestedBy: 'Martha Akello',
+        status: 'OPEN',
+      }],
+      openRefinementRequest: null,
       documents: [],
     });
 
@@ -107,10 +118,99 @@ describe('SubmitterBriefPage', () => {
     );
 
     expect(await screen.findByText('Campus solar map')).toBeInTheDocument();
-    expect(backendApi.submitterSubmissionDetail).toHaveBeenCalledWith('test-token', 'IH-26029', expect.any(AbortSignal));
+    expect(await screen.findByText('Reception needs to understand the rollout.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /respond and send back/i })).toHaveAttribute('href', '/submissions/IH-26029/respond');
+    expect(backendApi.caseFile).toHaveBeenCalledWith('test-token', 'IH-26029', expect.any(AbortSignal));
+  });
+
+  it('shows project code, prior versions, safe activity, and downloadable documents', async () => {
+    const user = userEvent.setup();
+    const downloadDocument = vi.spyOn(backendApi, 'downloadDocument').mockResolvedValue(new Blob(['brief']));
+    vi.spyOn(backendApi, 'caseFile').mockResolvedValue({
+      reference: 'STU-2026-000001',
+      submission: {
+        id: 'IH-26030',
+        code: 'STU-2026-000001',
+        projectCode: 'PRJ-2026-004',
+        briefVersion: 2,
+        stage: 'CONFIRMED_AS_PROJECT',
+        title: 'Campus solar map',
+        category: 'student',
+        purpose: 'Map solar potential',
+        problemAddressed: 'No shared map exists',
+        expectedResult: 'A public solar map',
+        responsibleSectorName: null,
+        studentNumber: null,
+        programme: null,
+        supervisor: null,
+        receivedAt: '2026-11-01T10:00:00.000Z',
+        updatedAt: '2026-11-05T10:00:00.000Z',
+      },
+      openRequests: [],
+      openRefinementRequest: null,
+      documents: [{
+        id: 'document-1',
+        name: 'Project brief',
+        status: 'SUBMITTED',
+        fileReference: 'stored-file-1',
+        originalFilename: 'project-brief.pdf',
+        version: 1,
+        createdAt: '2026-11-01T10:00:00.000Z',
+      }],
+      versions: [{
+        version: 1,
+        title: 'Original solar map',
+        purpose: 'Map solar sites',
+        problemAddressed: 'No shared map exists',
+        expectedResult: 'A map',
+        changeNote: 'Initial submission',
+        changedAt: '2026-10-30T10:00:00.000Z',
+      }],
+      activity: {
+        availability: 'AVAILABLE',
+        items: [{
+          occurredAt: '2026-11-05T10:00:00.000Z',
+          actor: 'Innovation Coordinator',
+          action: 'PROJECT_CONFIRMED',
+          summary: 'The brief was confirmed as a project.',
+        }],
+      },
+      stageHistory: [{
+        id: 'history-1',
+        toStage: 'CONFIRMED_AS_PROJECT',
+        changedBy: 'Innovation Coordinator',
+        changedAt: '2026-11-05T10:00:00.000Z',
+        note: 'Internal reviewer comment must not be shown.',
+      }],
+    });
+    const createObjectURL = vi.fn(() => 'blob:project-brief');
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    render(
+      <MemoryRouter initialEntries={['/submissions/IH-26030']}>
+        <Routes>
+          <Route
+            path="/submissions/:id"
+            element={<SubmitterBriefPage session={SESSION} onUnauthorized={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('PRJ-2026-004')).toBeInTheDocument();
+    expect(screen.getByText('Original solar map')).toBeInTheDocument();
+    expect(screen.getByText('The brief was confirmed as a project.')).toBeInTheDocument();
+    expect(screen.queryByText('Internal reviewer comment must not be shown.')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Download project-brief.pdf' }));
+
+    await waitFor(() => expect(downloadDocument).toHaveBeenCalledWith('test-token', 'IH-26030', 'document-1'));
+    expect(createObjectURL).toHaveBeenCalled();
   });
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });

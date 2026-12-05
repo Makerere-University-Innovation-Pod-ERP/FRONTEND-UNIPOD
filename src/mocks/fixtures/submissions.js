@@ -19,7 +19,7 @@ export const sectors = [
 export const submissions = [
   { id: 'IH-26031', code: 'STU-2026-001', category: 'student', title: 'Smart Irrigation Monitoring System', purpose: 'Improve water efficiency for local growers.', problemAddressed: 'Manual irrigation schedules do not account for changing soil moisture.', registeredBy: 'Sarah Kintu', submitterId: 'lydia.n', receivingOfficer: 'Martha Akello', assignedReviewerSubject: 'Dr. Miriam Nsubuga', studentNumber: 'S24/1048', programme: 'BSc Agricultural Engineering', supervisor: 'Dr. Isaac Mugisha', recommendationLetterStatus: 'verified', responsibleSectorId: 'sec-1', responsibleSectorName: 'Technical Assessment', stage: 'IN_REVIEW', receivedAt: '2026-10-08', forwardedAt: '2026-10-17', createdAt: '2026-10-08', updatedAt: '2026-10-17', version: 3 },
   { id: 'IH-26030', code: null, category: 'general', title: 'Community Waste-to-Energy Initiative', purpose: 'Reduce landfill waste and create local energy.', problemAddressed: 'Markets lack a reliable pathway for organic waste.', registeredBy: 'Sarah Kintu', submitterId: null, receivingOfficer: 'Martha Akello', assignedReviewerSubject: null, studentNumber: null, programme: null, supervisor: null, recommendationLetterStatus: null, responsibleSectorId: null, responsibleSectorName: null, stage: 'IN_FACT_FINDING', receivedAt: '2026-10-07', forwardedAt: null, createdAt: '2026-10-07', updatedAt: '2026-10-16', version: 1 },
-  { id: 'IH-26029', code: 'STU-2026-002', category: 'student', title: 'Maternal Health Follow-up Platform', purpose: 'Improve continuity of postnatal care.', problemAddressed: 'Follow-up visits can be missed when records are fragmented.', registeredBy: 'Sarah Kintu', submitterId: 'brian.s', receivingOfficer: 'Martha Akello', assignedReviewerSubject: 'Dr. Miriam Nsubuga', studentNumber: 'S23/0872', programme: 'BSc Information Systems', supervisor: 'Ms. Joan Nakato', recommendationLetterStatus: 'submitted', responsibleSectorId: 'sec-3', responsibleSectorName: 'Academic Department', stage: 'IMPROVEMENT_REQUESTED', receivedAt: '2026-10-05', forwardedAt: '2026-10-11', createdAt: '2026-10-05', updatedAt: '2026-10-16', version: 2, previousVersionSnapshot: { title: 'Maternal Health Follow-up Platform', purpose: 'Improve continuity of postnatal care.', problemAddressed: 'Follow-up visits can be missed when records are fragmented.' } },
+  { id: 'IH-26029', code: 'STU-2026-002', category: 'student', title: 'Maternal Health Follow-up Platform', purpose: 'Improve continuity of postnatal care.', problemAddressed: 'Follow-up visits can be missed when records are fragmented.', expectedResult: 'Fewer missed postnatal follow-up visits.', registeredBy: 'Sarah Kintu', submitterId: 'brian.s', receivingOfficer: 'Martha Akello', assignedReviewerSubject: 'Dr. Miriam Nsubuga', studentNumber: 'S23/0872', programme: 'BSc Information Systems', supervisor: 'Ms. Joan Nakato', recommendationLetterStatus: 'submitted', responsibleSectorId: 'sec-3', responsibleSectorName: 'Academic Department', stage: 'IMPROVEMENT_REQUESTED', receivedAt: '2026-10-05', forwardedAt: '2026-10-11', createdAt: '2026-10-05', updatedAt: '2026-10-16', version: 2, previousVersionSnapshot: { title: 'Maternal Health Follow-up Platform', purpose: 'Improve continuity of postnatal care.', problemAddressed: 'Follow-up visits can be missed when records are fragmented.' } },
   { id: 'IH-26028', code: null, category: 'general', title: 'Solar-Powered Cold Storage', purpose: 'Extend shelf life and improve market access.', problemAddressed: 'Post-harvest losses rise where cold storage is unavailable.', registeredBy: 'Joseph Lwanga', submitterId: null, receivingOfficer: 'Martha Akello', assignedReviewerSubject: null, studentNumber: null, programme: null, supervisor: null, recommendationLetterStatus: null, responsibleSectorId: null, responsibleSectorName: null, stage: 'FORWARDED', receivedAt: '2026-10-03', forwardedAt: '2026-10-15', createdAt: '2026-10-03', updatedAt: '2026-10-15', version: 1 },
   { id: 'IH-26025', code: null, category: 'general', title: 'Accessible Market Price Bulletin', purpose: 'Support more informed selling decisions.', problemAddressed: 'Price updates are often delayed or inaccessible.', registeredBy: 'Joseph Lwanga', submitterId: null, receivingOfficer: 'Martha Akello', assignedReviewerSubject: null, studentNumber: null, programme: null, supervisor: null, recommendationLetterStatus: null, responsibleSectorId: null, responsibleSectorName: null, stage: 'IN_FACT_FINDING', receivedAt: '2026-09-27', forwardedAt: null, createdAt: '2026-09-27', updatedAt: '2026-10-13', version: 1 },
   { id: 'IH-26024', code: 'STU-2026-005', category: 'student', title: 'Low-cost Water Quality Alert', purpose: 'Make early water-quality concerns easier to flag.', problemAddressed: 'Routine testing is not always available close to source.', registeredBy: 'Sarah Kintu', submitterId: 'david.k', receivingOfficer: 'Martha Akello', assignedReviewerSubject: 'Dr. Miriam Nsubuga', studentNumber: 'S23/0926', programme: 'BSc Environmental Science', supervisor: 'Dr. Jane Kasaija', recommendationLetterStatus: 'verified', responsibleSectorId: 'sec-2', responsibleSectorName: 'Research & Innovation', stage: 'IN_REVIEW', receivedAt: '2026-09-24', forwardedAt: '2026-10-01', createdAt: '2026-09-24', updatedAt: '2026-10-12', version: 2 },
@@ -39,7 +39,7 @@ export const submissions = [
   // stages (AWAITING_INFORMATION, READY_FOR_REVIEW, RESUBMITTED,
   // CONFIRMED_AS_PROJECT, AWAITING_PAYMENT, CLOSED), added with the 2026-11-29
   // stage-model reconciliation so none of them is completely untested.
-  { id: 'IH-26033', code: null, category: 'general', title: 'Inclusive Learning Audio Notes', purpose: 'Turn lecture notes into audio for low-vision students.', problemAddressed: 'Printed notes are not accessible to every student.', registeredBy: 'Sarah Kintu', submitterId: null, receivingOfficer: 'Martha Akello', assignedReviewerSubject: null, studentNumber: null, programme: null, supervisor: null, recommendationLetterStatus: null, responsibleSectorId: null, responsibleSectorName: null, stage: 'AWAITING_INFORMATION', receivedAt: '2026-10-21', forwardedAt: null, createdAt: '2026-10-21', updatedAt: '2026-10-22', version: 1 },
+  { id: 'IH-26033', code: null, category: 'general', title: 'Inclusive Learning Audio Notes', purpose: 'Turn lecture notes into audio for low-vision students.', problemAddressed: 'Printed notes are not accessible to every student.', registeredBy: 'Sarah Kintu', submitterId: 'brian.s', receivingOfficer: 'Martha Akello', assignedReviewerSubject: null, studentNumber: null, programme: null, supervisor: null, recommendationLetterStatus: null, responsibleSectorId: null, responsibleSectorName: null, stage: 'AWAITING_INFORMATION', receivedAt: '2026-10-21', forwardedAt: null, createdAt: '2026-10-21', updatedAt: '2026-10-22', version: 1 },
   { id: 'IH-26034', code: 'STU-2026-009', category: 'student', title: 'Reusable Lab Materials Exchange', purpose: 'Match surplus lab materials between departments.', problemAddressed: 'Usable materials are discarded while other labs buy new stock.', registeredBy: 'Joseph Lwanga', submitterId: 'ruth.a', receivingOfficer: 'Martha Akello', assignedReviewerSubject: null, studentNumber: 'S23/1102', programme: 'BSc Chemistry', supervisor: 'Dr. Allan Byaruhanga', recommendationLetterStatus: 'verified', responsibleSectorId: 'sec-2', responsibleSectorName: 'Research & Innovation', stage: 'READY_FOR_REVIEW', receivedAt: '2026-10-19', forwardedAt: '2026-10-20', createdAt: '2026-10-19', updatedAt: '2026-10-23', version: 1 },
   { id: 'IH-26035', code: 'STU-2026-010', category: 'student', title: 'Campus Accessibility Mapping', purpose: 'Map step-free routes across campus.', problemAddressed: 'Wheelchair users have no reliable route information.', registeredBy: 'Sarah Kintu', submitterId: 'peter.k', receivingOfficer: 'Martha Akello', assignedReviewerSubject: 'Dr. Miriam Nsubuga', studentNumber: 'S22/0988', programme: 'BSc Geography', supervisor: 'Dr. Fiona Nambi', recommendationLetterStatus: 'verified', responsibleSectorId: 'sec-1', responsibleSectorName: 'Technical Assessment', stage: 'RESUBMITTED', receivedAt: '2026-10-12', forwardedAt: '2026-10-13', createdAt: '2026-10-12', updatedAt: '2026-10-24', version: 3, previousVersionSnapshot: { title: 'Campus Accessibility Mapping', purpose: 'Map step-free routes across campus.', problemAddressed: 'Wheelchair users have no reliable route information.' } },
   { id: 'IH-26036', code: 'GEN-2026-011', category: 'general', title: 'Reusable Harvest Crate Design', purpose: 'Cut post-harvest losses with a stackable crate.', problemAddressed: 'Current crates bruise produce in transit.', registeredBy: 'Joseph Lwanga', submitterId: null, receivingOfficer: 'Martha Akello', assignedReviewerSubject: null, studentNumber: null, programme: null, supervisor: null, recommendationLetterStatus: null, responsibleSectorId: 'sec-1', responsibleSectorName: 'Technical Assessment', stage: 'CONFIRMED_AS_PROJECT', receivedAt: '2026-10-09', forwardedAt: '2026-10-10', createdAt: '2026-10-09', updatedAt: '2026-10-25', version: 2 },
@@ -58,6 +58,66 @@ const stageHistoryFor = (submission) => [
 // here rather than on the submission record itself, since every submission
 // already carries one synthetic seed document from toCaseFile() below.
 export const documentsBySubmission = {};
+
+export const missingItemsBySubmission = {
+  'IH-26033': [
+    {
+      id: 'e2000000-0000-4000-8000-000000000001',
+      kind: 'INFORMATION',
+      label: 'Intended pilot sites',
+      note: null,
+      reason: 'Reception needs to know where the first trial will take place.',
+      dueAt: '2026-12-10T17:00:00.000Z',
+      message: 'Name the campus or community locations you plan to include.',
+      documentType: null,
+      status: 'OPEN',
+      requestedBy: 'Martha Akello',
+      requestedAt: '2026-12-01T10:00:00.000Z',
+      lastRemindedAt: null,
+      resolvedBy: null,
+      resolvedAt: null,
+      resolutionNote: null,
+    },
+    {
+      id: 'e2000000-0000-4000-8000-000000000002',
+      kind: 'DOCUMENT',
+      label: 'Supporting evidence',
+      note: null,
+      reason: 'Attach one sample audio note or an accessibility review.',
+      dueAt: '2026-12-10T17:00:00.000Z',
+      message: 'Upload a sample that demonstrates the proposed format.',
+      documentType: 'SUPPORTING_EVIDENCE',
+      status: 'OPEN',
+      requestedBy: 'Martha Akello',
+      requestedAt: '2026-12-01T10:00:00.000Z',
+      lastRemindedAt: null,
+      resolvedBy: null,
+      resolvedAt: null,
+      resolutionNote: null,
+    },
+  ],
+};
+
+export const openRefinementRequestsBySubmission = {
+  'IH-26029': {
+    id: 1,
+    briefId: 'IH-26029',
+    cycle: 1,
+    source: 'COORDINATOR',
+    guidanceNote: 'Clarify how the follow-up system will detect missed visits.',
+    dueDate: '2026-12-10',
+    status: 'OPEN',
+    requestedBy: 'Innovation Coordinator',
+    requestedAt: '2026-12-01T10:00:00.000Z',
+    respondedAt: null,
+    requestedChanges: [
+      'Explain how a missed visit is identified.',
+      'State how a community health worker follows up.',
+    ],
+  },
+};
+
+export const versionHistoryBySubmission = {};
 
 // The submitter-facing progress stepper is coarse (5 milestones) by design —
 // not every real stage gets its own slot. A stage with no slot of its own
@@ -81,6 +141,10 @@ export function toCaseFile(submission) {
     submission: { ...submission, responsibleSectorWhatsapp: sector?.whatsapp ?? null },
     currentStage: submission.stage,
     reference: submission.code,
+    openRequests: (missingItemsBySubmission[submission.id] ?? []).filter((item) => item.status === 'OPEN'),
+    openRefinementRequest: openRefinementRequestsBySubmission[submission.id]?.status === 'OPEN'
+      ? openRefinementRequestsBySubmission[submission.id]
+      : null,
     documents: [{
       id: `doc-${submission.id}`,
       submissionId: submission.id,
@@ -94,6 +158,17 @@ export function toCaseFile(submission) {
       createdAt: submission.createdAt,
     }, ...(documentsBySubmission[submission.id] ?? [])],
     stageHistory: stageHistoryFor(submission),
+    activity: {
+      availability: 'AVAILABLE',
+      items: stageHistoryFor(submission).map((entry) => ({
+        occurredAt: entry.changedAt,
+        actor: entry.changedBy,
+        action: 'STAGE_CHANGED',
+        summary: `Status changed to ${entry.toStage.replaceAll('_', ' ').toLowerCase()}.`,
+      })),
+    },
+    versions: (versionHistoryBySubmission[submission.id] ?? [])
+      .filter((version) => version.version < submission.version),
     stepper: STEPPER_STAGES.map((stage, index, stages) => {
       const stageIndex = stages.indexOf(submission.stage);
       const resolvedIndex = stageIndex === -1

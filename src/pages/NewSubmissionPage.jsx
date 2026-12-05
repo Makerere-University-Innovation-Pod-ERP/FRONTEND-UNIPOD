@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   ArrowRight,
@@ -63,6 +63,7 @@ function formatFileSize(bytes) {
 }
 
 const ACCEPTED_DOCUMENT_TYPES = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.rtf,.txt,.csv,.zip,.jpg,.jpeg,.png,.gif,.webp,.tif,.tiff,.svg,.dxf,.dwg,.stl';
+const MAX_SUBMISSION_FILE_SIZE = 15 * 1024 * 1024;
 
 function localDateMinimum() {
   const now = new Date();
@@ -128,12 +129,13 @@ export function NewSubmissionPage({
   const [documentFiles, setDocumentFiles] = useState({});
   const [previewFile, setPreviewFile] = useState(null);
   const [acceptedRuleIds, setAcceptedRuleIds] = useState([]);
+  const [pendingDraftRulesAcceptance, setPendingDraftRulesAcceptance] = useState(false);
   const [attemptedAdvance, setAttemptedAdvance] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  // Resuming a draft (PUT /submissions/{id}): draftId starts from the route
-  // once an existing draft has been saved under this session, subsequent
-  // saves PUT instead of POST. existingDocuments holds what GET
+  // Resuming a draft: draftId starts from the route once an existing draft
+  // has been saved under this session, subsequent saves PATCH instead of POST.
+  // existingDocuments holds what GET
   // /me/submissions/{id} already reports stored, since a <input type="file">
   // can never be refilled with a file the browser didn't just pick.
   const [draftId, setDraftId] = useState(editingId ?? null);
@@ -143,13 +145,34 @@ export function NewSubmissionPage({
   const [savingDraft, setSavingDraft] = useState(false);
 
   const rulesQuery = useRules(token);
+  const sectorsQuery = useQuery({
+    queryKey: ['sectors', 'filter-options'],
+    queryFn: ({ signal }) => backendApi.sectorFilterOptions(token, signal),
+    enabled: Boolean(token && category === 'service_request'),
+  });
+  const sectors = sectorsQuery.data ?? [];
+  const selectedDepartment = sectors.find((sector) => sector.name === department);
   const generalRules = useMemo(
     () => (rulesQuery.data ?? []).filter((rule) => rule.scope === 'GENERAL' && rule.published),
     [rulesQuery.data],
   );
+  const departmentRules = useMemo(
+    () => (category === 'service_request' && selectedDepartment
+      ? (rulesQuery.data ?? []).filter((rule) => (
+        rule.published && rule.scope === 'SECTOR' && rule.scopeId === selectedDepartment.id
+      ))
+      : []),
+    [category, rulesQuery.data, selectedDepartment?.id],
+  );
+  const submissionRules = useMemo(
+    () => [...generalRules, ...departmentRules],
+    [generalRules, departmentRules],
+  );
   // Fail closed: rules can only be "accepted" once they've actually loaded, so a slow or
   // failed fetch can't be mistaken for "there's nothing to accept" and silently wave the step through.
-  const rulesAccepted = rulesQuery.isSuccess && allMustAcceptAccepted(generalRules, acceptedRuleIds);
+  const rulesAccepted = rulesQuery.isSuccess
+    && (category !== 'service_request' || Boolean(selectedDepartment))
+    && allMustAcceptAccepted(submissionRules, acceptedRuleIds);
 
   const documentRequirements = useMemo(
     () => documentRequirementsFor(category, recommendationLetterStatus),
@@ -182,12 +205,7 @@ export function NewSubmissionPage({
         setProgramme(draft.programme ?? '');
         setSupervisor(draft.supervisor ?? '');
         setRecommendationLetterStatus(draft.recommendationLetterStatus ?? 'submitted');
-        // The version string can't be reversed into individual rule ids —
-        // a draft that already recorded an acceptance is treated as having
-        // accepted whichever must-accept rules are live now.
-        if (draft.acceptedRulesVersion) {
-          setAcceptedRuleIds(generalRules.filter((rule) => rule.mustAccept).map((rule) => rule.id));
-        }
+        setPendingDraftRulesAcceptance(Boolean(draft.acceptedRulesVersion));
         setExistingDocuments(caseFile.documents ?? []);
       })
       .catch((reason) => {
@@ -202,12 +220,33 @@ export function NewSubmissionPage({
     // happen once, not every time the (still-loading) rules list resolves.
   }, [editingId, token, isSubmitter, onUnauthorized]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    if (sectorsQuery.error instanceof ApiError && sectorsQuery.error.status === 401) onUnauthorized();
+  }, [sectorsQuery.error, onUnauthorized]);
+
+  useEffect(() => {
+    if (!pendingDraftRulesAcceptance || !rulesQuery.isSuccess) return;
+    if (category === 'service_request' && !sectorsQuery.isSuccess) return;
+    setAcceptedRuleIds(submissionRules.filter((rule) => rule.mustAccept).map((rule) => rule.id));
+    setPendingDraftRulesAcceptance(false);
+  }, [
+    pendingDraftRulesAcceptance,
+    rulesQuery.isSuccess,
+    rulesQuery.data,
+    sectorsQuery.isSuccess,
+    category,
+    selectedDepartment?.id,
+    submissionRules,
+  ]);
+
   const detailsValid = Boolean(
     title.trim() && purpose.trim() && problemAddressed.trim() &&
-    (category !== 'student' || (studentNumber.trim() && programme.trim())) &&
+    (category === 'service_request' || expectedResult.trim()) &&
+    (category !== 'student' || (studentNumber.trim() && programme.trim() && supervisor.trim())) &&
     (category !== 'service_request' || (
       serviceRequested.trim() &&
       serviceRequester &&
+      department.trim() &&
       expectedResult.trim() &&
       isFutureDateTime(preferredAt) &&
       submitterPhone.trim()
@@ -261,8 +300,9 @@ export function NewSubmissionPage({
       title: title.trim(),
       purpose: purpose.trim(),
       problemAddressed: problemAddressed.trim(),
+      expectedResult: expectedResult.trim(),
       acceptedRulesVersion: await computeAcceptedRulesVersion(
-        generalRules.filter((rule) => rule.mustAccept && acceptedRuleIds.includes(rule.id)),
+        submissionRules.filter((rule) => rule.mustAccept && acceptedRuleIds.includes(rule.id)),
       ),
       ...(!isSubmitter && submitterId.trim() ? { submitterId: submitterId.trim() } : {}),
       ...(category === 'student'
@@ -278,7 +318,6 @@ export function NewSubmissionPage({
             serviceRequested: serviceRequested.trim(),
             serviceRequester,
             ...(department.trim() ? { department: department.trim() } : {}),
-            expectedResult: expectedResult.trim(),
             ...(isFutureDateTime(preferredAt) ? { preferredAt: new Date(preferredAt).toISOString() } : {}),
             submitterPhone: submitterPhone.trim(),
           }
@@ -300,7 +339,7 @@ export function NewSubmissionPage({
   }
 
   // Drafts may be saved incomplete (§5.4) — no validation gate here. Stays
-  // on the page so the submitter can keep editing; a second save PUTs the
+  // on the page so the submitter can keep editing; a second save PATCHes the
   // same draft instead of creating another one.
   async function saveDraft() {
     setError('');
@@ -309,8 +348,8 @@ export function NewSubmissionPage({
     try {
       const body = await buildBody();
       const saved = draftId
-        ? await backendApi.updateSubmission(token, draftId, body)
-        : await backendApi.createSubmission(token, body);
+        ? await backendApi.updateSubmissionDraft(token, draftId, body)
+        : await backendApi.createSubmissionDraft(token, body);
       await uploadNewDocuments(saved.id);
       setDraftId(saved.id);
       setDraftNotice('Draft saved. You can come back to finish it any time from My Submissions.');
@@ -332,8 +371,12 @@ export function NewSubmissionPage({
     try {
       const body = await buildBody();
       const created = draftId
-        ? await backendApi.updateSubmission(token, draftId, body)
-        : await backendApi.createSubmission(token, body);
+        ? isSubmitter
+          ? await backendApi.updateSubmissionDraft(token, draftId, body)
+          : await backendApi.updateSubmission(token, draftId, body)
+        : isSubmitter
+          ? await backendApi.createSubmissionDraft(token, body)
+          : await backendApi.createSubmission(token, body);
       await uploadNewDocuments(created.id);
       const submission = isSubmitter
         ? await backendApi.submitSubmission(token, created.id)
@@ -442,6 +485,12 @@ export function NewSubmissionPage({
             <label className="form-field"><span className="submission-field-label">{category === 'service_request' ? 'Request title' : 'Project title'} <span className="submission-required-mark" aria-label="required">*</span></span><input required maxLength={240} value={title} onChange={(event) => setTitle(event.target.value)} placeholder={category === 'service_request' ? 'For example, prototype a solar dryer' : 'Give the project a clear, concise title'} /></label>
             <label className="form-field"><span className="submission-field-label">{category === 'service_request' ? 'What support do you need?' : 'Purpose'} <span className="submission-required-mark" aria-label="required">*</span></span><textarea required maxLength={5000} rows={3} value={purpose} onChange={(event) => setPurpose(event.target.value)} placeholder={category === 'service_request' ? 'Describe the service or expertise you are looking for.' : 'What does this project aim to achieve?'} /></label>
             <label className="form-field"><span className="submission-field-label">{category === 'service_request' ? 'Context or challenge' : 'Problem addressed'} <span className="submission-required-mark" aria-label="required">*</span></span><textarea required maxLength={5000} rows={3} value={problemAddressed} onChange={(event) => setProblemAddressed(event.target.value)} placeholder={category === 'service_request' ? 'What is the background, and what have you tried so far?' : 'What problem or need does it respond to?'} /></label>
+            {category !== 'service_request' && (
+              <label className="form-field">
+                <span className="submission-field-label">Expected result <span className="submission-required-mark" aria-label="required">*</span></span>
+                <textarea required maxLength={5000} rows={3} value={expectedResult} onChange={(event) => setExpectedResult(event.target.value)} placeholder="What result do you expect this project to achieve?" />
+              </label>
+            )}
             {!isSubmitter && <label className="form-field">Submitter ID <span className="field-note">Optional; use an existing account identifier when linking an account.</span><input maxLength={255} value={submitterId} readOnly={Boolean(onBehalfOf)} onChange={(event) => setSubmitterId(event.target.value)} /></label>}
             {category === 'service_request' && (
               <>
@@ -465,8 +514,16 @@ export function NewSubmissionPage({
                     </Select>
                   </label>
                   <label className="form-field">
-                    <span className="submission-field-label">Department or team <span className="field-note">Optional</span></span>
-                    <input maxLength={255} value={department} onChange={(event) => setDepartment(event.target.value)} placeholder="Leave blank if you’re unsure" />
+                    <span className="submission-field-label">Department or team <span className="submission-required-mark" aria-label="required">*</span></span>
+                    <Select value={department} onValueChange={setDepartment} disabled={sectorsQuery.isLoading || sectorsQuery.isError}>
+                      <SelectTrigger aria-label="Department or team" className="submission-form-select-trigger">
+                        <SelectValue placeholder={sectorsQuery.isLoading ? 'Loading departments…' : 'Choose a department'} />
+                      </SelectTrigger>
+                      <SelectContent className="submission-select-content submission-form-select-content" sideOffset={6}>
+                        {sectors.map((sector) => <SelectItem key={sector.id} value={sector.name}>{sector.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                    {sectorsQuery.isError && <p className="api-error" role="alert">Could not load departments. Try again before continuing.</p>}
                   </label>
                 </div>
                 <label className="form-field">
@@ -512,7 +569,10 @@ export function NewSubmissionPage({
                   <label className="form-field"><span className="submission-field-label">Programme <span className="submission-required-mark" aria-label="required">*</span></span><input required maxLength={200} value={programme} onChange={(event) => setProgramme(event.target.value)} /></label>
                 </div>
                 <div className={`form-grid ${!isSubmitter ? 'submission-supervisor-status-row' : ''}`}>
-                  {!isSubmitter && <label className="form-field"><span className="submission-field-label">Supervisor</span><span className="field-note">Optional; can be added later.</span><input maxLength={255} value={supervisor} onChange={(event) => setSupervisor(event.target.value)} /></label>}
+                  <label className="form-field">
+                    <span className="submission-field-label">Supervisor <span className="submission-required-mark" aria-label="required">*</span></span>
+                    <input required maxLength={255} value={supervisor} onChange={(event) => setSupervisor(event.target.value)} />
+                  </label>
                   <div className="form-field">
                     <span id="recommendation-letter-status-label">Recommendation letter status <span className="submission-required-mark" aria-label="required">*</span></span>
                     <Select value={recommendationLetterStatus} onValueChange={setRecommendationLetterStatus}>
@@ -540,7 +600,7 @@ export function NewSubmissionPage({
         {step === 2 && (
           <div className="form-section">
             <p className="submission-document-intro"><FileText size={17} />{category === 'service_request'
-              ? 'Add any supporting documents that will help the service team understand your request. This step is optional.'
+              ? 'Add any supporting documents that will help the service team understand your request (up to 15 MB per file). This step is optional.'
               : 'Upload each required file from your device. PDF, Office, image and common design files are supported (up to 15 MB per file).'}</p>
             {documentRequirements.map((requirement) => (
               <div className="form-field" key={requirement.id}>
@@ -559,8 +619,15 @@ export function NewSubmissionPage({
                     required={requirement.required}
                     aria-label={`Upload ${requirement.label}`}
                     onChange={(event) => {
-                      setDocumentFile(requirement.id, event.target.files?.[0]);
+                      const file = event.target.files?.[0];
                       event.target.value = '';
+                      setError('');
+                      if (file && file.size > MAX_SUBMISSION_FILE_SIZE) {
+                        setDocumentFile(requirement.id, null);
+                        setError(`${file.name} is larger than the 15 MB per-file limit.`);
+                        return;
+                      }
+                      setDocumentFile(requirement.id, file);
                     }}
                   />
                   <span className="submission-upload-icon"><Upload size={17} /></span>
@@ -590,11 +657,14 @@ export function NewSubmissionPage({
 
         {step === 3 && (
           <div className="form-section">
-            {rulesQuery.isLoading && <p className="field-note">Loading the department rules…</p>}
+            {(rulesQuery.isLoading || (category === 'service_request' && sectorsQuery.isLoading)) && <p className="field-note">Loading the department rules…</p>}
             {rulesQuery.isError && (
               <div className="api-error api-error-banner" role="alert">Could not load the department rules. Try again before continuing.</div>
             )}
-            {rulesQuery.isSuccess && <RulesAcceptance rules={generalRules} value={acceptedRuleIds} onChange={setAcceptedRuleIds} />}
+            {category === 'service_request' && sectorsQuery.isError && (
+              <div className="api-error api-error-banner" role="alert">Could not load department rules. Try again before continuing.</div>
+            )}
+            {rulesQuery.isSuccess && <RulesAcceptance rules={submissionRules} value={acceptedRuleIds} onChange={setAcceptedRuleIds} />}
             {attemptedAdvance && !rulesAccepted && <p className="api-error" role="alert">You must accept the rules before continuing.</p>}
           </div>
         )}
@@ -606,16 +676,16 @@ export function NewSubmissionPage({
               <SummaryField label="Title" value={title} />
               <SummaryField label="Purpose" value={purpose} />
               <SummaryField label="Problem addressed" value={problemAddressed} />
+              <SummaryField label="Expected result" value={expectedResult} />
               {category === 'service_request' && <>
                 <SummaryField label="Service needed" value={serviceRequested} />
                 <SummaryField label="Requester type" value={serviceRequester} />
                 {department.trim() && <SummaryField label="Department or team" value={department} />}
-                <SummaryField label="Expected result" value={expectedResult} />
                 <SummaryField label="Preferred date and time" value={preferredAt ? new Date(preferredAt).toLocaleString() : ''} />
                 <SummaryField label="Contact phone" value={submitterPhone} />
               </>}
               {category === 'student' && <SummaryField label="Student number / programme" value={`${studentNumber} · ${programme}`} />}
-              {category === 'student' && !isSubmitter && supervisor.trim() && <SummaryField label="Supervisor" value={supervisor} />}
+              {category === 'student' && <SummaryField label="Supervisor" value={supervisor} />}
               <SummaryField
                 label="Documents"
                 value={documentRequirements.map((requirement) => `${requirement.label}: ${documentFiles[requirement.id]?.name || 'not provided'}`).join('; ')}

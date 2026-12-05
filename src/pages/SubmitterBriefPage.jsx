@@ -5,6 +5,7 @@ import {
   Check,
   CircleAlert,
   ClipboardList,
+  Download,
   FileText,
   LoaderCircle,
   MessageSquare,
@@ -58,6 +59,7 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
   const [brief, setBrief] = useState(() => getBrief(id));
   const [current, setCurrent] = useState(null);
   const [backendDocuments, setBackendDocuments] = useState([]);
+  const [downloadingDocumentId, setDownloadingDocumentId] = useState(null);
   const [loading, setLoading] = useState(() => Boolean(id) && !id.startsWith('local-'));
   const [error, setError] = useState('');
   const localOnly = id.startsWith('local-') || Boolean(brief?.localOnly);
@@ -66,17 +68,13 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
     if (!id || id.startsWith('local-')) return;
     try {
       let value;
-      try {
-        value = await backendApi.submitterSubmissionDetail(session.accessToken, id, signal);
-      } catch (reason) {
-        if (reason instanceof ApiError && reason.status === 401) throw reason;
-        if (reason instanceof DOMException && reason.name === 'AbortError') throw reason;
-        value = await backendApi.submissionCaseFile(session.accessToken, id, signal);
-      }
+      value = await backendApi.caseFile(session.accessToken, id, signal);
       const submission = value.submission;
       setCurrent({
         id: submission.id,
-        code: submission.code,
+        code: value.reference ?? submission.code,
+        projectCode: submission.projectCode ?? null,
+        briefVersion: submission.briefVersion ?? submission.version ?? null,
         stage: submission.stage,
         title: submission.title,
         category: submission.category,
@@ -88,8 +86,13 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
         supervisor: submission.supervisor,
         receivedAt: submission.receivedAt,
         updatedAt: submission.updatedAt,
+        versions: Array.isArray(value.versions) ? value.versions : null,
+        stageHistory: value.stageHistory ?? [],
+        activity: value.activity ?? null,
+        openRequests: value.openRequests ?? [],
+        openRefinementRequest: value.openRefinementRequest ?? null,
       });
-      setBackendDocuments(value.documents);
+      setBackendDocuments(value.documents ?? []);
     } catch (reason) {
       if (reason instanceof ApiError && reason.status === 401) {
         onUnauthorized();
@@ -103,6 +106,8 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
           setCurrent({
             id: found.id,
             code: found.code,
+            projectCode: found.projectCode ?? null,
+            briefVersion: found.briefVersion ?? null,
             stage: found.stage,
             title: found.title,
             category: found.category,
@@ -114,6 +119,11 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
             supervisor: found.supervisor,
             receivedAt: found.receivedAt,
             updatedAt: found.updatedAt,
+            versions: null,
+            stageHistory: [],
+            activity: null,
+            openRequests: [],
+            openRefinementRequest: null,
           });
         } else if (!getBrief(id)) {
           setError('This brief could not be found.');
@@ -140,6 +150,25 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
     setBrief(getBrief(id));
   }
 
+  async function downloadDocument(documentItem) {
+    setDownloadingDocumentId(documentItem.id);
+    setError('');
+    try {
+      const file = await backendApi.downloadDocument(session.accessToken, id, documentItem.id);
+      const fileUrl = URL.createObjectURL(file);
+      const link = window.document.createElement('a');
+      link.href = fileUrl;
+      link.download = documentItem.originalFilename || documentItem.name;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(fileUrl), 0);
+    } catch (reason) {
+      if (reason instanceof ApiError && reason.status === 401) onUnauthorized();
+      else setError(reason instanceof Error ? reason.message : 'Could not download this document.');
+    } finally {
+      setDownloadingDocumentId(null);
+    }
+  }
+
   if (loading && !current && !brief) {
     return <div className="live-loading"><LoaderCircle className="spin" size={22} />Loading your brief…</div>;
   }
@@ -155,8 +184,18 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
   const stage = current?.stage ?? 'DRAFT';
   const reference = current?.code || brief?.trackingReference || null;
   const checklist = brief ? documentChecklist(brief.type, brief.documents) : [];
-  const openRequests = brief?.infoRequests.filter((request) => request.status === 'OPEN') ?? [];
+  const openRequests = localOnly
+    ? brief?.infoRequests.filter((request) => request.status === 'OPEN') ?? []
+    : current?.openRequests ?? [];
+  const openRefinementRequest = localOnly ? null : current?.openRefinementRequest;
   const answeredRequests = brief?.infoRequests.filter((request) => request.status === 'ANSWERED') ?? [];
+  const hasPendingAction = openRequests.length > 0 || Boolean(openRefinementRequest);
+  const activityItems = current?.activity?.availability === 'AVAILABLE'
+    ? current.activity.items
+    : [];
+  const stageHistory = current?.stageHistory ?? [];
+  const previousVersions = current?.versions;
+  const briefVersion = current?.briefVersion;
 
   return (
     <div className="live-page page-enter">
@@ -205,9 +244,9 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
         </div>
       </section>}
 
-      {openRequests.length > 0 && <div className="brief-alert" role="alert">
+      {hasPendingAction && <div className="brief-alert" role="alert">
         <MessageSquare size={16} />
-        <span><b>Action needed.</b> UniPod staff asked for more information. Answer the request below so the case can continue.</span>
+        <span><b>Action needed.</b> UniPod staff asked you to provide information or improve your brief. Review the request below and send your response.</span>
       </div>}
 
       <div className="detail-grid">
@@ -220,6 +259,7 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
               <div className="case-field"><span>Receiving department</span><p>{brief?.departmentName || current?.departmentName || 'Not specified'}</p></div>
               <div className="case-field"><span>Tracking reference</span><p>{reference || 'Pending — reception issues it on registration.'}</p></div>
             </div>
+            {current?.projectCode && <div className="case-field"><span>Project code</span><p>{current.projectCode}</p></div>}
             {(type === 'student' || current?.studentNumber) && <div className="form-grid">
               <div className="case-field"><span>Student number</span><p>{current?.studentNumber || '—'}</p></div>
               <div className="case-field"><span>Programme</span><p>{current?.programme || '—'}</p></div>
@@ -251,23 +291,59 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
                 <span><b>{document.name}</b><small>{document.kind}{document.fileName ? ` · ${document.fileName}` : ''}{document.fileSize ? ` · ${formatFileSize(document.fileSize)}` : ''}</small></span>
               </li>)}
             </ul>}
-            {backendDocuments.length > 0 && <ul className="document-list">
+            {backendDocuments.length > 0 && <ul className="document-list submitter-document-list">
               {backendDocuments.map((document) => <li key={document.id}>
-                <span><b>{document.name}</b><small>{formatStage(document.status)} · {formatDate(document.createdAt)}</small></span>
+                <span>
+                  <b>{document.name}</b>
+                  <small>
+                    {formatStage(document.status)} · {formatDate(document.createdAt)}
+                    {document.version ? ` · Version ${document.version}` : ''}
+                    {document.originalFilename ? ` · ${document.originalFilename}` : ''}
+                  </small>
+                </span>
+                {document.fileReference && <button
+                  className="btn btn-outline document-download-button"
+                  type="button"
+                  aria-label={`Download ${document.originalFilename || document.name}`}
+                  disabled={Boolean(downloadingDocumentId)}
+                  onClick={() => void downloadDocument(document)}
+                >
+                  {downloadingDocumentId === document.id
+                    ? <LoaderCircle size={13} className="spin" />
+                    : <Download size={13} />}
+                  Download
+                </button>}
               </li>)}
             </ul>}
           </section>
 
           <section className="live-panel">
-            <div className="live-panel-heading"><div><p className="eyebrow">INFORMATION REQUESTS</p><h2>Requests for more information</h2></div></div>
-            {!brief?.infoRequests.length && <p className="live-empty">No requests for more information yet.</p>}
-            {openRequests.map((request) => <InformationRequestCard
+            <div className="live-panel-heading"><div><p className="eyebrow">REQUESTS FOR YOU</p><h2>Information or improvements</h2></div></div>
+            {!openRequests.length && !openRefinementRequest && !answeredRequests.length && <p className="live-empty">No requests for more information or improvements yet.</p>}
+            {localOnly && openRequests.map((request) => <InformationRequestCard
               key={request.id}
               request={request}
               onAnswered={refreshBrief}
               submissionId={id}
               respondedBy={session.subject}
             />)}
+            {!localOnly && openRequests.map((request) => <div key={request.id} className="info-request open">
+              <div className="info-request-head"><b>{request.label}</b><span>{request.kind === 'DOCUMENT' ? 'Document' : 'Information'}</span></div>
+              {request.message && <p>{request.message}</p>}
+              {request.reason && <p><b>Reason:</b> {request.reason}</p>}
+              {request.dueAt && <small><b>Due:</b> {formatDate(request.dueAt)} · Requested by {request.requestedBy}</small>}
+            </div>)}
+            {openRefinementRequest && <div className="info-request open">
+              <div className="info-request-head"><b>Requested improvements</b><span>Due {formatDate(openRefinementRequest.dueDate)}</span></div>
+              <p>{openRefinementRequest.guidanceNote}</p>
+              {openRefinementRequest.requestedChanges?.length > 0 && <ul>
+                {openRefinementRequest.requestedChanges.map((change) => <li key={change}>{change}</li>)}
+              </ul>}
+              <small>Requested by {openRefinementRequest.requestedBy}</small>
+            </div>}
+            {hasPendingAction && !localOnly && <Link className="btn btn-primary" to={`/submissions/${id}/respond`}>
+              <Send size={14} />Respond and send back
+            </Link>}
             {answeredRequests.length > 0 && <div className="answered-requests">
               <p className="eyebrow">ANSWERED</p>
               {answeredRequests.map((request) => <div key={request.id} className="info-request answered">
@@ -277,11 +353,60 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
                 <small>{request.respondedBy} · {formatDate(request.respondedAt)}</small>
               </div>)}
             </div>}
-            <p className="field-note">
-              Replies are saved in this browser until the backend supports a submitter reply thread. Staff can read the
-              local record on this device.
-            </p>
+            {localOnly && <p className="field-note">Replies for this browser-only draft are saved locally.</p>}
           </section>
+
+          {!localOnly && <section className="live-panel">
+            <div className="live-panel-heading"><div><p className="eyebrow">HISTORY</p><h2>Actions on your brief</h2></div></div>
+            {activityItems.length > 0 ? <ol className="history-list" aria-label="Actions on your brief">
+              {activityItems.map((item, index) => <li key={`${item.occurredAt}-${item.action}-${index}`}>
+                <span className="history-dot" />
+                <b>{formatStage(item.action)}</b>
+                <small>{item.actor} · {formatDate(item.occurredAt)}</small>
+                <p>{item.summary}</p>
+              </li>)}
+            </ol> : stageHistory.length > 0 ? <ol className="history-list" aria-label="Stage history">
+              {stageHistory.map((entry) => <li key={`${entry.changedAt}-${entry.toStage}`}>
+                <span className="history-dot" />
+                <b>{formatStage(entry.toStage)}</b>
+                <small>{entry.changedBy} · {formatDate(entry.changedAt)}</small>
+              </li>)}
+            </ol> : <p className="live-empty">{current?.activity?.availability === 'NOT_CONFIGURED'
+              ? 'Action history is not available for this brief yet.'
+              : 'No actions have been recorded yet.'}</p>}
+          </section>}
+
+          {!localOnly && <section className="live-panel">
+            <div className="live-panel-heading"><div><p className="eyebrow">VERSIONS</p><h2>Brief history</h2></div></div>
+            <p className="live-note">{briefVersion
+              ? `Current version: ${briefVersion}`
+              : 'Current version number is not available from the case service yet.'}</p>
+            {previousVersions === null
+              ? <p className="live-empty">Version history is not available from the case service yet.</p>
+              : previousVersions.length === 0
+                ? <p className="live-empty">{briefVersion > 1
+                  ? 'Previous versions are not available from the case service yet.'
+                  : briefVersion === 1
+                    ? 'This is the first version of your brief.'
+                    : 'Previous versions are not available from the case service yet.'}</p>
+                : <ol className="brief-version-list">
+                  {previousVersions.slice().sort((first, second) => second.version - first.version).map((version) => (
+                    <li key={version.version}>
+                      <div className="brief-version-heading">
+                        <b>Version {version.version}</b>
+                        {version.changedAt && <small>{formatDate(version.changedAt)}</small>}
+                      </div>
+                      {version.changeNote && <p><b>Your change note:</b> {version.changeNote}</p>}
+                      <dl>
+                        <div><dt>Title</dt><dd>{version.title}</dd></div>
+                        <div><dt>Purpose</dt><dd>{version.purpose}</dd></div>
+                        <div><dt>Problem or need</dt><dd>{version.problemAddressed}</dd></div>
+                        {version.expectedResult && <div><dt>Expected result</dt><dd>{version.expectedResult}</dd></div>}
+                      </dl>
+                    </li>
+                  ))}
+                </ol>}
+          </section>}
 
           <section className="live-panel">
             <div className="live-panel-heading"><div><p className="eyebrow">NEXT STEP</p><h2>Keep the case moving</h2></div></div>
@@ -289,8 +414,8 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
               <ShieldCheck size={17} />
               <p>{localOnly
                 ? 'Ask reception to register this brief. Once it is a backend case, progress and information requests appear here.'
-                : openRequests.length
-                  ? 'Answer the open request above. The receiving officer will see your reply in the local record.'
+                : hasPendingAction
+                  ? 'Review the request above and send back your response before the due date.'
                   : 'No action is needed right now. Reception and the receiving department will contact you if anything else is required.'}</p>
             </div>
             <Link className="btn btn-outline" to="/submissions/new"><FileText size={14} />Submit another brief<ArrowRight size={14} /></Link>

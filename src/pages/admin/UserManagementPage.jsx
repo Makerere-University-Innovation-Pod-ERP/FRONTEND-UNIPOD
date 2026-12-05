@@ -54,6 +54,9 @@ export function UserManagementPage({ token, onUnauthorized }) {
   const [roles, setRoles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [userFilter, setUserFilter] = useState('');
+  const [roleFilter, setRoleFilter] = useState('');
+  const [departmentFilter, setDepartmentFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -69,12 +72,26 @@ export function UserManagementPage({ token, onUnauthorized }) {
   const [notice, setNotice] = useState('');
 
   const roleOptions = roles.length > 0 ? roles : FALLBACK_ROLES;
+  const availableRoles = useMemo(() => [...new Set([
+    ...roleOptions.map((item) => item.id),
+    ...users.map((user) => user.role),
+  ])].sort(), [roleOptions, users]);
   const filteredUsers = useMemo(() => {
     const query = userFilter.trim().toLowerCase();
-    if (!query) return users;
-    return users.filter((user) =>
-      `${user.fullName} ${user.email} ${user.role}`.toLowerCase().includes(query));
-  }, [users, userFilter]);
+    return users.filter((user) => {
+      const matchesQuery = !query
+        || `${user.fullName} ${user.email} ${user.role}`.toLowerCase().includes(query);
+      const matchesRole = !roleFilter || user.role === roleFilter;
+      const userDepartmentId = user.departmentId ?? '';
+      const matchesDepartment = !departmentFilter
+        || (departmentFilter === '__unassigned__'
+          ? !userDepartmentId
+          : userDepartmentId === departmentFilter);
+      const matchesStatus = !statusFilter
+        || (statusFilter === 'active' ? user.active : !user.active);
+      return matchesQuery && matchesRole && matchesDepartment && matchesStatus;
+    });
+  }, [users, userFilter, roleFilter, departmentFilter, statusFilter]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -217,11 +234,15 @@ export function UserManagementPage({ token, onUnauthorized }) {
     <div className="live-page page-enter management-page">
       <div className="live-page-heading">
         <div>
-          <p className="eyebrow">ADMINISTRATION · USER ACCESS</p>
           <h1>User management</h1>
           <p>Create accounts and manage staff roles, departments, and account status.</p>
         </div>
         <div className="management-page__heading-actions heading-actions">
+          <button className="btn btn-outline" disabled={loading} onClick={async () => {
+            if (await loadData()) toast.success('Staff directory refreshed');
+          }}>
+            <RefreshCw size={15} className={loading ? 'spin' : ''} />Refresh
+          </button>
           <Dialog
             open={isCreateDialogOpen}
             onOpenChange={(open) => {
@@ -273,20 +294,55 @@ export function UserManagementPage({ token, onUnauthorized }) {
               </form>
             </DialogContent>
           </Dialog>
-          <button className="btn btn-outline" disabled={loading} onClick={async () => {
-            if (await loadData()) toast.success('Staff directory refreshed');
-          }}>
-            <RefreshCw size={15} className={loading ? 'spin' : ''} />Refresh
-          </button>
         </div>
       </div>
       {error && <div className="api-error api-error-banner" role="alert"><CircleAlert size={17} />{error}</div>}
       {notice && <p className="management-notice" role="status">{notice}</p>}
 
-      <section className="live-panel management-panel">
-        <div className="live-panel-heading"><div><p className="eyebrow">STAFF DIRECTORY</p><h2>Users and account lifecycle</h2></div></div>
-        <p className="management-help">Change a staff member’s role or department, or deactivate/reactivate their account. Deactivation preserves account history.</p>
-        <label className="form-field management-search">Search staff<input type="search" value={userFilter} onChange={(event) => setUserFilter(event.target.value)} placeholder="Name, email, or role" /></label>
+      <section className="live-panel management-panel management-directory-panel">
+        <div className="management-directory-filters">
+          <div className="form-field management-search">
+            <input type="search" aria-label="Search staff" value={userFilter} onChange={(event) => setUserFilter(event.target.value)} placeholder="Name, email, or role" />
+          </div>
+          <div className="management-directory-filter">
+            <CurvedSelect
+              ariaLabel="Filter by role"
+              value={roleFilter}
+              onChange={(event) => setRoleFilter(event.target.value)}
+              options={[
+                { value: '', label: 'All roles' },
+                ...availableRoles.map((roleId) => ({ value: roleId, label: formatRole(roleId) })),
+              ]}
+            />
+          </div>
+          <div className="management-directory-filter">
+            <CurvedSelect
+              ariaLabel="Filter by department"
+              value={departmentFilter}
+              onChange={(event) => setDepartmentFilter(event.target.value)}
+              options={[
+                { value: '', label: 'All departments' },
+                { value: '__unassigned__', label: 'No department' },
+                ...departments.map((department) => ({
+                  value: department.id,
+                  label: `${department.name}${department.active ? '' : ' (inactive)'}`,
+                })),
+              ]}
+            />
+          </div>
+          <div className="management-directory-filter">
+            <CurvedSelect
+              ariaLabel="Filter by account status"
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+              options={[
+                { value: '', label: 'All statuses' },
+                { value: 'active', label: 'Active' },
+                { value: 'deactivated', label: 'Deactivated' },
+              ]}
+            />
+          </div>
+        </div>
         {loading
           ? <div className="live-loading"><LoaderCircle className="spin" size={18} />Loading staff and access settings…</div>
           : <div className="live-table-wrap">
@@ -339,7 +395,7 @@ export function UserManagementPage({ token, onUnauthorized }) {
                     </div></td>
                   </tr>;
                 })}
-                {filteredUsers.length === 0 && <tr><td colSpan="5" className="management-empty">No staff accounts match this search.</td></tr>}
+                {filteredUsers.length === 0 && <tr><td colSpan="5" className="management-empty">No staff accounts match these filters.</td></tr>}
               </tbody>
             </table>
             </TooltipProvider>
