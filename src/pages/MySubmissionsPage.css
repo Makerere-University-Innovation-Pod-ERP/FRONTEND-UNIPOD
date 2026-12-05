@@ -231,3 +231,154 @@
   .my-submissions-page .my-submissions-access-trigger{padding:7px 8px;font-size:9px}
   .my-submissions-hero-copy{padding-inline:18px}
 }
+.my-submissions-page .my-submissions-table{min-width:830px}
+.my-submissions-page .my-submissions-table tbody tr{
+  transition:background-color .16s ease;
+}
+.my-submissions-page .my-submissions-table tbody tr:hover{
+  background:color-mix(in srgb,var(--mak-green-tint) 20%,var(--surface));
+}
+.my-submissions-page .my-submissions-table .case-title{
+  width:max-content;
+  max-width:min(360px,100%);
+  min-width:190px;
+  color:var(--ink);
+}
+.my-submissions-page .my-submissions-table .case-title b{
+  font-size:12px;
+  line-height:1.45;
+}
+.my-submissions-page .my-submissions-table .case-title:hover b{
+  color:var(--forest);
+}
+.my-submissions-page .my-submissions-table .case-title:focus-visible,
+.my-submissions-page .my-submissions-row-action:focus-visible{
+  outline:2px solid color-mix(in srgb,var(--forest) 60%,transparent);
+  outline-offset:3px;
+}
+.my-submissions-page .my-submissions-table td[data-label="Actions"]{
+  width:98px;
+}
+.my-submissions-actions{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:7px;
+}
+.my-submissions-row-action{
+  display:grid;
+  width:33px;
+  height:33px;
+  flex:none;
+  place-items:center;
+  padding:0;
+  border:1px solid var(--border);
+  border-radius:10px;
+  background:var(--surface);
+  color:var(--ink-soft);
+  text-decoration:none;
+  cursor:pointer;
+  transition:transform .16s ease,border-color .16s ease,background .16s ease,color .16s ease,box-shadow .16s ease;
+}
+.my-submissions-row-action:hover{
+  transform:translateY(-1px);
+  border-color:color-mix(in srgb,var(--forest) 34%,var(--border));
+  background:color-mix(in srgb,var(--mak-green-tint) 40%,var(--surface));
+  color:var(--forest);
+  box-shadow:0 4px 10px rgba(27,45,34,.08);
+}
+.my-submissions-row-action.is-destructive:hover{
+  border-color:color-mix(in srgb,var(--mak-red-600) 38%,var(--border));
+  background:color-mix(in srgb,var(--mak-red-tint) 65%,var(--surface));
+  color:var(--mak-red-700);
+}
+.my-submissions-delete-dialog{
+  width:calc(100% - 28px);
+  max-width:440px;
+  gap:19px;
+  padding:25px;
+  border:1px solid color-mix(in srgb,var(--mak-red-600) 19%,var(--border));
+  border-radius:21px;
+  background:var(--surface);
+  color:var(--ink);
+  box-shadow:0 28px 80px rgba(16,24,18,.28);
+}
+.my-submissions-delete-dialog-header{gap:10px}
+.my-submissions-delete-dialog-icon{
+  display:grid;
+  width:42px;
+  height:42px;
+  place-items:center;
+  border:1px solid color-mix(in srgb,var(--mak-red-600) 18%,var(--border));
+  border-radius:14px;
+  background:color-mix(in srgb,var(--mak-red-tint) 60%,var(--surface));
+  color:var(--mak-red-700);
+}
+.my-submissions-delete-dialog-title{
+  color:var(--ink);
+  font:650 21px/1.2 var(--font-serif);
+  letter-spacing:-.025em;
+}
+.my-submissions-delete-dialog-description{
+  color:var(--ink-soft);
+  font:11px/1.65 var(--font-sans);
+}
+.my-submissions-delete-dialog-description strong{
+  color:var(--ink);
+  font-weight:750;
+}
+.my-submissions-delete-dialog-error{
+  margin:0;
+  padding:10px 12px;
+  border:1px solid color-mix(in srgb,var(--mak-red-600) 22%,var(--border));
+  border-radius:10px;
+  background:color-mix(in srgb,var(--mak-red-tint) 45%,var(--surface));
+  color:var(--mak-red-700);
+  font-size:10px;
+  line-height:1.55;
+}
+.my-submissions-delete-dialog-footer{gap:9px}
+.my-submissions-delete-dialog-cancel,
+.my-submissions-delete-dialog-confirm{
+  min-height:40px;
+  justify-content:center;
+  border-radius:11px;
+  font-size:10px;
+  font-weight:750;
+}
+.my-submissions-delete-dialog-confirm{
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  padding:0 15px;
+  border:1px solid color-mix(in srgb,var(--mak-red-600) 24%,transparent);
+  background:var(--mak-red-700);
+  color:#fff;
+  cursor:pointer;
+  transition:background .15s ease,transform .15s ease;
+}
+.my-submissions-delete-dialog-confirm:hover:not(:disabled){
+  transform:translateY(-1px);
+  background:var(--mak-red-800);
+}
+.my-submissions-delete-dialog-confirm:disabled{opacity:.6;cursor:not-allowed}
+@media(max-width:560px){
+  .my-submissions-delete-dialog{gap:15px;padding:20px}
+  .my-submissions-delete-dialog-footer{flex-direction:column-reverse}
+  .my-submissions-delete-dialog-footer>*{width:100%;margin:0}
+}
+@media(max-width:380px){
+  .bottom-nav-shell .my-submissions-page .my-submissions-table td[colspan="6"]{
+    display:block;
+    padding:0;
+    text-align:center;
+  }
+  .bottom-nav-shell .my-submissions-page .my-submissions-table td[colspan="6"]::before{
+    content:none;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .my-submissions-page .my-submissions-table tbody tr,
+  .my-submissions-row-action,
+  .my-submissions-delete-dialog-confirm{transition:none}
+}
