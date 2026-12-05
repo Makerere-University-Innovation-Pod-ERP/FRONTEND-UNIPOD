@@ -59,7 +59,7 @@ export function RulesAcceptance({
   return (
     <ul className="rules-acceptance-list">
       {rules.map((rule) => (
-        <li key={rule.id} className="rules-acceptance-item">
+        <li key={rule.id} className={`rules-acceptance-item ${rule.mustAccept ? 'is-required' : 'is-reference'}`}>
           <b>{rule.title}</b>
           <p>{rule.body}</p>
           {!readOnly && rule.mustAccept && (
