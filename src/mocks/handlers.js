@@ -1130,34 +1130,6 @@ export const handlers = [
     return HttpResponse.json(item);
   }),
 
-  http.get(`${API_BASE_URL}/queues/fact-finding`, ({ request }) => {
-    const url = new URL(request.url);
-    const page = Number(url.searchParams.get('page') ?? 0);
-    const size = Number(url.searchParams.get('size') ?? 25);
-    const items = submissions
-      .filter((item) => ['FORWARDED', 'IN_FACT_FINDING'].includes(item.stage) && item.category !== 'service_request')
-      .sort((left, right) => {
-        if (left.forwardedAt == null && right.forwardedAt != null) return 1;
-        if (left.forwardedAt != null && right.forwardedAt == null) return -1;
-        if (left.forwardedAt !== right.forwardedAt) return left.forwardedAt < right.forwardedAt ? -1 : 1;
-        return left.id.localeCompare(right.id);
-      });
-    const rows = items.slice(page * size, (page + 1) * size).map((item) => ({
-      briefId: item.id,
-      title: item.title,
-      trackingReference: item.code,
-      briefType: item.category.toUpperCase(),
-      stage: item.stage,
-      forwardedAt: item.forwardedAt ? new Date(item.forwardedAt).toISOString() : null,
-      checkState: factFindingChecks.has(item.id) ? 'DRAFT' : 'NOT_STARTED',
-    }));
-    return HttpResponse.json({
-      rows: { items: rows, page, size, totalElements: items.length, totalPages: Math.ceil(items.length / size) },
-      waitingForCheck: items.length,
-      updatedRecently: 0,
-    });
-  }),
-
   http.get(`${API_BASE_URL}/cases/:id/fact-finding`, ({ params }) => {
     const item = findSubmissionItem(params.id);
     if (!item) return new HttpResponse(null, { status: 404 });
@@ -1197,38 +1169,53 @@ export const handlers = [
     return HttpResponse.json(factFindingResponse(item, check));
   }),
 
-  http.post(`${API_BASE_URL}/cases/:id/fact-finding/needs-information`, async ({ params, request }) => {
+  http.post(`${API_BASE_URL}/cases/:id/refinement-requests`, async ({ params, request }) => {
     const item = findSubmissionItem(params.id);
     if (!item) return new HttpResponse(null, { status: 404 });
     const body = await request.json();
-    const check = factFindingChecks.get(item.id);
-    if (item.stage !== 'IN_FACT_FINDING' || !check) {
-      return HttpResponse.json({ detail: 'The case must have an open fact-finding check.' }, { status: 409 });
+    if (!['IN_FACT_FINDING', 'IMPROVEMENT_REQUESTED'].includes(item.stage)) {
+      return HttpResponse.json(
+        { detail: 'The case cannot be moved to Improvement Requested from its current stage.' },
+        { status: 409 },
+      );
     }
-    if (body.version !== check.version || body.caseVersion !== item.version) {
-      return HttpResponse.json({ detail: 'The case or fact-finding check changed. Reload and try again.' }, { status: 409 });
+    if (body.version !== item.version) {
+      return HttpResponse.json({ detail: 'The case changed. Reload and try again.' }, { status: 409 });
     }
-    if (!check.missingItems && !check.titleNote && !check.purposeNote && !check.evidenceNote && !check.relevantNote) {
-      return HttpResponse.json({ detail: 'Add at least one missing item or note.' }, { status: 422 });
+    if (!body.guidanceNote || !body.dueDate || !body.requestedChanges?.length) {
+      return HttpResponse.json(
+        { detail: 'A guidance note, due date, and at least one requested change are required.' },
+        { status: 422 },
+      );
     }
-    check.completedAt = new Date().toISOString();
-    check.result = 'NEEDS_MORE_INFORMATION';
-    check.version += 1;
     item.previousVersionSnapshot = { title: item.title, purpose: item.purpose, problemAddressed: item.problemAddressed };
     item.stage = 'IMPROVEMENT_REQUESTED';
     item.version += 1;
+    const requestedChanges = body.requestedChanges.map((text, position) => ({ position, text }));
     improvementRequestsBySubmission.set(item.id, {
       openRequest: {
         id: item.version,
         cycle: 1,
-        guidanceNote: body.guidanceNote ?? null,
-        dueDate: body.dueDate ?? null,
-        requestedChanges: (body.requestedChanges ?? []).map((text, position) => ({ position, text })),
+        guidanceNote: body.guidanceNote,
+        dueDate: body.dueDate,
+        requestedChanges,
         version: 0,
       },
       previousRequests: [],
     });
-    return HttpResponse.json(factFindingResponse(item, check));
+    return HttpResponse.json({
+      id: item.version,
+      briefId: item.id,
+      cycle: 1,
+      source: 'FACT_FINDING_OFFICER',
+      guidanceNote: body.guidanceNote,
+      dueDate: body.dueDate,
+      status: 'OPEN',
+      requestedBy: 'fact-finder@unipod.test',
+      requestedAt: new Date().toISOString(),
+      respondedAt: null,
+      requestedChanges,
+    });
   }),
 
   http.get(`${API_BASE_URL}/cases/:id/my-improvement`, ({ params }) => {
@@ -1287,36 +1274,6 @@ export const handlers = [
     return HttpResponse.json(factFindingResponse(item, check));
   }),
 
-  http.get(`${API_BASE_URL}/queues/fact-finding`, ({ request }) => {
-    const url = new URL(request.url);
-    const page = Number(url.searchParams.get('page') ?? 0);
-    const size = Number(url.searchParams.get('size') ?? 25);
-    const rows = submissions
-      .filter((item) => item.stage === 'FORWARDED' || item.stage === 'IN_FACT_FINDING')
-      .map((item) => ({
-        briefId: item.id,
-        trackingReference: item.code,
-        title: item.title,
-        briefType: String(item.category ?? 'general').toUpperCase(),
-        stage: item.stage,
-        forwardedAt: item.forwardedAt,
-        checkState: item.factFindingDraft ? 'DRAFT' : 'NOT_STARTED',
-      }))
-      .sort((a, b) => (a.forwardedAt ?? '').localeCompare(b.forwardedAt ?? ''));
-    const start = page * size;
-    return HttpResponse.json({
-      rows: {
-        items: rows.slice(start, start + size),
-        page,
-        size,
-        totalElements: rows.length,
-        totalPages: Math.max(1, Math.ceil(rows.length / size)),
-      },
-      waitingForCheck: rows.filter((row) => row.checkState === 'NOT_STARTED').length,
-      updatedRecently: rows.filter((row) => row.checkState === 'DRAFT').length,
-    });
-  }),
-
   http.get(`${API_BASE_URL}/cases/:id/fact-finding`, ({ params }) => {
     const item = findSubmissionItem(params.id);
     if (!item) return new HttpResponse(null, { status: 404 });
@@ -1342,41 +1299,6 @@ export const handlers = [
       item.factFindingDraft = { version: 1, answers: body };
     }
     return HttpResponse.json({ version: item.factFindingDraft.version, ...body });
-  }),
-
-  http.post(`${API_BASE_URL}/cases/:id/fact-finding/needs-information`, async ({ params, request }) => {
-    const item = findSubmissionItem(params.id);
-    if (!item) return new HttpResponse(null, { status: 404 });
-    const body = await request.json().catch(() => ({}));
-    if (item.stage !== 'IN_FACT_FINDING') {
-      return HttpResponse.json(
-        { detail: 'Start the first check before asking for more information.' },
-        { status: 409 },
-      );
-    }
-    if (!item.factFindingDraft) {
-      return HttpResponse.json(
-        { detail: 'Record the fact-finding check before requesting more information.' },
-        { status: 409 },
-      );
-    }
-    if (body.version !== item.factFindingDraft.version) {
-      return HttpResponse.json(
-        { detail: 'This check was updated elsewhere. Reload and try again.' },
-        { status: 409 },
-      );
-    }
-    item.stage = 'IMPROVEMENT_REQUESTED';
-    item.previousVersionSnapshot = { title: item.title, purpose: item.purpose, problemAddressed: item.problemAddressed };
-    item.refinement = {
-      requestedAt: new Date().toISOString().slice(0, 10),
-      dueDate: body.dueDate ?? null,
-      guidance: body.guidanceNote ?? '',
-      changes: Array.isArray(body.requestedChanges) ? body.requestedChanges : [],
-    };
-    item.updatedAt = new Date().toISOString().slice(0, 10);
-    item.version += 1;
-    return HttpResponse.json(toCaseFile(item));
   }),
 
   http.get(`${API_BASE_URL}/cases/:id/my-improvement`, ({ params }) => {

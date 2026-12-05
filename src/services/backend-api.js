@@ -194,12 +194,9 @@ export const backendApi = {
     request(`/cases/${encodeURIComponent(id)}/fact-finding`, { token, signal }),
   saveFactFinding: (token, id, body) =>
     request(`/cases/${encodeURIComponent(id)}/fact-finding`, { token, method: 'PUT', body }),
-  needsInformation: (token, id, body) =>
-    request(`/cases/${encodeURIComponent(id)}/fact-finding/needs-information`, { token, body }),
-  factFindingQueue: (token, page = 0, size = 25, signal) => {
-    const query = new URLSearchParams({ page: String(page), size: String(size) });
-    return request(`/queues/fact-finding?${query}`, { token, signal });
-  },
+  /** body: { guidanceNote, dueDate, requestedChanges, version }, version is the case's own version. */
+  createRefinementRequest: (token, id, body) =>
+    request(`/cases/${encodeURIComponent(id)}/refinement-requests`, { token, body, method: 'POST' }),
   refinementQueue: (token, page = 0, size = 25, signal) => {
     const query = new URLSearchParams({ page: String(page), size: String(size) });
     return request(`/queues/refinement?${query}`, { token, signal });
