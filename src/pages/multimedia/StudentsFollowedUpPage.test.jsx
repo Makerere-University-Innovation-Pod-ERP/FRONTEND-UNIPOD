@@ -17,6 +17,18 @@ function renderPage() {
 }
 
 describe('StudentsFollowedUpPage', () => {
+  it('uses the shared hero and provides an accessible follow-up detail action', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(await screen.findByRole('heading', { level: 1, name: /students followed up/i })).toBeInTheDocument();
+    expect(await screen.findByText(/\d+ follow-ups tracked/)).toBeInTheDocument();
+    expect(screen.getByText('MENTORSHIP WORKSPACE')).toBeInTheDocument();
+
+    await user.click(await screen.findByRole('button', { name: 'Open follow-up for Patrick Otim' }));
+    expect(await screen.findByRole('dialog', { name: 'IoT Cold Chain MVP Validation' })).toBeInTheDocument();
+  });
+
   it('renders follow-ups from the backend enums as readable labels', async () => {
     renderPage();
     expect(await screen.findByRole('heading', { level: 1, name: /students followed up/i })).toBeInTheDocument();

@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { X, Calendar, MapPin, User, FileText, ArrowRight, Lock } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Calendar, Camera, FileText, Film, Lock, MapPin, User, X } from 'lucide-react';
+import { PageHeroBanner } from '@/components/PageHeroBanner';
 import { useMediaOverview, useUpdateMediaStatus } from '@/hooks/useMedia';
 import { nextMediaStep } from '@/lib/media';
 import { ErrorBanner, Loading } from './shared';
+import './MediaServicesPage.css';
 
 const COLUMNS = [
   { key: 'REQUESTED', label: 'REQUESTED' },
@@ -65,6 +67,10 @@ const FALLBACK_REQUESTS = [
   },
 ];
 
+function formatStatus(value) {
+  return value.toLowerCase().replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
 export function MediaServicesPage({ token }) {
   const overviewQuery = useMediaOverview(token);
   const overview = overviewQuery.data;
@@ -74,6 +80,8 @@ export function MediaServicesPage({ token }) {
   const linkedRequestId = searchParams.get('request');
 
   const allRequests = overview?.requests ?? [];
+  const inProductionCount = allRequests.filter((item) => item.status === 'IN_PRODUCTION').length;
+  const selectedStep = selectedRequest ? nextMediaStep(selectedRequest) : null;
   useEffect(() => {
     if (!linkedRequestId || !overview) return;
     const request = overview.requests.find((item) => item.id === linkedRequestId);
@@ -95,55 +103,138 @@ export function MediaServicesPage({ token }) {
   };
 
   return (
-    <div className="live-page page-enter">
-      <div className="live-page-heading">
-        <div>
-          <p className="eyebrow">OPERATIONS</p>
-          <h1>Media Services</h1>
-          <p>Podcast, photography, filming and production requests from intake to delivery.</p>
-        </div>
-      </div>
+    <div className="live-page page-enter media-services-page">
+      <PageHeroBanner
+        id="media-services-title"
+        className="media-services-hero"
+        eyebrow="OPERATIONS"
+        title={<>Media <em>services</em></>}
+        description="Podcast, photography, filming and production requests from intake to delivery."
+        metaPrimary={overviewQuery.isLoading
+          ? 'Loading the production board'
+          : `${allRequests.length} request${allRequests.length === 1 ? '' : 's'} in the pipeline`}
+        metaSecondary="Audio · photography · video"
+        icon={Film}
+        statValue={overviewQuery.isLoading ? '—' : inProductionCount}
+        statLabel="In production"
+        statIcon={Camera}
+      />
 
       <ErrorBanner error={overviewQuery.error} fallback="Could not load media requests." />
+
+      <section className="media-pipeline-summary" aria-label="Media production pipeline summary">
+        {COLUMNS.map((column) => {
+          const count = allRequests.filter((item) => item.status === column.key).length;
+          return (
+            <article key={column.key} className={`media-pipeline-stat media-pipeline-stat--${column.key.toLowerCase().replaceAll('_', '-')}`}>
+              <span className="media-pipeline-stat-icon" aria-hidden="true">
+                {column.key === 'REQUESTED' && <FileText size={17} />}
+                {column.key === 'SCHEDULED' && <Calendar size={17} />}
+                {column.key === 'IN_PRODUCTION' && <Camera size={17} />}
+                {column.key === 'DELIVERED' && <ArrowRight size={17} />}
+              </span>
+              <span className="media-pipeline-stat-copy">
+                <small>{column.key === 'REQUESTED'
+                  ? 'AWAITING TRIAGE'
+                  : column.key === 'SCHEDULED'
+                    ? 'ON THE CALENDAR'
+                    : column.key === 'IN_PRODUCTION'
+                      ? 'UNDER PRODUCTION'
+                      : 'COMPLETED DELIVERIES'}</small>
+                <b>{overviewQuery.isLoading ? '—' : count}</b>
+              </span>
+            </article>
+          );
+        })}
+      </section>
 
       {overviewQuery.isLoading ? (
         <Loading label="Loading media requests…" variant="board" columns={COLUMNS.length} />
       ) : (
-        <section className="ops-board" aria-label="Media Services Kanban board">
+        <section className="ops-board media-kanban-board" aria-label="Media Services Kanban board">
           {COLUMNS.map((column) => {
             const items = allRequests.filter((item) => item.status === column.key);
             return (
-              <div key={column.key} className="ops-column">
+              <section key={column.key} className={`ops-column media-kanban-column media-kanban-column--${column.key.toLowerCase().replaceAll('_', '-')}`}>
                 <div className="ops-column-head">
-                  <b>{column.label}</b>
-                  <span>{items.length}</span>
+                  <div className="media-column-title">
+                    <span className="media-column-indicator" aria-hidden="true" />
+                    <span>
+                      <b>{column.label}</b>
+                      <small>{column.key === 'REQUESTED'
+                        ? 'New requests'
+                        : column.key === 'SCHEDULED'
+                          ? 'Ready to shoot'
+                          : column.key === 'IN_PRODUCTION'
+                            ? 'Work in progress'
+                            : 'Ready to deliver'}</small>
+                    </span>
+                  </div>
+                  <span className="media-column-count" aria-label={`${items.length} requests`}>{items.length}</span>
                 </div>
-                {items.length === 0 && <p className="ops-column-empty">Nothing here.</p>}
+                {items.length === 0 && (
+                  <div className="media-column-empty">
+                    <span className="media-empty-mark" aria-hidden="true"><Film size={17} /></span>
+                    <p>Nothing here yet</p>
+                    <small>Requests will appear as they move into this stage.</small>
+                  </div>
+                )}
                 {items.map((item) => (
                   <article
                     key={item.id}
                     data-testid={`media-card-${item.id}`}
                     onClick={() => setSelectedRequest(item)}
-                    className="ops-card"
+                    className="ops-card media-request-card"
                   >
-                    <h2>{item.title}</h2>
-                    <p>{item.studio && item.studio.trim() ? item.studio : '—'}</p>
-                    <p>{item.assignee}</p>
+                    <div className="media-request-card-top">
+                      <span className={`media-stage-chip media-stage-chip--${item.status.toLowerCase().replaceAll('_', '-')}`}>
+                        <i aria-hidden="true" />{formatStatus(item.status)}
+                      </span>
+                      <button
+                        type="button"
+                        className="media-card-open"
+                        aria-label={`View media request: ${item.title}`}
+                        title="View request details"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setSelectedRequest(item);
+                        }}
+                      >
+                        <ArrowUpRight size={15} aria-hidden="true" />
+                      </button>
+                    </div>
+                    <h2 title={item.title}>{item.title}</h2>
+                    {item.description && <p className="media-request-description">{item.description}</p>}
+                    <div className="media-request-meta">
+                      <span><Calendar size={13} aria-hidden="true" />{item.date || 'Date to be confirmed'}</span>
+                      <span><MapPin size={13} aria-hidden="true" />{item.studio && item.studio.trim() ? item.studio : 'Venue to be confirmed'}</span>
+                    </div>
+                    <div className="media-request-card-footer">
+                      <span className="media-request-assignee">
+                        <i aria-hidden="true">{(item.assignee || 'U').trim().slice(0, 1).toUpperCase()}</i>
+                        {item.assignee || 'Unassigned'}
+                      </span>
+                      {item.payment?.status && (
+                        <span className={`media-payment-chip media-payment-chip--${item.payment.status.toLowerCase().replaceAll('_', '-')}`}>
+                          {formatStatus(item.payment.status)}
+                        </span>
+                      )}
+                    </div>
                   </article>
                 ))}
-              </div>
+              </section>
             );
           })}
         </section>
       )}
 
       {selectedRequest && (
-        <div role="dialog" aria-modal="true" className="ops-modal-overlay" onClick={() => setSelectedRequest(null)}>
-          <div className="ops-modal" onClick={(event) => event.stopPropagation()}>
+        <div role="dialog" aria-modal="true" aria-labelledby="media-request-dialog-title" className="ops-modal-overlay media-modal-overlay" onClick={() => setSelectedRequest(null)}>
+          <div className="ops-modal media-request-dialog" onClick={(event) => event.stopPropagation()}>
             <div className="ops-modal-head">
               <div>
-                <span className="ops-modal-eyebrow">Media Request</span>
-                <h3>{selectedRequest.title}</h3>
+                <span className="ops-modal-eyebrow">MEDIA PRODUCTION REQUEST</span>
+                <h3 id="media-request-dialog-title">{selectedRequest.title}</h3>
               </div>
               <button type="button" onClick={() => setSelectedRequest(null)} className="ops-modal-close" aria-label="Close">
                 <X size={16} />
@@ -156,33 +247,31 @@ export function MediaServicesPage({ token }) {
               {selectedRequest.date && (
                 <div className="ops-modal-fact"><Calendar size={14} color="var(--muted)" /><span><strong>Scheduled Slot:</strong> {selectedRequest.date}</span></div>
               )}
-              <div className="ops-modal-fact"><FileText size={14} color="var(--muted)" /><span><strong>Stage:</strong> {selectedRequest.status.replace('_', ' ')}</span></div>
+              <div className="ops-modal-fact"><FileText size={14} color="var(--muted)" /><span><strong>Stage:</strong> {formatStatus(selectedRequest.status)}</span></div>
+              {selectedRequest.payment?.status && (
+                <div className="ops-modal-fact"><Lock size={14} color="var(--muted)" /><span><strong>Payment:</strong> {formatStatus(selectedRequest.payment.status)}</span></div>
+              )}
             </div>
 
-            {selectedRequest.description && <p className="ops-modal-desc">{selectedRequest.description}</p>}
+            {selectedRequest.description && <p className="ops-modal-desc media-request-description-full">{selectedRequest.description}</p>}
 
-            {(() => {
-              const step = nextMediaStep(selectedRequest);
-              return (
-                <div className="ops-modal-actions">
-                  <button type="button" className="btn btn-outline" onClick={() => setSelectedRequest(null)}>Close</button>
-                  {step && (
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      disabled={Boolean(step.blockedReason)}
-                      title={step.blockedReason ?? undefined}
-                      onClick={() => handleAdvanceStatus(selectedRequest)}
-                    >
-                      {step.blockedReason ? <Lock size={14} /> : <ArrowRight size={14} />}
-                      {step.label}
-                    </button>
-                  )}
-                </div>
-              );
-            })()}
-            {nextMediaStep(selectedRequest)?.blockedReason && (
-              <p className="live-note" style={{ marginTop: 8 }}>{nextMediaStep(selectedRequest).blockedReason}</p>
+            <div className="ops-modal-actions">
+              <button type="button" className="btn btn-outline" onClick={() => setSelectedRequest(null)}>Close</button>
+              {selectedStep && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={Boolean(selectedStep.blockedReason) || updateStatus.isPending}
+                  title={selectedStep.blockedReason ?? undefined}
+                  onClick={() => handleAdvanceStatus(selectedRequest)}
+                >
+                  {selectedStep.blockedReason ? <Lock size={14} /> : <ArrowRight size={14} />}
+                  {updateStatus.isPending ? 'Updating…' : selectedStep.label}
+                </button>
+              )}
+            </div>
+            {selectedStep?.blockedReason && (
+              <p className="media-blocked-note"><Lock size={14} aria-hidden="true" />{selectedStep.blockedReason}</p>
             )}
           </div>
         </div>

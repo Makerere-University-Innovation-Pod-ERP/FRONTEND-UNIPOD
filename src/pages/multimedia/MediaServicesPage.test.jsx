@@ -25,6 +25,19 @@ function renderPage() {
 }
 
 describe('MediaServicesPage', () => {
+  it('uses the shared editorial hero and exposes a direct action for each request', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(await screen.findByRole('heading', { level: 1, name: /media services/i })).toBeInTheDocument();
+    expect(await screen.findByText(/\d+ requests in the pipeline/)).toBeInTheDocument();
+
+    await user.click(await screen.findByRole('button', {
+      name: 'View media request: Product photography — Harvesting Kit',
+    }));
+    expect(await screen.findByRole('dialog', { name: /product photography — harvesting kit/i })).toBeInTheDocument();
+  });
+
   it('renders page heading, eyebrow and subtitle matching the design', async () => {
     renderPage();
 
