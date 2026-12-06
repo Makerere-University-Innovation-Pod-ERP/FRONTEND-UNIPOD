@@ -3,6 +3,7 @@
 The MUTIC ERP browser app is imported from `Innovation-Hub-UI` and
 integrated with the deployed Spring Boot API. The browser never connects
 directly to PostgreSQL; database access and credentials remain on the backend.
+https://mutic-erp.vercel.app/
 
 ## Run locally
 
