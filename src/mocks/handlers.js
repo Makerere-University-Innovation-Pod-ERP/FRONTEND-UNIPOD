@@ -57,6 +57,10 @@ const mockUsers = {
 
 let trainingSessions = [...initialTrainingSessions];
 let mentorshipFollowUps = [...initialMentorshipFollowUps];
+const mockSubmitters = [
+  { id: 'sub-arthur', email: 'arthur@example.com', fullName: 'Arthur Kanyike', accountKind: 'STUDENT', studentNumber: 'S24/1001', organisationName: null },
+  { id: 'sub-joan', email: 'joan@example.com', fullName: 'Joan Nakazzi', accountKind: 'STUDENT', studentNumber: 'S24/2001', organisationName: null },
+];
 let instructorAvailability = [{
   id: 'availability-katia-thursday',
   facilitator: 'Katia Birungi',
@@ -1080,6 +1084,17 @@ export const handlers = [
     return HttpResponse.json(item);
   }),
 
+  http.post(`${API_BASE_URL}/submissions/:id/respond-info`, async ({ params, request }) => {
+    const item = submissions.find((submission) => submission.id === params.id);
+    if (!item) return new HttpResponse(null, { status: 404 });
+    const form = await request.formData();
+    item.lastReplyNote = form.get('note') ?? null;
+    item.stage = 'SUBMITTED';
+    item.updatedAt = new Date().toISOString().slice(0, 10);
+    item.version += 1;
+    return HttpResponse.json(item);
+  }),
+
   http.post(`${API_BASE_URL}/submissions/:id/register`, ({ params }) => {
     const item = submissions.find((submission) => submission.id === params.id);
     if (!item) return new HttpResponse(null, { status: 404 });
@@ -1516,9 +1531,44 @@ export const handlers = [
       return { ...p, passed: true, passedAt: new Date().toISOString() };
     })),
 
+  http.get(`${API_BASE_URL}/operations/submitters`, ({ request }) => {
+    const q = (new URL(request.url).searchParams.get('q') ?? '').toLowerCase();
+    return HttpResponse.json(mockSubmitters.filter((s) => !q || `${s.fullName} ${s.email} ${s.studentNumber ?? ''}`.toLowerCase().includes(q)));
+  }),
+
+  http.post(`${API_BASE_URL}/bookings/:id/approve`, ({ params }) => updateBooking(params.id, (b) => (
+    b.status === 'PENDING' ? { ...b, status: 'APPROVED' } : { error: [409, 'Only pending bookings can be approved.'] }))),
+
+  http.post(`${API_BASE_URL}/bookings/:id/reschedule`, async ({ params, request }) => {
+    const body = await request.json();
+    return updateBooking(params.id, (b) => (
+      bookings.some((o) => o.id !== b.id && o.facilityId === b.facilityId && BLOCKING.includes(o.status) && overlaps(o.startsAt, o.endsAt, body.startsAt, body.endsAt))
+        ? { error: [409, 'The facility is already booked for that time.'] }
+        : { ...b, startsAt: body.startsAt, endsAt: body.endsAt }));
+  }),
+
+  http.post(`${API_BASE_URL}/bookings/:id/reject`, async ({ params, request }) => {
+    const body = await request.json();
+    return updateBooking(params.id, (b) => (
+      b.status === 'PENDING' ? { ...b, status: 'REJECTED', rejectionReason: body.reason } : { error: [409, 'Only pending bookings can be rejected.'] }));
+  }),
+
+  http.put(`${API_BASE_URL}/bookings/:id/participants`, async ({ request }) => {
+    const body = await request.json();
+    return HttpResponse.json(mockSubmitters.filter((s) => body.submitterIds.includes(s.id)));
+  }),
+
+  http.get(`${API_BASE_URL}/bookings/:id/participants`, () => HttpResponse.json([])),
+
+  http.get(`${API_BASE_URL}/me/training-and-mentorship`, () => HttpResponse.json({
+    followUps: [{ id: 'mf-1', title: 'Pitch deck review', mentor: 'Grace Namuli', scheduledDate: '2027-01-15', focus: 'Investor readiness', status: 'ACTION_REQUIRED', priority: 'NORMAL', programName: '', cohort: '', outcome: 'Strong start', nextSteps: 'Refine the ask', progressPercent: 40, updatedAt: '2026-12-01T08:00:00Z' }],
+    trainingSessions: [{ participantId: 'p-1', sessionId: 'ts-2', title: 'Podcast Mixing Workshop', facilitator: 'Katia Birungi', startsAt: '2027-02-10T06:00:00Z', endsAt: '2027-02-10T08:00:00Z', venue: 'Studio A', status: 'CONFIRMED', attendance: 'UNMARKED', passed: false, fee: 0 }],
+    bookings: [{ id: 'b-1', reference: 'BKG-2026-000200', facilityName: 'Podcast Studio', purpose: 'Podcast: Listener Q&A', startsAt: '2027-03-01T07:00:00Z', endsAt: '2027-03-01T08:00:00Z', status: 'APPROVED' }],
+  })),
+
   http.post(`${API_BASE_URL}/operations/training/mentorship`, async ({ request }) => {
     const body = await request.json();
-    const created = { id: `mf-${Date.now()}`, status: 'PENDING_FOLLOW_UP', notes: null, priority: 'NORMAL', ...body, version: 0 };
+    const created = { id: `mf-${Date.now()}`, status: 'PENDING_FOLLOW_UP', notes: null, priority: 'NORMAL', ...body, version: 0, createdAt: new Date().toISOString() };
     mentorshipFollowUps = [...mentorshipFollowUps, created];
     return HttpResponse.json(created, { status: 201 });
   }),
@@ -1993,6 +2043,22 @@ export const handlers = [
     };
     financePriceListMocks = [created, ...financePriceListMocks];
     return HttpResponse.json(created, { status: 201 });
+  }),
+
+  http.put(`${API_BASE_URL}/price-list-items/:id`, async ({ params, request }) => {
+    const body = await request.json();
+    const item = financePriceListMocks.find((price) => price.id === params.id);
+    if (!item) return new HttpResponse(null, { status: 404 });
+    const updated = {
+      ...item,
+      ...(body.service ? { service: String(body.service).trim() } : {}),
+      ...(body.unit ? { unit: body.unit } : {}),
+      ...(Number.isInteger(body.priceUgx) ? { priceUgx: body.priceUgx } : {}),
+      ...(body.effectiveFrom ? { effectiveFrom: body.effectiveFrom } : {}),
+      updatedAt: new Date().toISOString(),
+    };
+    financePriceListMocks = financePriceListMocks.map((price) => (price.id === params.id ? updated : price));
+    return HttpResponse.json(updated);
   }),
 
   http.delete(`${API_BASE_URL}/price-list-items/:id`, ({ params }) => {

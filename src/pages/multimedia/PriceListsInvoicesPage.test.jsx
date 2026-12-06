@@ -271,6 +271,40 @@ describe('PriceListsInvoicesPage', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: /publish rate/i })).not.toBeInTheDocument());
   });
 
+  it('lists the most recently published rate first', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: /add rate/i }));
+    const form = screen.getByRole('button', { name: /publish rate/i }).closest('form');
+    await user.selectOptions(within(form).getByLabelText(/department/i), 'd1a7c6f0-0000-4000-8000-000000000001');
+    await user.type(within(form).getByLabelText(/^service/i), 'Newest rate');
+    await user.type(within(form).getByLabelText(/price \(ugx\)/i), '12000');
+    await user.click(within(form).getByRole('button', { name: /publish rate/i }));
+
+    await waitFor(() => {
+      const rows = document.querySelectorAll('.rates-row');
+      expect(rows[0]).toHaveTextContent('Newest rate');
+    });
+  });
+
+  it('edits an authorised rate and shows the change', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: /view details for Facility booking — half day/i }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Facility booking — half day' }))
+      .getByRole('button', { name: /edit rate/i }));
+    const form = screen.getByRole('button', { name: /save changes/i }).closest('form');
+    const price = within(form).getByLabelText(/price \(ugx\)/i);
+    await user.clear(price);
+    await user.type(price, '45000');
+    await user.click(within(form).getByRole('button', { name: /save changes/i }));
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: /save changes/i })).not.toBeInTheDocument());
+    expect(await screen.findByRole('button', { name: /view details for Facility booking — half day, UGX 45,000/i })).toBeInTheDocument();
+  });
+
   it('retires an authorised rate and closes its details', async () => {
     const user = userEvent.setup();
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);

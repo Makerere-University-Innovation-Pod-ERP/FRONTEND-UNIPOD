@@ -102,6 +102,18 @@ export function useCreateBooking(token) {
   return useBookingMutation((body) => bookingsApi.create(body, token));
 }
 
+export function useApproveBooking(token) {
+  return useBookingMutation((id) => bookingsApi.approve(id, token));
+}
+
+export function useRescheduleBooking(token) {
+  return useBookingMutation(({ id, startsAt, endsAt }) => bookingsApi.reschedule(id, { startsAt, endsAt }, token));
+}
+
+export function useRejectBooking(token) {
+  return useBookingMutation(({ id, reason }) => bookingsApi.reject(id, reason, token));
+}
+
 export function useDecideAllocation(token) {
   return useBookingMutation(({ id, decision, note }) => bookingsApi.decideAllocation(id, decision, note, token));
 }

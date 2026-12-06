@@ -97,6 +97,17 @@ export function useCreatePriceListItem(token) {
   });
 }
 
+export function useUpdatePriceListItem(token) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }) => invoicesApi.updatePriceListItem(id, body, token),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['finance', 'invoices', 'overview'] });
+      queryClient.invalidateQueries({ queryKey: ['finance', 'price-list'] });
+    },
+  });
+}
+
 export function useRetirePriceListItem(token) {
   const queryClient = useQueryClient();
   return useMutation({

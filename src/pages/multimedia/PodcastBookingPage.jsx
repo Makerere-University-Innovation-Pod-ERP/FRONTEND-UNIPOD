@@ -1,10 +1,36 @@
 import { useEffect, useRef, useState } from 'react';
-import { Calendar, CheckCircle2, Clock, LoaderCircle, Mic, Plus, ShieldAlert, Sparkles, X } from 'lucide-react';
-import { useBookings, useCreateBooking, useFacilities, useTimetable } from '@/hooks/useBookings';
+import { toast } from 'sonner';
+import { Calendar, Check, CheckCircle2, Clock, LoaderCircle, Mic, Pencil, Plus, Sparkles, X } from 'lucide-react';
+import { useApproveBooking, useBookings, useCreateBooking, useFacilities, useRejectBooking, useTimetable } from '@/hooks/useBookings';
 import { BLOCKING_BOOKING_STATUSES, rangesOverlap } from '@/services/bookings';
+import { SubmitterPicker } from '@/components/SubmitterPicker';
+import { useSetBookingParticipants } from '@/hooks/useSubmitters';
+import { submitterLabel } from '@/services/submitters';
+import { EditPodcastBookingDialog } from './EditPodcastBookingDialog';
+import { PodcastBookingDetailsDialog } from './PodcastBookingDetailsDialog';
 import { ErrorBanner, Loading } from './shared';
 import '../notifications.css';
 import './PodcastBookingPage.css';
+import { PageGuide, PageGuideTrigger, usePageGuide } from '@/components/PageGuide';
+
+const GUIDE_KEY = 'podcast-booking-guide-dismissed';
+const GUIDE_STEPS = [
+  {
+    target: '#podcast-hero-actions',
+    title: 'Book the studio',
+    description: 'Use New studio booking to reserve studio time. You will see schedule conflicts before you submit.',
+  },
+  {
+    target: '.pod-toolbar',
+    title: 'Filter your bookings',
+    description: 'Switch between booking statuses to find a session quickly.',
+  },
+  {
+    target: '.podcast-booking-page .tx-table-panel',
+    title: 'Review upcoming sessions',
+    description: 'Open a booking to see its details, guests and status, or edit it while it is still allowed.',
+  },
+];
 
 // NOT payment-gated, unlike MediaServicesPage's service requests (src/lib/media.js)
 // and every other paid board/booking in this app. The use-case document's own
@@ -14,6 +40,7 @@ import './PodcastBookingPage.css';
 // gate on yet. Wiring a guessed payment requirement here risks contradicting
 // whatever the Multimedia head actually decides — left undecided on purpose
 // rather than invented.
+const APPROVER_ROLES = ['ROLE_ADMINISTRATOR', 'ROLE_INNOVATION_COORDINATOR', 'ROLE_DEPARTMENT_COORDINATOR', 'ROLE_SECTOR_OFFICER'];
 const todayIso = () => new Date().toISOString().slice(0, 10);
 const STUDIO_PATTERN = /podcast|studio|booth/i;
 
@@ -35,13 +62,38 @@ function formatTime(value) {
   return new Date(value).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 }
 
+function dayParts(value) {
+  const date = new Date(value);
+  return {
+    day: date.toLocaleDateString('en-GB', { day: 'numeric' }),
+    month: date.toLocaleDateString('en-GB', { month: 'short' }),
+    weekday: date.toLocaleDateString('en-GB', { weekday: 'short' }),
+  };
+}
+
+function initials(name) {
+  return String(name ?? '').split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join('') || '—';
+}
+
 function formatDay(value) {
   return new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-export function PodcastBookingPage({ token }) {
+export function PodcastBookingPage({ token, roles = [] }) {
   const facilitiesQuery = useFacilities(token);
   const createBooking = useCreateBooking(token);
+  const setGuests = useSetBookingParticipants(token);
+  const approveBooking = useApproveBooking(token);
+  const rejectBooking = useRejectBooking(token);
+  const canDecide = roles.some((role) => APPROVER_ROLES.includes(role));
+  const [showPast, setShowPast] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [editing, setEditing] = useState(null);
+  const [viewing, setViewing] = useState(null);
+  const [rejecting, setRejecting] = useState(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [guests, setGuestList] = useState([]);
+  const [guestWarning, setGuestWarning] = useState('');
   const [form, setForm] = useState(EMPTY_FORM);
   const [confirmed, setConfirmed] = useState(null);
   const [showBookingForm, setShowBookingForm] = useState(false);
@@ -78,13 +130,28 @@ export function PodcastBookingPage({ token }) {
     }
   }
 
-  const participantNames = form.participants.split(',').map((name) => name.trim()).filter(Boolean);
+  const participantNames = guests.map(submitterLabel);
   const ready = facilityId && validRange && form.showName.trim() && form.producer.trim() && participantNames.length > 0;
 
   const upcoming = (upcomingQuery.data ?? [])
     .filter((booking) => !booking.isEquipmentRequest && studioOptions.some((s) => s.id === booking.facilityId)
-      && BLOCKING_BOOKING_STATUSES.includes(booking.status) && booking.endsAt >= pageOpenedAt)
+      && BLOCKING_BOOKING_STATUSES.includes(booking.status)
+      // A request nobody has decided yet stays listed even once its time has passed, so it can still be cleared.
+      && (showPast || booking.status === 'PENDING' || booking.endsAt >= pageOpenedAt))
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const visibleBookings = upcoming.filter((booking) => statusFilter === 'ALL' || booking.status === statusFilter);
+  const pendingCount = upcoming.filter((booking) => booking.status === 'PENDING').length;
+
+  // A conflict is announced as a notification, once per distinct set of conflicts, instead of a block in the form.
+  const clashKey = clashes.join('|');
+  useEffect(() => {
+    if (!showBookingForm || !clashKey) return;
+    toast.warning('Schedule conflict', {
+      id: 'podcast-schedule-conflict',
+      description: clashKey.split('|').join(' '),
+      duration: 8000,
+    });
+  }, [clashKey, showBookingForm]);
 
   useEffect(() => {
     if (!showBookingForm) return undefined;
@@ -102,6 +169,27 @@ export function PodcastBookingPage({ token }) {
       if (previouslyFocused instanceof HTMLElement) previouslyFocused.focus();
     };
   }, [showBookingForm]);
+
+  async function approve(booking) {
+    try {
+      await approveBooking.mutateAsync(booking.id);
+      toast.success(`${booking.reference} approved`, { description: 'The requester has been notified.' });
+    } catch (reason) {
+      toast.error('Could not approve the booking', { description: reason instanceof Error ? reason.message : undefined });
+    }
+  }
+
+  async function reject(booking) {
+    if (!rejectReason.trim()) return;
+    try {
+      await rejectBooking.mutateAsync({ id: booking.id, reason: rejectReason.trim() });
+      toast.success(`${booking.reference} rejected`, { description: 'The requester has been notified with your reason.' });
+      setRejecting(null);
+      setRejectReason('');
+    } catch (reason) {
+      toast.error('Could not reject the booking', { description: reason instanceof Error ? reason.message : undefined });
+    }
+  }
 
   function set(field) {
     return (event) => {
@@ -123,15 +211,25 @@ export function PodcastBookingPage({ token }) {
       startsAt,
       endsAt,
     }, {
-      onSuccess: (saved) => {
+      onSuccess: async (saved) => {
+        setGuestWarning('');
+        try {
+          await setGuests.mutateAsync({ bookingId: saved.id, submitterIds: guests.map((guest) => guest.id) });
+        } catch (reason) {
+          setGuestWarning(`The booking was saved, but the guests could not be linked: ${reason instanceof Error ? reason.message : 'try again from the booking.'}`);
+        }
         setConfirmed(saved);
+        setGuestList([]);
         setForm({ ...EMPTY_FORM, facilityId });
       },
     });
   }
 
+  const guide = usePageGuide({ storageKey: GUIDE_KEY, steps: GUIDE_STEPS, ready: !upcomingQuery.isPending });
+
   return (
     <div className="live-page page-enter podcast-booking-page">
+      <PageGuide guide={guide} steps={GUIDE_STEPS} label='Podcast booking' titleId='podcast-guide' />
       <section className="inbox-hero podcast-booking-hero" aria-labelledby="podcast-booking-title">
         <div className="inbox-hero-copy">
           <p className="inbox-eyebrow"><Sparkles size={13} aria-hidden="true" /> MULTIMEDIA · PODCAST STUDIO</p>
@@ -143,7 +241,8 @@ export function PodcastBookingPage({ token }) {
             <span><i /> {upcoming.length} upcoming bookings</span>
             <span>Studio, show and producer in one request</span>
           </div>
-          <div className="podcast-booking-hero-actions">
+          <div className="podcast-booking-hero-actions" id="podcast-hero-actions">
+            <PageGuideTrigger guide={guide} />
             <button type="button" className="btn btn-primary" onClick={() => setShowBookingForm(true)}>
               <Plus size={15} />New studio booking
             </button>
@@ -166,6 +265,7 @@ export function PodcastBookingPage({ token }) {
         error={facilitiesQuery.error || upcomingQuery.error || (!showBookingForm && createBooking.error)}
         fallback="Could not book the podcast slot."
       />
+      {guestWarning && <p className="api-error api-error-banner" role="alert">{guestWarning}</p>}
       {confirmed && !showBookingForm && (
         <p className="tx-success podcast-booking-notice">
           <CheckCircle2 size={15} />Requested {confirmed.reference}: {confirmed.purpose} on {formatDay(confirmed.startsAt)} ({formatTime(confirmed.startsAt)}–{formatTime(confirmed.endsAt)}). It is waiting for approval.
@@ -176,30 +276,104 @@ export function PodcastBookingPage({ token }) {
         <section className="live-panel tx-table-panel">
           <h3 className="tx-panel-title"><Calendar size={17} aria-hidden="true" />Upcoming studio bookings</h3>
           <p className="podcast-panel-note">A quick view of confirmed and pending sessions in the studio.</p>
+          <div className="pod-toolbar">
+            <div className="pod-chips" role="group" aria-label="Filter bookings">
+              {[['ALL', 'All', upcoming.length], ['PENDING', 'Awaiting approval', pendingCount], ['APPROVED', 'Approved', upcoming.length - pendingCount]].map(([key, label, count]) => (
+                <button key={key} type="button" className={`pod-chip${statusFilter === key ? ' is-active' : ''}`} data-filter={key} aria-pressed={statusFilter === key} onClick={() => setStatusFilter(key)}>
+                  {label}<b>{count}</b>
+                </button>
+              ))}
+            </div>
+            <label className="pod-switch">
+              <input type="checkbox" checked={showPast} onChange={(event) => setShowPast(event.target.checked)} />
+              <span aria-hidden="true" />
+              Include past sessions
+            </label>
+          </div>
           {upcomingQuery.isPending ? <Loading label="Loading bookings…" variant="table" /> : (
-            <div className="live-table-wrap">
-              <table className="live-table">
+            <div className="live-table-wrap pod-table-wrap">
+              <table className="live-table pod-table">
                 <thead>
                   <tr>
-                    <th>DATE</th>
-                    <th>TIME</th>
-                    <th>SHOW / PURPOSE</th>
-                    <th>PRODUCER</th>
-                    <th>STATUS</th>
+                    <th>Date</th>
+                    <th>Time</th>
+                    <th>Show / purpose</th>
+                    <th>Producer</th>
+                    <th>Status</th>
+                    {canDecide && <th>Decision</th>}
                   </tr>
                 </thead>
                 <tbody>
-                  {upcoming.map((booking) => (
-                    <tr key={booking.id} data-testid={`podcast-booking-${booking.id}`}>
-                      <td>{formatDay(booking.startsAt)}</td>
-                      <td>{formatTime(booking.startsAt)}–{formatTime(booking.endsAt)}</td>
-                      <td><b className="tx-strong">{booking.purpose}</b> <small>{booking.facilityName}</small></td>
-                      <td>{booking.operator || '—'}</td>
-                      <td>{booking.status === 'PENDING' ? 'Awaiting approval' : 'Approved'}</td>
-                    </tr>
-                  ))}
-                  {upcoming.length === 0 && (
-                    <tr><td colSpan={5} className="live-empty">No podcast slots booked yet.</td></tr>
+                  {visibleBookings.map((booking) => {
+                    const when = dayParts(booking.startsAt);
+                    const isPast = booking.endsAt < pageOpenedAt;
+                    return (
+                      <tr
+                        key={booking.id}
+                        className="pod-row"
+                        data-testid={`podcast-booking-${booking.id}`}
+                        data-tone={booking.status === 'PENDING' ? 'amber' : 'green'}
+                        tabIndex={0}
+                        aria-label={`View details of ${booking.reference}`}
+                        onClick={() => setViewing(booking)}
+                        onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); setViewing(booking); } }}
+                      >
+                        <td data-label="Date">
+                          <span className="pod-date" title={formatDay(booking.startsAt)}>
+                            <b>{when.day}</b><small>{when.month}</small>
+                            <em>{when.weekday}</em>
+                          </span>
+                          <span className="pod-sr">{formatDay(booking.startsAt)}</span>
+                        </td>
+                        <td data-label="Time">
+                          <span className="pod-time"><Clock size={13} aria-hidden="true" />{formatTime(booking.startsAt)}–{formatTime(booking.endsAt)}</span>
+                          {isPast && <span className="pod-past-tag">Past</span>}
+                        </td>
+                        <td data-label="Show">
+                          <span className="pod-show"><b className="tx-strong">{booking.purpose}</b><small><Mic size={11} aria-hidden="true" />{booking.facilityName} · {booking.reference}</small></span>
+                        </td>
+                        <td data-label="Producer">
+                          {booking.operator ? (
+                            <span className="pod-producer"><i aria-hidden="true">{initials(booking.operator)}</i>{booking.operator}</span>
+                          ) : '—'}
+                        </td>
+                        <td data-label="Status">
+                          <span className="pod-status" data-tone={booking.status === 'PENDING' ? 'amber' : 'green'}>
+                            {booking.status === 'PENDING' ? 'Awaiting approval' : 'Approved'}
+                          </span>
+                        </td>
+                      {canDecide && (
+                        <td data-label="Decision" onClick={(event) => event.stopPropagation()}>
+                          {booking.status === 'PENDING' ? (rejecting === booking.id ? (
+                            <div className="pod-decision pod-decision--reject">
+                              <input
+                                aria-label={`Reason for rejecting ${booking.reference}`}
+                                placeholder="Reason for rejecting"
+                                value={rejectReason}
+                                maxLength={500}
+                                onChange={(event) => setRejectReason(event.target.value)}
+                              />
+                              <button type="button" className="btn btn-primary" disabled={!rejectReason.trim() || rejectBooking.isPending} onClick={() => reject(booking)}>Confirm reject</button>
+                              <button type="button" className="btn btn-outline" onClick={() => { setRejecting(null); setRejectReason(''); }}>Cancel</button>
+                            </div>
+                          ) : (
+                            <div className="pod-decision">
+                              <button type="button" className="btn btn-primary" disabled={approveBooking.isPending} onClick={() => approve(booking)}><Check size={14} />Approve</button>
+                              <button type="button" className="btn btn-outline" onClick={() => { setRejecting(booking.id); setRejectReason(''); }}><X size={14} />Reject</button>
+                            </div>
+                          )) : <span className="pod-decided">Decided</span>}
+                          {rejecting !== booking.id && (
+                            <button type="button" className="btn btn-outline pod-edit-btn" aria-label={`Edit ${booking.reference}`} onClick={() => setEditing(booking)}>
+                              <Pencil size={13} />Edit
+                            </button>
+                          )}
+                        </td>
+                      )}
+                      </tr>
+                    );
+                  })}
+                  {visibleBookings.length === 0 && (
+                    <tr><td colSpan={canDecide ? 6 : 5} className="live-empty">No podcast slots booked yet.</td></tr>
                   )}
                 </tbody>
               </table>
@@ -207,6 +381,26 @@ export function PodcastBookingPage({ token }) {
           )}
         </section>
       </div>
+
+      {viewing && (
+        <PodcastBookingDetailsDialog
+          token={token}
+          booking={viewing}
+          canSeeGuests={roles.some((role) => ['ROLE_ADMINISTRATOR', 'ROLE_DEPARTMENT_COORDINATOR', 'ROLE_MULTIMEDIA_OFFICER'].includes(role))}
+          onEdit={canDecide ? (booking) => { setViewing(null); setEditing(booking); } : null}
+          onClose={() => setViewing(null)}
+        />
+      )}
+
+      {editing && (
+        <EditPodcastBookingDialog
+          token={token}
+          booking={editing}
+          others={upcomingQuery.data ?? []}
+          canEditGuests={roles.some((role) => ['ROLE_ADMINISTRATOR', 'ROLE_DEPARTMENT_COORDINATOR'].includes(role))}
+          onClose={() => setEditing(null)}
+        />
+      )}
 
       {showBookingForm && (
         <div
@@ -269,23 +463,35 @@ export function PodcastBookingPage({ token }) {
                 <input id="pod-show" required value={form.showName} onChange={set('showName')} placeholder="e.g. Innovation Spotlight Ep.14" />
               </div>
               <div className="form-field">
-                <label htmlFor="pod-participants">Who is taking part* (comma separated)</label>
-                <input id="pod-participants" required value={form.participants} onChange={set('participants')} placeholder="e.g. Joan Nakazzi, Arthur Kanyike" />
+                <label htmlFor="pod-participants">Who is taking part* (submitter accounts)</label>
+                {guests.length > 0 && (
+                  <ul className="pod-guest-list" aria-label="Guests">
+                    {guests.map((guest) => (
+                      <li key={guest.id}>
+                        <SubmitterPicker
+                          token={token}
+                          value={guest}
+                          onChange={() => setGuestList((prev) => prev.filter((entry) => entry.id !== guest.id))}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <SubmitterPicker
+                  key={guests.length}
+                  id="pod-participants"
+                  label="Add a guest"
+                  token={token}
+                  value={null}
+                  exclude={guests.map((guest) => guest.id)}
+                  placeholder={guests.length ? 'Add another guest' : 'Search guests by name, email or student number'}
+                  onChange={(account) => { if (account) { setConfirmed(null); setGuestList((prev) => [...prev, account]); } }}
+                />
               </div>
               <div className="form-field">
                 <label htmlFor="pod-producer">Producer*</label>
                 <input id="pod-producer" required value={form.producer} onChange={set('producer')} />
               </div>
-
-            {clashes.length > 0 && (
-              <div className="tx-clash" role="alert">
-                <ShieldAlert size={16} />
-                <div>
-                  <b>Schedule conflict:</b>
-                  <ul>{clashes.map((clash) => <li key={clash}>{clash}</li>)}</ul>
-                </div>
-              </div>
-            )}
 
             <div className="tx-actions">
               <button type="submit" className="btn btn-primary" disabled={!ready || clashes.length > 0 || createBooking.isPending}>

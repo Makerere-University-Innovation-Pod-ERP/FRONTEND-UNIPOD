@@ -1,10 +1,30 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Ban, CalendarDays, CheckCircle2, FileSignature, Pencil, Play, Plus, Search, Sparkles, Trash2, X } from 'lucide-react';
+import { Ban, CalendarDays, Check, CheckCircle2, ChevronRight, FileSignature, MapPin, Pencil, Play, Plus, Receipt, Search, Sparkles, Trash2, Users, Wallet, X } from 'lucide-react';
 import { useContracts, useCreateContract, useDeleteContract, useTransitionContract, useUpdateContract } from '@/hooks/useContracts';
 import { CONTRACT_TRANSITIONS } from '@/services/contracts';
 import { ContractStatusBadge, ErrorBanner, Loading } from './shared';
 import '../notifications.css';
 import './ContractsPage.css';
+import { PageGuide, PageGuideTrigger, usePageGuide } from '@/components/PageGuide';
+
+const GUIDE_KEY = 'contracts-guide-dismissed';
+const GUIDE_STEPS = [
+  {
+    target: '#contracts-hero-actions',
+    title: 'Start a contract',
+    description: 'Use New contract to record a client, the event, the agreed price and payment milestones. The question-mark button replays this guide any time.',
+  },
+  {
+    target: '#contracts-filters',
+    title: 'Filter the register',
+    description: 'Narrow the register by status, from Draft through Signed, In progress and Completed.',
+  },
+  {
+    target: '#contracts-register',
+    title: 'Open any contract',
+    description: 'Select a row to see its details, move it to the next stage, attach the signed document or edit it.',
+  },
+];
 
 const EMPTY_MILESTONE = { label: '', date: '', amount: '' };
 const EMPTY_FORM = { client: '', eventName: '', eventDate: '', venue: '', agreedPrice: '', assignedStaff: '', milestones: [] };
@@ -34,6 +54,38 @@ function milestoneText(milestone) {
   return [milestone.label, milestone.date, milestone.amount ? formatMoney(milestone.amount) : null].filter(Boolean).join(' · ');
 }
 
+const STAGES = [
+  { key: 'DRAFT', label: 'Draft' },
+  { key: 'SIGNED', label: 'Signed' },
+  { key: 'IN_PROGRESS', label: 'In progress' },
+  { key: 'COMPLETED', label: 'Completed' },
+];
+
+const STATUS_TONE = { DRAFT: 'neutral', SIGNED: 'blue', IN_PROGRESS: 'amber', COMPLETED: 'green', CANCELLED: 'rose' };
+
+function initials(name) {
+  return String(name ?? '').split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join('') || '—';
+}
+
+function dateParts(value) {
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return { day: '—', month: '', year: '' };
+  return {
+    day: date.toLocaleDateString('en-GB', { day: 'numeric' }),
+    month: date.toLocaleDateString('en-GB', { month: 'short' }),
+    year: date.toLocaleDateString('en-GB', { year: 'numeric' }),
+  };
+}
+
+function longDate(value) {
+  const date = new Date(`${value}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? (value || '—') : date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+function milestoneAmount(milestone) {
+  return typeof milestone === 'object' && milestone?.amount ? Number(milestone.amount) : 0;
+}
+
 export function ContractsPage({ token }) {
   const contractsQuery = useContracts(token);
   const createContract = useCreateContract(token);
@@ -61,6 +113,7 @@ export function ContractsPage({ token }) {
     return matchesStatus && matchesSearch;
   });
   const selected = contracts.find((contract) => contract.id === selectedId) ?? null;
+  const scheduledAmount = form.milestones.reduce((sum, milestone) => sum + (Number(milestone.amount) || 0), 0);
 
   useEffect(() => {
     if (!showCreateForm) return undefined;
@@ -212,8 +265,11 @@ export function ContractsPage({ token }) {
     }
   }
 
+  const guide = usePageGuide({ storageKey: GUIDE_KEY, steps: GUIDE_STEPS, ready: !contractsQuery.isLoading });
+
   return (
     <div className="live-page page-enter contracts-page">
+      <PageGuide guide={guide} steps={GUIDE_STEPS} label='Contracts' titleId='contracts-guide' />
       <section className="inbox-hero contracts-hero" aria-labelledby="contracts-page-title">
         <div className="inbox-hero-copy">
           <p className="inbox-eyebrow"><Sparkles size={13} aria-hidden="true" /> MULTIMEDIA · EVENT COVERAGE</p>
@@ -225,7 +281,8 @@ export function ContractsPage({ token }) {
             <span><i /> {contracts.length} contracts tracked</span>
             <span>{activeContracts} active · {contracts.length - activeContracts} closed</span>
           </div>
-          <div className="contracts-hero-actions">
+          <div className="contracts-hero-actions" id="contracts-hero-actions">
+            <PageGuideTrigger guide={guide} />
             <button type="button" className="btn btn-primary" onClick={openCreate}>
               <Plus size={15} />New contract
             </button>
@@ -273,31 +330,47 @@ export function ContractsPage({ token }) {
               </button>
             </div>
             <form className="tx-form contracts-create-form" onSubmit={onSubmitCreate}>
-              <div className="form-grid">
-                <label className="form-field">Client*
-                  <input required value={form.client} onChange={set('client')} />
-                </label>
-                <label className="form-field">Event*
-                  <input required value={form.eventName} onChange={set('eventName')} />
-                </label>
-                <label className="form-field">Event date*
-                  <input type="date" required value={form.eventDate} onChange={set('eventDate')} />
-                </label>
-                <label className="form-field">Place
-                  <input value={form.venue} onChange={set('venue')} />
-                </label>
-                <label className="form-field">Agreed price (UGX)*
-                  <input type="number" min="1" required value={form.agreedPrice} onChange={set('agreedPrice')} />
-                </label>
-                <label className="form-field">Assigned staff (comma separated)
-                  <input value={form.assignedStaff} onChange={set('assignedStaff')} placeholder="e.g. Katia Birungi, Daniel Kato" />
-                </label>
-              </div>
+              <section className="contracts-form-block" aria-label="Client and event">
+                <h4 className="contracts-form-block__title"><b>1</b>Client &amp; event</h4>
+                <div className="form-grid">
+                  <label className="form-field">Client*
+                    <input required value={form.client} onChange={set('client')} placeholder="Who is the engagement for?" />
+                  </label>
+                  <label className="form-field">Event*
+                    <input required value={form.eventName} onChange={set('eventName')} placeholder="e.g. Community Water Project Launch" />
+                  </label>
+                  <label className="form-field">Event date*
+                    <input type="date" required value={form.eventDate} onChange={set('eventDate')} />
+                  </label>
+                  <label className="form-field">Place
+                    <input value={form.venue} onChange={set('venue')} placeholder="Venue or address" />
+                  </label>
+                </div>
+              </section>
 
-              <div className="tx-field form-field">
-                <span className="tx-label">Payment dates</span>
+              <section className="contracts-form-block" aria-label="Price and team">
+                <h4 className="contracts-form-block__title"><b>2</b>Price &amp; team</h4>
+                <div className="form-grid">
+                  <label className="form-field">Agreed price (UGX)*
+                    <input type="number" min="1" required value={form.agreedPrice} onChange={set('agreedPrice')} />
+                  </label>
+                  <label className="form-field">Assigned staff (comma separated)
+                    <input value={form.assignedStaff} onChange={set('assignedStaff')} placeholder="e.g. Katia Birungi, Daniel Kato" />
+                  </label>
+                </div>
+              </section>
+
+              <section className="contracts-form-block" aria-label="Payment schedule">
+                <h4 className="contracts-form-block__title"><b>3</b>Payment dates
+                  {scheduledAmount > 0 && (
+                    <span className={`contracts-form-total${scheduledAmount > Number(form.agreedPrice || 0) ? ' is-over' : ''}`}>
+                      {formatMoney(scheduledAmount)} of {formatMoney(form.agreedPrice || 0)} scheduled
+                    </span>
+                  )}
+                </h4>
+                {form.milestones.length === 0 && <p className="contracts-details__muted">No payment dates yet. Add the deposit and balance dates if they are agreed.</p>}
                 {form.milestones.map((milestone, index) => (
-                  <div key={index} className="form-grid" data-testid={`milestone-${index}`}>
+                  <div key={index} className="contracts-milestone" data-testid={`milestone-${index}`}>
                     <label className="form-field">Label
                       <input value={milestone.label} onChange={setMilestone(index, 'label')} placeholder="e.g. Deposit" />
                     </label>
@@ -309,7 +382,7 @@ export function ContractsPage({ token }) {
                     </label>
                     <button
                       type="button"
-                      className="btn btn-sm btn-outline"
+                      className="btn btn-sm btn-outline contracts-milestone__remove"
                       aria-label={`Remove payment ${index + 1}`}
                       onClick={() => setForm((prev) => ({ ...prev, milestones: prev.milestones.filter((_, i) => i !== index) }))}
                     >
@@ -319,12 +392,12 @@ export function ContractsPage({ token }) {
                 ))}
                 <button
                   type="button"
-                  className="btn btn-sm btn-outline"
+                  className="btn btn-sm btn-outline contracts-add-payment"
                   onClick={() => setForm((prev) => ({ ...prev, milestones: [...prev.milestones, EMPTY_MILESTONE] }))}
                 >
                   <Plus size={14} />Add payment date
                 </button>
-              </div>
+              </section>
 
               {formError && <p className="tx-field-error" role="alert">{formError}</p>}
               <div className="tx-actions">
@@ -343,7 +416,7 @@ export function ContractsPage({ token }) {
       {contractsQuery.isLoading ? (
         <Loading label="Loading contracts…" variant="table" />
       ) : (
-        <section className="contracts-register" aria-label="Event-coverage contract register">
+        <section className="contracts-register" id="contracts-register" aria-label="Event-coverage contract register">
           <div className="contracts-register-heading">
             <div>
               <p className="eyebrow">CONTRACT WORKSPACE</p>
@@ -352,7 +425,7 @@ export function ContractsPage({ token }) {
             </div>
             <span className="contracts-result-count">{filteredContracts.length} of {contracts.length} contracts</span>
           </div>
-          <div className="contracts-table-toolbar">
+          <div className="contracts-table-toolbar" id="contracts-filters">
             <div className="contracts-status-filters" role="group" aria-label="Filter contracts by status">
               {CONTRACT_FILTERS.map((filter) => {
                 const count = filter.key === 'ALL'
@@ -397,28 +470,37 @@ export function ContractsPage({ token }) {
                 </tr>
               </thead>
               <tbody>
-                {filteredContracts.map((contract) => (
-                  <tr
-                    key={contract.id}
-                    data-testid={`contract-row-${contract.id}`}
-                    onClick={() => openContract(contract)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        openContract(contract);
-                      }
-                    }}
-                    tabIndex={0}
-                  >
-                    <td><span className="contract-code">{contract.code}<small>Open details <ArrowUpRight size={11} aria-hidden="true" /></small></span></td>
-                    <td><b className="contract-client">{contract.client}</b></td>
-                    <td><span className="contract-event">{contract.eventName}<small>{contract.venue || 'Venue not set'}</small></span></td>
-                    <td className="contract-date">{contract.eventDate}</td>
-                    <td className="contract-price">{formatMoney(contract.agreedPrice, contract.currency)}</td>
-                    <td><span className="contract-payment-count">{contract.milestonePaymentDates.length} milestone{contract.milestonePaymentDates.length === 1 ? '' : 's'}</span></td>
-                    <td><ContractStatusBadge status={contract.status} /></td>
-                  </tr>
-                ))}
+                {filteredContracts.map((contract) => {
+                  const when = dateParts(contract.eventDate);
+                  const tone = STATUS_TONE[contract.status] ?? 'neutral';
+                  const count = contract.milestonePaymentDates.length;
+                  return (
+                    <tr
+                      key={contract.id}
+                      className="contract-row"
+                      data-tone={tone}
+                      data-testid={`contract-row-${contract.id}`}
+                      onClick={() => openContract(contract)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          openContract(contract);
+                        }
+                      }}
+                      tabIndex={0}
+                    >
+                      <td data-label="Contract"><span className="contract-code">{contract.code}<small>Open details <ChevronRight size={11} aria-hidden="true" /></small></span></td>
+                      <td data-label="Client"><span className="contract-client-cell"><i aria-hidden="true">{initials(contract.client)}</i><b className="contract-client">{contract.client}</b></span></td>
+                      <td data-label="Event"><span className="contract-event">{contract.eventName}<small><MapPin size={11} aria-hidden="true" />{contract.venue || 'Venue not set'}</small></span></td>
+                      <td data-label="Event date" className="contract-date">
+                        <span className="contract-date-tile" title={contract.eventDate}><b>{when.day}</b><small>{when.month}</small><em>{when.year}</em></span>
+                      </td>
+                      <td data-label="Agreed price" className="contract-price">{formatMoney(contract.agreedPrice, contract.currency)}</td>
+                      <td data-label="Payments"><span className="contract-payment-count"><Wallet size={12} aria-hidden="true" />{count} milestone{count === 1 ? '' : 's'}</span></td>
+                      <td data-label="Status"><ContractStatusBadge status={contract.status} /></td>
+                    </tr>
+                  );
+                })}
                 {filteredContracts.length === 0 && !contractsQuery.error && (
                   <tr><td colSpan={7} className="contracts-table-empty">
                     {contracts.length === 0 ? 'No event-coverage contracts yet.' : 'No contracts match these filters.'}
@@ -430,69 +512,117 @@ export function ContractsPage({ token }) {
         </section>
       )}
 
-      {selected && (
-        <div role="dialog" aria-modal="true" className="ops-modal-overlay" onClick={() => setSelectedId(null)}>
-          <div className="ops-modal" onClick={(event) => event.stopPropagation()}>
-            <div className="ops-modal-head">
-              <div>
-                <span className="ops-modal-eyebrow">Event-Coverage Contract · {selected.code}</span>
-                <h3>{selected.eventName}</h3>
+      {selected && (() => {
+        const tone = STATUS_TONE[selected.status] ?? 'neutral';
+        const stageIndex = STAGES.findIndex((stage) => stage.key === selected.status);
+        const scheduledTotal = selected.milestonePaymentDates.reduce((sum, milestone) => sum + milestoneAmount(milestone), 0);
+        return (
+          <div role="dialog" aria-modal="true" aria-labelledby="contract-details-title" className="contracts-details-overlay" onClick={() => setSelectedId(null)}>
+            <div className="contracts-details" data-tone={tone} onClick={(event) => event.stopPropagation()}>
+              <header className="contracts-details__head">
+                <span className="contracts-details__icon" aria-hidden="true"><FileSignature size={22} /></span>
+                <div>
+                  <span className="contracts-details__eyebrow">Event-coverage contract · {selected.code}</span>
+                  <h3 id="contract-details-title">{selected.eventName}</h3>
+                  <ContractStatusBadge status={selected.status} />
+                </div>
+                <button type="button" onClick={() => setSelectedId(null)} className="contracts-details__close" aria-label="Close">
+                  <X size={16} />
+                </button>
+              </header>
+
+              <div className="contracts-details__body">
+                {selected.status === 'CANCELLED' ? (
+                  <p className="contracts-details__cancelled"><Ban size={15} aria-hidden="true" />This contract was cancelled.</p>
+                ) : (
+                  <ol className="contracts-stepper" aria-label="Contract progress">
+                    {STAGES.map((stage, index) => (
+                      <li key={stage.key} className={index < stageIndex ? 'is-done' : index === stageIndex ? 'is-current' : ''}>
+                        <i aria-hidden="true">{index < stageIndex ? <Check size={12} /> : index + 1}</i>
+                        <span>{stage.label}</span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+
+                <dl className="contracts-details__facts">
+                  <div className="is-wide"><dt>Client</dt><dd><span className="contract-client-cell"><i aria-hidden="true">{initials(selected.client)}</i>{selected.client}</span></dd></div>
+                  <div><dt><CalendarDays size={13} aria-hidden="true" />Event date</dt><dd>{longDate(selected.eventDate)}</dd></div>
+                  <div><dt><MapPin size={13} aria-hidden="true" />Place</dt><dd>{selected.venue || '—'}</dd></div>
+                  <div><dt><Wallet size={13} aria-hidden="true" />Agreed price</dt><dd className="is-money">{formatMoney(selected.agreedPrice, selected.currency)}</dd></div>
+                  <div><dt><Receipt size={13} aria-hidden="true" />Invoices raised</dt><dd>{selected.invoiceIds.length}</dd></div>
+                  <div className="is-wide"><dt><Users size={13} aria-hidden="true" />Assigned staff</dt>
+                    <dd>{selected.assignedStaff.length
+                      ? <span className="contracts-chips">{selected.assignedStaff.map((name) => <span key={name}>{name}</span>)}</span>
+                      : '—'}</dd>
+                  </div>
+                  <div className="is-wide"><dt><FileSignature size={13} aria-hidden="true" />Signed paperwork</dt>
+                    <dd><span className={`contracts-doc${selected.signedContractDocId ? ' is-on' : ''}`}>{selected.signedContractDocId ? 'On file' : 'Not attached yet'}</span></dd>
+                  </div>
+                </dl>
+
+                <section className="contracts-details__block" aria-label="Payment dates">
+                  <h4>Payment dates<span>{selected.milestonePaymentDates.length}</span></h4>
+                  {selected.milestonePaymentDates.length === 0 ? (
+                    <p className="contracts-details__muted">No payment milestones were set.</p>
+                  ) : (
+                    <ol className="contracts-timeline">
+                      {selected.milestonePaymentDates.map((milestone, index) => (
+                        <li key={index}>
+                          <i aria-hidden="true" />
+                          <span><b>{typeof milestone === 'string' ? milestone : (milestone.label || 'Payment')}</b>
+                            <small>{typeof milestone === 'string' ? '' : (milestone.date ? longDate(milestone.date) : '')}</small></span>
+                          {milestoneAmount(milestone) > 0 && <em>{formatMoney(milestoneAmount(milestone), selected.currency)}</em>}
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                  {scheduledTotal > 0 && (
+                    <p className="contracts-details__muted">Scheduled {formatMoney(scheduledTotal, selected.currency)} of {formatMoney(selected.agreedPrice, selected.currency)}.</p>
+                  )}
+                </section>
+
+                {selected.status === 'DRAFT' && !selected.signedContractDocId && (
+                  <div className="tx-field form-field contracts-details__doc">
+                    <label className="tx-label" htmlFor="contract-document-id">Signed contract document ID</label>
+                    <input
+                      id="contract-document-id"
+                      value={documentId}
+                      onChange={(event) => setDocumentId(event.target.value)}
+                      placeholder="ID of the uploaded signed contract"
+                    />
+                    <small className="live-note">The backend requires an uploaded signed contract before the contract can be marked signed.</small>
+                  </div>
+                )}
+
+                {dialogError && <p className="tx-field-error" role="alert">{dialogError}</p>}
               </div>
-              <button type="button" onClick={() => setSelectedId(null)} className="ops-modal-close" aria-label="Close">
-                <X size={16} />
-              </button>
-            </div>
 
-            <div className="ops-modal-facts">
-              <div className="ops-modal-fact"><span><strong>Client:</strong> {selected.client}</span></div>
-              <div className="ops-modal-fact"><span><strong>Date & place:</strong> {selected.eventDate} · {selected.venue || '—'}</span></div>
-              <div className="ops-modal-fact"><span><strong>Agreed price:</strong> {formatMoney(selected.agreedPrice, selected.currency)}</span></div>
-              <div className="ops-modal-fact"><span><strong>Payment dates:</strong> {selected.milestonePaymentDates.length ? selected.milestonePaymentDates.map(milestoneText).join('; ') : '—'}</span></div>
-              <div className="ops-modal-fact"><span><strong>Assigned staff:</strong> {selected.assignedStaff.length ? selected.assignedStaff.join(', ') : '—'}</span></div>
-              <div className="ops-modal-fact"><span><strong>Signed paperwork:</strong> {selected.signedContractDocId ? 'On file' : 'Not attached yet'}</span></div>
-              <div className="ops-modal-fact"><span><strong>Invoices raised:</strong> {selected.invoiceIds.length}</span></div>
-              <div className="ops-modal-fact"><span><strong>Status:</strong> <ContractStatusBadge status={selected.status} /></span></div>
-            </div>
-
-            {selected.status === 'DRAFT' && !selected.signedContractDocId && (
-              <div className="tx-field form-field">
-                <label className="tx-label" htmlFor="contract-document-id">Signed contract document ID</label>
-                <input
-                  id="contract-document-id"
-                  value={documentId}
-                  onChange={(event) => setDocumentId(event.target.value)}
-                  placeholder="ID of the uploaded signed contract"
-                />
-                <small className="live-note">The backend requires an uploaded signed contract before the contract can be marked signed.</small>
-              </div>
-            )}
-
-            {dialogError && <p className="tx-field-error" role="alert">{dialogError}</p>}
-
-            <div className="ops-modal-actions">
-              <button type="button" className="btn btn-outline" onClick={() => setSelectedId(null)}>Close</button>
-              {selected.status === 'DRAFT' && selected.invoiceIds.length === 0 && (
-                <>
-                  <button type="button" className="btn btn-outline" onClick={() => openEdit(selected)}>
-                    <Pencil size={14} />Edit contract
-                  </button>
-                  <button type="button" className="btn btn-outline" onClick={removeContract} disabled={deleteContract.isPending}>
-                    <Trash2 size={14} />{deleteContract.isPending ? 'Deleting…' : 'Delete contract'}
-                  </button>
-                </>
-              )}
-              {CONTRACT_TRANSITIONS[selected.status].map((status) => {
-                const { label, icon: Icon, className } = TRANSITION_BUTTON[status];
-                return (
-                  <button key={status} type="button" className={`btn ${className}`} onClick={() => moveTo(status)} disabled={transitionContract.isPending}>
-                    <Icon size={14} />{label}
-                  </button>
-                );
-              })}
+              <footer className="contracts-details__foot">
+                <button type="button" className="btn btn-outline" onClick={() => setSelectedId(null)}>Close</button>
+                {selected.status === 'DRAFT' && selected.invoiceIds.length === 0 && (
+                  <>
+                    <button type="button" className="btn btn-outline" onClick={() => openEdit(selected)}>
+                      <Pencil size={14} />Edit contract
+                    </button>
+                    <button type="button" className="btn btn-outline contracts-danger" onClick={removeContract} disabled={deleteContract.isPending}>
+                      <Trash2 size={14} />{deleteContract.isPending ? 'Deleting…' : 'Delete contract'}
+                    </button>
+                  </>
+                )}
+                {CONTRACT_TRANSITIONS[selected.status].map((status) => {
+                  const { label, icon: Icon, className } = TRANSITION_BUTTON[status];
+                  return (
+                    <button key={status} type="button" className={`btn ${className}`} onClick={() => moveTo(status)} disabled={transitionContract.isPending}>
+                      <Icon size={14} />{label}
+                    </button>
+                  );
+                })}
+              </footer>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }
