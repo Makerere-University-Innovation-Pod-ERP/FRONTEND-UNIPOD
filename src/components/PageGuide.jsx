@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ArrowRight, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CircleHelp, X } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import './PageGuide.css';
 
 /**
@@ -213,5 +214,43 @@ export function PageGuide({ guide, steps, label, titleId }) {
       </section>
     </div>,
     document.body,
+  );
+}
+
+/**
+ * The "How to use this page" button. Full-size until the guide has been
+ * finished or skipped once, then a small question-mark icon that reopens it.
+ * `variant="hero"` is for the dark hero banner, `"plain"` for light surfaces.
+ */
+export function PageGuideTrigger({ guide, tooltip = 'This is a page guide. Click to replay it.', variant = 'hero', className = '' }) {
+  const base = variant === 'hero'
+    ? 'btn btn-outline inbox-hero-guide-trigger'
+    : 'btn btn-outline page-guide-trigger';
+  return (
+    <TooltipProvider delayDuration={0}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            ref={guide.triggerRef}
+            type="button"
+            aria-label="How to use this page"
+            className={`${base}${className ? ` ${className}` : ''}${guide.dismissed ? ' is-compact' : ''}`}
+            onClick={guide.openGuide}
+          >
+            <CircleHelp size={15} aria-hidden="true" />
+            <span className="guide-trigger-label">How to use this page</span>
+          </button>
+        </TooltipTrigger>
+        <TooltipContent
+          className="page-guide-trigger-tooltip"
+          side="bottom"
+          align="start"
+          sideOffset={8}
+          collisionPadding={12}
+        >
+          {tooltip}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }

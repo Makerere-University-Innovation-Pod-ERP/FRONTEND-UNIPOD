@@ -1,11 +1,35 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, ArrowUpRight, CircleAlert, Clock3, Inbox, RefreshCw, Workflow } from 'lucide-react';
+import { Activity, ArrowUpRight, CircleAlert, Clock3, Inbox, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ApiError, backendApi } from '@/services/backend-api';
 import { formatDate } from '@/lib/presentation';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
+import { PageGuide, PageGuideTrigger, usePageGuide } from '@/components/PageGuide';
 import { ReceptionHero } from '@/pages/reception/shared';
 import './ReceptionQueuePage.css';
+
+const QUEUE_GUIDE_STEPS = [
+  {
+    target: '.reception-queue-page .inbox-hero',
+    title: 'Your intake queue',
+    description: 'This page lists draft submissions that are waiting for an intake review, so nothing sits unnoticed at the front desk.',
+  },
+  {
+    target: '#reception-queue-summary',
+    title: 'The queue at a glance',
+    description: 'See how many drafts are in the queue, how many need action, and how many were updated recently.',
+  },
+  {
+    target: '#reception-queue-list',
+    title: 'Open a draft',
+    description: 'Each row is one draft. Choose Open draft to review its intake details. Use Previous and Next below to move through pages.',
+  },
+  {
+    target: '#reception-queue-refresh',
+    title: 'Refresh the queue',
+    description: 'Pull in the latest drafts and counts without leaving the page.',
+  },
+];
 
 export function ReceptionQueuePage({
   token,
@@ -36,6 +60,8 @@ export function ReceptionQueuePage({
     return () => controller.abort();
   }, [load]);
 
+  const guide = usePageGuide({ storageKey: 'reception-queue-guide-dismissed', steps: QUEUE_GUIDE_STEPS, ready: Boolean(queue) });
+
   return (
     <div className="live-page page-enter reception-queue-page">
       <ReceptionHero
@@ -49,23 +75,27 @@ export function ReceptionQueuePage({
         statValue={queue?.recentlyUpdatedCount ?? '—'}
         statLabel="recent updates"
         actions={(
-          <button
-            className="btn btn-outline reception-queue-refresh"
-            type="button"
-            disabled={loading}
-            onClick={() => { setLoading(true); void load(); }}
-          >
-            <RefreshCw size={15} className={loading ? 'spin' : ''} />Refresh
-          </button>
+          <>
+            <PageGuideTrigger guide={guide} tooltip="Open a guided walkthrough of the reception queue." />
+            <button
+              id="reception-queue-refresh"
+              className="btn btn-outline reception-queue-refresh"
+              type="button"
+              disabled={loading}
+              onClick={() => { setLoading(true); void load(); }}
+            >
+              <RefreshCw size={15} className={loading ? 'spin' : ''} />Refresh
+            </button>
+          </>
         )}
       />
-      {queue && <section className="live-metrics reception-queue-metrics" aria-label="Reception queue summary">
+      {queue && <section id="reception-queue-summary" className="live-metrics reception-queue-metrics" aria-label="Reception queue summary">
         <Metric label="In queue" value={queue.inQueueCount} icon={Inbox} tone="green" />
         <Metric label="Awaiting action" value={queue.awaitingActionCount} icon={Clock3} tone="gold" />
         <Metric label="Recently updated" value={queue.recentlyUpdatedCount} icon={Activity} tone="red" />
       </section>}
       {error && <div className="api-error api-error-banner" role="alert"><CircleAlert size={17} />{error}</div>}
-      <section className="live-panel reception-queue-panel">
+      <section id="reception-queue-list" className="live-panel reception-queue-panel">
         {loading && !queue
           ? <LoadingSkeleton label="Loading reception queue…" variant="table" />
           : queue?.items.length
@@ -107,6 +137,7 @@ export function ReceptionQueuePage({
           </div>
         </div>}
       </section>
+      <PageGuide guide={guide} steps={QUEUE_GUIDE_STEPS} label="Reception queue" titleId="reception-queue-guide" />
     </div>
   );
 }

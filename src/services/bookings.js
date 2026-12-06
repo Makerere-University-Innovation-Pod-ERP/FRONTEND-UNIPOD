@@ -111,6 +111,23 @@ export const bookingsApi = {
     return bookingSchema.parse(await request('/bookings', { method: 'POST', body, token, signal }));
   },
 
+  /** Approves a pending facility booking (Administrator, coordinators, Sector Officer). */
+  async approve(id, token, signal) {
+    return bookingSchema.parse(await request(`/bookings/${encodeURIComponent(id)}/approve`, { method: 'POST', token, signal }));
+  },
+
+  async reschedule(id, { startsAt, endsAt }, token, signal) {
+    return bookingSchema.parse(await request(`/bookings/${encodeURIComponent(id)}/reschedule`, {
+      method: 'POST', body: { startsAt, endsAt }, token, signal,
+    }));
+  },
+
+  async reject(id, reason, token, signal) {
+    return bookingSchema.parse(await request(`/bookings/${encodeURIComponent(id)}/reject`, {
+      method: 'POST', body: { reason }, token, signal,
+    }));
+  },
+
   async decideAllocation(id, decision, note, token, signal) {
     return bookingSchema.parse(await request(`/allocations/${encodeURIComponent(id)}/decision`, {
       method: 'POST', body: { decision, ...(note ? { note } : {}) }, token, signal,

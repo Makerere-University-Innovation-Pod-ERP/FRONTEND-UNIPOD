@@ -10,6 +10,7 @@ import {
   Clock3,
   FileText,
   FolderOpen,
+  HandHelping,
   Lightbulb,
   LoaderCircle,
   Eye,
@@ -379,9 +380,17 @@ export function NewSubmissionPage({
         </div>
       </section>
       {onBehalfOf && (
-        <section className="live-panel" role="status" aria-label="Submitting on behalf of">
-          <p className="eyebrow">ASSISTED SUBMISSION</p>
-          <p>Submitting on behalf of <b>{onBehalfOf.name}</b> ({onBehalfOf.email}). They stay the owner of this brief; you are recorded as assisting.</p>
+        <section className="assisted-banner" role="status" aria-label="Submitting on behalf of">
+          <span className="assisted-banner__avatar" aria-hidden="true">
+            {(onBehalfOf.name || '?').trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('')}
+          </span>
+          <div className="assisted-banner__body">
+            <p className="assisted-banner__eyebrow">ASSISTED SUBMISSION</p>
+            <p className="assisted-banner__who">Submitting on behalf of <b>{onBehalfOf.name}</b></p>
+            <p className="assisted-banner__email">{onBehalfOf.email}</p>
+            <p className="assisted-banner__note">They stay the owner of this brief; you are recorded as assisting.</p>
+          </div>
+          <span className="assisted-banner__pill"><HandHelping size={13} aria-hidden="true" />Assisting</span>
         </section>
       )}
       <div className={`submission-create-layout ${isSubmitter ? 'is-self-service' : ''}`}>

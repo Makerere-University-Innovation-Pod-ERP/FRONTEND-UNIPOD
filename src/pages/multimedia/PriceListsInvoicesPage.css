@@ -676,3 +676,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.invoices-page .rate-modal input:disabled {
+  background: color-mix(in srgb, var(--surface-raised) 70%, var(--surface));
+  color: var(--muted);
+  cursor: not-allowed;
+}

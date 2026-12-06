@@ -90,8 +90,8 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --mak-red-500: #ff7478;
-    --mak-red-600: #ff8989;
+    --mak-red-500: #ed1c24;
+    --mak-red-600: #c81b1d;
     --mak-red-700: #ffaaaa;
     --mak-red-800: #ffc3c3;
     --mak-black-900: #f1ece9;
@@ -111,8 +111,8 @@
 }
 
 :root[data-theme="dark"] {
-  --mak-red-500: #ff7478;
-  --mak-red-600: #ff8989;
+  --mak-red-500: #ed1c24;
+  --mak-red-600: #c81b1d;
   --mak-red-700: #ffaaaa;
   --mak-red-800: #ffc3c3;
   --mak-black-900: #f1ece9;

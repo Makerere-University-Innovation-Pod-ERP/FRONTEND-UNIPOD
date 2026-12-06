@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import {
-  CircleHelp,
   Receipt,
   Clock,
   CheckCircle,
@@ -14,6 +13,7 @@ import {
   DollarSign,
   RefreshCw,
   Sparkles,
+  Pencil,
   Plus,
   Trash2,
 } from 'lucide-react';
@@ -26,9 +26,10 @@ import {
   useDownloadInvoiceReceipt,
   useCreatePriceListItem,
   useRetirePriceListItem,
+  useUpdatePriceListItem,
 } from '@/hooks/useInvoices';
 import { useTrainingDepartments } from '@/hooks/useTraining';
-import { PageGuide, usePageGuide } from '@/components/PageGuide';
+import { PageGuide, PageGuideTrigger, usePageGuide } from '@/components/PageGuide';
 import { invoicesApi } from '@/services/invoices';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
 import '../notifications.css';
@@ -104,6 +105,8 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
   const { data: departments = [] } = useTrainingDepartments(token);
   const createPriceItemMutation = useCreatePriceListItem(token);
   const retirePriceItemMutation = useRetirePriceListItem(token);
+  const updatePriceItemMutation = useUpdatePriceListItem(token);
+  const [editingPriceItem, setEditingPriceItem] = useState(null);
 
   // Modal states
   const [selectedInvoice, setSelectedInvoice] = useState(null);
@@ -199,18 +202,56 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
       return;
     }
     try {
-      await createPriceItemMutation.mutateAsync({
-        departmentId: priceForm.departmentId,
-        service,
-        unit: priceForm.unit,
-        priceUgx,
-        ...(priceForm.effectiveFrom ? { effectiveFrom: priceForm.effectiveFrom } : {}),
-      });
+      if (editingPriceItem) {
+        await updatePriceItemMutation.mutateAsync({
+          id: editingPriceItem.id,
+          service,
+          unit: priceForm.unit,
+          priceUgx,
+          ...(priceForm.effectiveFrom ? { effectiveFrom: priceForm.effectiveFrom } : {}),
+        });
+      } else {
+        await createPriceItemMutation.mutateAsync({
+          departmentId: priceForm.departmentId,
+          service,
+          unit: priceForm.unit,
+          priceUgx,
+          ...(priceForm.effectiveFrom ? { effectiveFrom: priceForm.effectiveFrom } : {}),
+        });
+      }
       setPriceForm(emptyPriceForm);
+      setEditingPriceItem(null);
       setShowPriceForm(false);
     } catch (mutationError) {
-      setPriceFormError(mutationError.message || 'Could not publish this rate.');
+      setPriceFormError(mutationError.message || (editingPriceItem ? 'Could not save this rate.' : 'Could not publish this rate.'));
     }
+  };
+
+  const openAddPriceForm = () => {
+    setPriceFormError('');
+    setEditingPriceItem(null);
+    setPriceForm(emptyPriceForm);
+    setShowPriceForm(true);
+  };
+
+  const openEditPriceForm = (item) => {
+    setPriceFormError('');
+    setPriceActionError('');
+    setEditingPriceItem(item);
+    setPriceForm({
+      departmentId: item.departmentId ?? '',
+      service: item.service,
+      unit: item.unitCode ?? 'PER_SESSION',
+      priceUgx: String(item.rateNumeric),
+      effectiveFrom: item.effectiveFrom ?? '',
+    });
+    setSelectedPriceItem(null);
+    setShowPriceForm(true);
+  };
+
+  const closePriceForm = () => {
+    setShowPriceForm(false);
+    setEditingPriceItem(null);
   };
 
   const handleRetirePriceItem = async () => {
@@ -359,16 +400,7 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
             <span>Rates · payment verification · receipts</span>
           </div>
           <div className="inbox-hero-actions invoices-hero-actions" id="invoices-hero-actions">
-            <button
-              ref={guide.triggerRef}
-              type="button"
-              aria-label="How to use this page"
-              className={`inbox-hero-guide-trigger invoices-hero-guide-trigger${guide.dismissed ? ' is-compact' : ''}`}
-              onClick={guide.openGuide}
-            >
-              <CircleHelp size={15} aria-hidden="true" />
-              <span className="guide-trigger-label">How to use this page</span>
-            </button>
+            <PageGuideTrigger guide={guide} className="invoices-hero-guide-trigger" />
             <button
               type="button"
               className="inbox-hero-guide-trigger invoices-refresh-trigger"
@@ -438,10 +470,7 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
               type="button"
               className="rates-add"
               aria-haspopup="dialog"
-              onClick={() => {
-                setPriceFormError('');
-                setShowPriceForm(true);
-              }}
+              onClick={openAddPriceForm}
             >
               <Plus size={15} aria-hidden="true" />Add rate
             </button>
@@ -477,7 +506,7 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
         </div>
 
         {showPriceForm && (
-          <div className="rate-overlay" onClick={() => setShowPriceForm(false)}>
+          <div className="rate-overlay" onClick={closePriceForm}>
             <div
               className="rate-modal"
               role="dialog"
@@ -485,29 +514,36 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
               aria-labelledby="rate-modal-title"
               onClick={(event) => event.stopPropagation()}
               onKeyDown={(event) => {
-                if (event.key === 'Escape') setShowPriceForm(false);
+                if (event.key === 'Escape') closePriceForm();
               }}
             >
               <header>
                 <span aria-hidden="true"><DollarSign size={22} /></span>
                 <div>
-                  <h3 id="rate-modal-title">Add a rate</h3>
-                  <p>Publish a service charge that departments can quote.</p>
+                  <h3 id="rate-modal-title">{editingPriceItem ? 'Edit rate' : 'Add a rate'}</h3>
+                  <p>{editingPriceItem ? 'Change the service, unit, price or start date. Existing invoices keep their amounts.' : 'Publish a service charge that departments can quote.'}</p>
                 </div>
-                <button type="button" aria-label="Close add rate" onClick={() => setShowPriceForm(false)}>
+                <button type="button" aria-label="Close rate form" onClick={closePriceForm}>
                   <X size={17} />
                 </button>
               </header>
               <form onSubmit={handleCreatePriceItem}>
-                <label className="is-wide">
-                  Department
-                  <select required autoFocus value={priceForm.departmentId} onChange={setPriceField('departmentId')}>
-                    <option value="">Select department</option>
-                    {departments.map((department) => (
-                      <option key={department.id} value={department.id}>{department.name}</option>
-                    ))}
-                  </select>
-                </label>
+                {editingPriceItem ? (
+                  <label className="is-wide">
+                    Department
+                    <input readOnly disabled value={departments.find((department) => department.id === priceForm.departmentId)?.name ?? 'Department'} />
+                  </label>
+                ) : (
+                  <label className="is-wide">
+                    Department
+                    <select required autoFocus value={priceForm.departmentId} onChange={setPriceField('departmentId')}>
+                      <option value="">Select department</option>
+                      {departments.map((department) => (
+                        <option key={department.id} value={department.id}>{department.name}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <label className="is-wide">
                   Service
                   <input required maxLength={200} placeholder="e.g. Photography session" value={priceForm.service} onChange={setPriceField('service')} />
@@ -528,9 +564,11 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
                 </label>
                 {priceFormError && <p className="rate-modal__error is-wide" role="alert">{priceFormError}</p>}
                 <footer className="is-wide">
-                  <button type="button" className="rate-modal__cancel" onClick={() => setShowPriceForm(false)}>Cancel</button>
-                  <button type="submit" className="rates-add" disabled={createPriceItemMutation.isPending}>
-                    {createPriceItemMutation.isPending ? 'Publishing…' : 'Publish rate'}
+                  <button type="button" className="rate-modal__cancel" onClick={closePriceForm}>Cancel</button>
+                  <button type="submit" className="rates-add" disabled={createPriceItemMutation.isPending || updatePriceItemMutation.isPending}>
+                    {editingPriceItem
+                      ? (updatePriceItemMutation.isPending ? 'Saving…' : 'Save changes')
+                      : (createPriceItemMutation.isPending ? 'Publishing…' : 'Publish rate')}
                   </button>
                 </footer>
               </form>
@@ -990,6 +1028,15 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
             <footer className="invoices-price-dialog-footer">
               <span><CheckCircle size={15} /> Listed in the authorised finance schedule</span>
               <div style={{ display: 'flex', gap: '8px' }}>
+                {(!selectedPriceItem.status || selectedPriceItem.status === 'ACTIVE') && (
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => openEditPriceForm(selectedPriceItem)}
+                  >
+                    <Pencil size={14} />Edit rate
+                  </button>
+                )}
                 {(!selectedPriceItem.status || selectedPriceItem.status === 'ACTIVE') && (
                   <button
                     type="button"

@@ -14,6 +14,26 @@ import { nextMediaStep } from '@/lib/media';
 import { ErrorBanner, Loading } from './shared';
 import '../notifications.css';
 import './MediaServicesPage.css';
+import { PageGuide, PageGuideTrigger, usePageGuide } from '@/components/PageGuide';
+
+const GUIDE_KEY = 'media-services-guide-dismissed';
+const GUIDE_STEPS = [
+  {
+    target: '#media-hero-actions',
+    title: 'Your production pipeline',
+    description: 'This page tracks every podcast, photo shoot and film request from first brief to final delivery.',
+  },
+  {
+    target: '.media-status-filters',
+    title: 'Filter by production stage',
+    description: 'Switch between intake, production, review and delivery to focus on one stage.',
+  },
+  {
+    target: '.media-production-table',
+    title: 'Open a request',
+    description: 'Select a request to see its brief, assign a studio and move it to the next stage.',
+  },
+];
 
 const COLUMNS = [
   { key: 'REQUESTED', label: 'Requested' },
@@ -196,8 +216,11 @@ export function MediaServicesPage({ token }) {
     setSelectedPriceItemId('');
   };
 
+  const guide = usePageGuide({ storageKey: GUIDE_KEY, steps: GUIDE_STEPS, ready: !overviewQuery.isLoading });
+
   return (
     <div className="live-page page-enter media-services-page">
+      <PageGuide guide={guide} steps={GUIDE_STEPS} label='Media services' titleId='media-guide' />
       <section className="inbox-hero media-services-hero" aria-labelledby="media-services-title">
         <div className="inbox-hero-copy">
           <p className="inbox-eyebrow"><Sparkles size={13} aria-hidden="true" /> MULTIMEDIA · CREATIVE PRODUCTION</p>
@@ -208,6 +231,9 @@ export function MediaServicesPage({ token }) {
           <div className="inbox-hero-meta">
             <span><i /> {allRequests.length} requests tracked</span>
             <span>One creative pipeline · four production stages</span>
+          </div>
+          <div className="inbox-hero-actions" id="media-hero-actions">
+            <PageGuideTrigger guide={guide} />
           </div>
         </div>
         <div className="inbox-hero-art" aria-hidden="true">

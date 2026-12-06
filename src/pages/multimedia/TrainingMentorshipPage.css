@@ -1,4 +1,6 @@
-.training-page {
+.training-page,
+.training-view-body,
+.training-create-modal {
   --training-accent: var(--forest);
   --training-tint: color-mix(in srgb, var(--training-accent) 9%, var(--surface));
 }
@@ -459,7 +461,19 @@
 }
 
 .submission-date-picker__content.training-effective-to-calendar {
+  /* Portalled to <body>, so it must sit above .training-create-overlay (z-index 100). */
+  z-index: 200;
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
   border-radius: 20px !important;
+  background: var(--surface);
+  box-shadow: 0 18px 44px rgba(20, 32, 24, .22);
+}
+
+.submission-date-picker__content.training-effective-to-calendar .rdp-root {
+  --rdp-day_button-border-radius: 10px;
+  --rdp-nav_button-border-radius: 10px;
+  --rdp-accent-color: var(--training-accent, var(--forest));
 }
 
 .training-effective-to-clear {
@@ -1121,3 +1135,392 @@
     transition: none;
   }
 }
+
+/* ---- Clearly visible field borders in the session and availability windows ---- */
+.training-create-modal {
+  --training-field-border: color-mix(in srgb, var(--ink) 42%, var(--surface));
+}
+
+.training-create-modal .training-form-field input:not([type="checkbox"]),
+.training-create-modal .training-form-field select,
+.training-create-modal .training-form-field textarea,
+.training-create-modal .submission-date-picker__trigger,
+.training-create-modal .training-create-body input:not([type="checkbox"]),
+.training-create-modal .training-create-body select,
+.training-create-modal .training-create-body textarea {
+  border: 1.5px solid var(--training-field-border);
+  border-radius: 11px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.training-create-modal .training-form-field input:not([type="checkbox"]):hover,
+.training-create-modal .training-form-field select:hover,
+.training-create-modal .training-form-field textarea:hover,
+.training-create-modal .submission-date-picker__trigger:hover {
+  border-color: color-mix(in srgb, var(--ink) 62%, var(--surface));
+}
+
+.training-create-modal .training-form-field input:not([type="checkbox"]):focus,
+.training-create-modal .training-form-field select:focus,
+.training-create-modal .training-form-field textarea:focus,
+.training-create-modal .submission-date-picker__trigger:focus-visible {
+  border-color: var(--training-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--training-accent) 18%, transparent);
+}
+
+.training-create-modal .training-form-field input:disabled,
+.training-create-modal .training-form-field select:disabled {
+  border-color: color-mix(in srgb, var(--ink) 22%, var(--surface));
+}
+
+.training-create-modal input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--training-accent);
+  outline: 1.5px solid var(--training-field-border);
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+
+/* Fields flagged by validation */
+.training-create-modal .training-form-field input[aria-invalid="true"],
+.training-create-modal .training-form-field select[aria-invalid="true"],
+.training-create-modal .training-form-field textarea[aria-invalid="true"] {
+  border-color: #c0392b;
+  background: color-mix(in srgb, #c0392b 5%, var(--surface));
+  box-shadow: 0 0 0 3px color-mix(in srgb, #c0392b 14%, transparent);
+}
+
+.training-create-modal .training-form-field [aria-invalid="true"]:focus {
+  border-color: #c0392b;
+  box-shadow: 0 0 0 3px color-mix(in srgb, #c0392b 24%, transparent);
+}
+
+.training-create-error.form-alert {
+  margin: 15px 0 0;
+}
+
+/* ---- Training session view window ---- */
+.training-view-overlay {
+  background: color-mix(in srgb, var(--ink) 58%, transparent);
+  backdrop-filter: blur(6px);
+}
+
+.training-view-dialog.ops-modal {
+  display: flex;
+  max-width: 780px;
+  max-height: min(90vh, 880px);
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, var(--border));
+  border-radius: 22px;
+  box-shadow: 0 28px 80px color-mix(in srgb, var(--ink) 30%, transparent);
+  animation: training-view-in .22s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.training-view-head.ops-modal-head {
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 14px;
+  margin: 0;
+  padding: 22px 26px 18px;
+  border-bottom: 1px solid var(--border-soft, var(--border));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--training-accent) 10%, var(--surface)), var(--surface) 72%);
+}
+
+.training-view-head > div { min-width: 0; flex: 1; }
+.training-view-head h3 { font-size: 22px; line-height: 1.25; overflow-wrap: anywhere; }
+.training-view-head .ops-modal-close { flex: none; }
+
+.training-view-icon {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--training-accent) 24%, transparent);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--training-accent) 13%, var(--surface));
+  color: var(--training-accent);
+}
+
+.training-view-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+
+.training-view-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  font: 700 10px/1.3 var(--font-sans);
+}
+
+.training-view-chip.is-open {
+  border-color: color-mix(in srgb, #2e8a57 35%, var(--border));
+  background: color-mix(in srgb, #2e8a57 10%, var(--surface));
+  color: #256b45;
+}
+
+.training-view-chip.is-full {
+  border-color: color-mix(in srgb, #c0392b 35%, var(--border));
+  background: color-mix(in srgb, #c0392b 9%, var(--surface));
+  color: #a12b24;
+}
+
+.training-view-body {
+  display: grid;
+  gap: 18px;
+  overflow-y: auto;
+  padding: 20px 26px 24px;
+}
+
+.training-view-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.training-view-fact {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 12px 13px;
+  border: 1px solid var(--border-soft, var(--border));
+  border-radius: 14px;
+  background: var(--surface-raised, var(--surface));
+}
+
+.training-view-fact__icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  place-items: center;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--training-accent) 12%, var(--surface));
+  color: var(--training-accent);
+}
+
+.training-view-fact > div { display: grid; min-width: 0; gap: 3px; }
+.training-view-fact small { color: var(--muted); font: 700 9px/1.2 var(--font-sans); letter-spacing: .07em; text-transform: uppercase; }
+.training-view-fact strong { color: var(--ink); font: 650 12px/1.4 var(--font-sans); overflow-wrap: anywhere; }
+
+.training-view-meter {
+  display: block;
+  height: 6px;
+  margin-top: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 10%, var(--surface));
+}
+
+.training-view-meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--training-accent);
+  transition: width .3s ease;
+}
+
+.training-view-desc { margin: 0; color: var(--ink-soft); font-size: 12px; line-height: 1.65; }
+
+.training-view-modules {
+  padding: 15px 16px;
+  border: 1px solid var(--border-soft, var(--border));
+  border-radius: 16px;
+}
+
+.training-view-modules h4 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 10px;
+  color: var(--ink);
+  font: 750 11px/1 var(--font-sans);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.training-view-modules ol { display: grid; gap: 7px; margin: 0; padding: 0; counter-reset: module; list-style: none; }
+
+.training-view-modules li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  counter-increment: module;
+}
+
+.training-view-modules li::before {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  place-items: center;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--training-accent) 12%, var(--surface));
+  color: var(--training-accent);
+  content: counter(module);
+  font: 750 10px var(--font-sans);
+}
+
+.training-view-cert {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  padding: 11px 14px;
+  border: 1px solid color-mix(in srgb, #c9791a 30%, var(--border));
+  border-radius: 13px;
+  background: color-mix(in srgb, #c9791a 8%, var(--surface));
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.training-view-cert svg { flex: none; color: #c9791a; }
+.training-view-cert strong { color: var(--ink); }
+
+.training-view-body .ops-modal-actions { margin-top: 0; justify-content: flex-start; }
+
+.training-view-body .ops-roster-head {
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.training-view-body .ops-roster {
+  display: grid;
+  max-height: 260px;
+  gap: 8px;
+  border: 0;
+}
+
+.training-view-body .ops-roster-row {
+  padding: 11px 13px;
+  border: 1px solid var(--border-soft, var(--border));
+  border-radius: 13px;
+  background: var(--surface-raised, var(--surface));
+}
+
+.training-view-body .ops-roster-row:last-child { border-bottom: 1px solid var(--border-soft, var(--border)); }
+.training-view-body .ops-roster-row strong { font-size: 12px; }
+.training-view-body .ops-roster-row select {
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 38%, var(--surface));
+  border-radius: 9px;
+  background: var(--surface);
+  font: 600 11px var(--font-sans);
+}
+
+.training-view-body .live-empty {
+  padding: 18px;
+  border: 1px dashed var(--border);
+  border-radius: 14px;
+  text-align: center;
+}
+
+.training-view-body form.tx-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+  padding: 16px;
+  border: 1px solid var(--border-soft, var(--border));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface-raised, var(--surface)) 60%, var(--surface));
+}
+
+.training-view-body form.tx-form > .ops-roster-head,
+.training-view-body form.tx-form > .live-note,
+.training-view-body form.tx-form > .ops-modal-actions,
+.training-view-body form.tx-form > .tx-field:nth-of-type(n+6) { grid-column: 1 / -1; }
+
+.training-view-body form.tx-form .form-field input:not([type="checkbox"]),
+.training-view-body form.tx-form .form-field select {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 38%, var(--surface));
+  border-radius: 12px;
+  background: var(--surface);
+  font: 500 12px var(--font-sans);
+}
+
+.training-view-body form.tx-form .form-field input:not([type="checkbox"]):focus,
+.training-view-body form.tx-form .form-field select:focus {
+  border-color: var(--training-accent);
+  outline: 0;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--training-accent) 18%, transparent);
+}
+
+.training-view-body form.tx-form .ops-modal-actions {
+  position: sticky;
+  bottom: -24px;
+  margin: 4px -16px -16px;
+  padding: 13px 16px;
+  border-top: 1px solid var(--border-soft, var(--border));
+  border-radius: 0 0 16px 16px;
+  background: var(--surface);
+  justify-content: flex-end;
+}
+
+@keyframes training-view-in {
+  from { opacity: 0; transform: translateY(10px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (max-width: 640px) {
+  .training-view-head.ops-modal-head { padding: 16px; }
+  .training-view-body { padding: 16px; }
+  .training-view-facts,
+  .training-view-body form.tx-form { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .training-view-dialog.ops-modal { animation: none; }
+  .training-view-meter i { transition: none; }
+}
+
+/* ── Sign-up form: sectioned layout ── */
+.training-view-body form.roster-form{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:18px}
+.roster-form .ops-roster-head{padding-bottom:10px;border-bottom:1px solid var(--border-soft,var(--border))}
+.roster-form .ops-roster-head b{font-size:15px}
+.roster-form .ops-roster-head span{padding:4px 11px;border-radius:999px;font-size:11px;font-weight:800;background:color-mix(in srgb,var(--training-accent) 14%,transparent);color:var(--training-accent)}
+.roster-block{display:grid;gap:12px;padding:16px;border:1px solid var(--border-soft,var(--border));border-radius:16px;background:var(--surface)}
+.roster-block--grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.roster-block--grid>.roster-block--wide,.roster-block--grid>.roster-fee{grid-column:1/-1}
+.roster-block__title{display:flex;align-items:center;gap:10px;margin:0;font:800 13px var(--font-sans);color:var(--ink)}
+.roster-block__title b{display:grid;place-items:center;width:24px;height:24px;border-radius:8px;background:var(--training-accent);color:#fff;font-size:12px}
+.roster-hint{margin:0;font-size:12px;color:var(--muted)}
+.roster-form .tx-field{display:grid;gap:6px;margin:0}
+.roster-form .tx-label{font:700 12px var(--font-sans);color:var(--ink-soft)}
+.roster-fee{display:flex;align-items:center;gap:10px;margin:0;padding:12px 14px;border-radius:14px;font:600 12.5px/1.45 var(--font-sans);background:color-mix(in srgb,var(--green) 11%,var(--surface));color:var(--green);border:1px solid color-mix(in srgb,var(--green) 28%,transparent)}
+.roster-fee.is-paid{background:color-mix(in srgb,var(--amber) 12%,var(--surface));color:color-mix(in srgb,var(--amber) 80%,var(--ink));border-color:color-mix(in srgb,var(--amber) 32%,transparent)}
+.roster-form .ops-modal-actions{bottom:-24px;margin:0 -18px -18px;padding:14px 18px;border-radius:0 0 16px 16px;box-shadow:0 -8px 18px rgba(20,30,25,.06)}
+/* The picker's inner search box must not inherit the tall bordered form-input look. */
+.roster-form .submitter-picker__field input{min-height:0;width:auto;padding:12px 0;border:0;box-shadow:none;background:transparent}
+.roster-form .submitter-picker__field{min-height:46px;border-radius:12px}
+@media(max-width:640px){.roster-block--grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Published department rules inside the sign-up form */
+.roster-rules{--rule-border:color-mix(in srgb,var(--ink) 30%,var(--surface))}
+.roster-rules-progress{margin-left:auto;padding:4px 10px;border-radius:999px;background:color-mix(in srgb,#b7791f 14%,var(--surface));color:#8a5a12;font:700 11px var(--font-sans);white-space:nowrap}
+.roster-rules-progress.is-complete{background:color-mix(in srgb,var(--training-accent) 14%,var(--surface));color:var(--training-accent)}
+.roster-rules .rules-acceptance-list{gap:12px;counter-reset:rule}
+.roster-rules .rules-acceptance-item{position:relative;display:grid;gap:6px;padding:16px 16px 14px 56px;border:1.5px solid var(--rule-border);border-radius:14px;background:var(--surface);counter-increment:rule;transition:border-color .15s,background .15s,box-shadow .15s}
+.roster-rules .rules-acceptance-item::before{content:counter(rule);position:absolute;left:16px;top:15px;display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:var(--training-tint);color:var(--training-accent);font:800 12px var(--font-sans)}
+.roster-rules .rules-acceptance-item:has(input:checked){border-color:var(--training-accent);background:color-mix(in srgb,var(--training-accent) 5%,var(--surface))}
+.roster-rules .rules-acceptance-item:has(input:checked)::before{background:var(--training-accent);color:#fff;content:"\2713"}
+.roster-rules .rules-acceptance-item b{margin:0;font-size:14px;color:var(--ink)}
+.roster-rules .rules-acceptance-item p{margin:0;font-size:13px;line-height:1.6;color:var(--ink-soft)}
+.roster-rules .rules-acceptance-item .management-checkbox{display:flex;align-items:center;gap:10px;margin-top:6px;padding:10px 12px;border:1.5px dashed var(--rule-border);border-radius:10px;background:var(--surface);color:var(--ink);font:600 13px var(--font-sans);cursor:pointer;transition:border-color .15s,background .15s}
+.roster-rules .rules-acceptance-item .management-checkbox:hover{border-color:var(--training-accent)}
+.roster-rules .rules-acceptance-item .management-checkbox:has(input:checked){border-style:solid;border-color:var(--training-accent);background:var(--training-tint);color:var(--training-accent)}
+.roster-rules .rules-acceptance-item .management-checkbox input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--training-accent);cursor:pointer}
+.roster-rules .rules-acceptance-item .management-checkbox:focus-within{outline:2px solid var(--training-accent);outline-offset:2px}
+@media(max-width:640px){.roster-rules .rules-acceptance-item{padding:54px 14px 14px}.roster-rules .rules-acceptance-item::before{top:14px}}

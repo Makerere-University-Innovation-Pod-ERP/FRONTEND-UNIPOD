@@ -71,8 +71,8 @@ describe('TrainingMentorshipPage', () => {
     await user.click(await screen.findByTestId('session-row-ts-2'));
     const dialog = await screen.findByRole('dialog');
 
-    await user.type(within(dialog).getByLabelText(/full name/i), 'Joan Nakazzi');
-    await user.type(within(dialog).getByLabelText(/registration number/i), 'S24/2001');
+    await user.type(within(dialog).getByRole('combobox', { name: /submitter account/i }), 'joan');
+    await user.click(await within(dialog).findByRole('button', { name: /joan nakazzi/i }));
     await user.type(within(dialog).getByLabelText(/department or course/i), 'BSc Software Engineering');
     const acceptances = await within(dialog).findAllByLabelText(/participant has read and accepted this rule/i);
     for (const acceptance of acceptances) await user.click(acceptance);
@@ -107,7 +107,10 @@ describe('TrainingMentorshipPage', () => {
     await user.click(await screen.findByRole('button', { name: /new session/i }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: /create session/i }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/required/i);
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent(/things need fixing/i);
+    expect(alert).toHaveTextContent(/enter a session title/i);
+    expect(within(dialog).getByLabelText(/^title/i)).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('opens instructor scheduling in a dedicated dialog and closes it with Escape', async () => {

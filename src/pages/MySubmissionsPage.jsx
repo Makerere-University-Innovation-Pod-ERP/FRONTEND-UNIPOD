@@ -3,9 +3,12 @@ import {
   CircleAlert,
   CircleCheck,
   CircleHelp,
+  ClipboardList,
   Eye,
   FileText,
+  GraduationCap,
   Inbox,
+  Lightbulb,
   LoaderCircle,
   LockKeyhole,
   Plus,
@@ -47,6 +50,44 @@ function isSubmitterCapabilities(value) {
     ));
 }
 
+const CATEGORY_META = {
+  student: { label: 'Student project', icon: GraduationCap },
+  service_request: { label: 'Service request', icon: ClipboardList },
+  general: { label: 'General innovation', icon: Lightbulb },
+};
+
+const CLOSED_STAGES = ['COMPLETED', 'APPROVED', 'REJECTED', 'CANCELLED'];
+const FILTERS = [
+  { key: 'all', label: 'All', match: () => true },
+  { key: 'action', label: 'Needs your action', match: (item) => ['AWAITING_INFORMATION', 'IMPROVEMENT_REQUESTED'].includes(item.stage) },
+  { key: 'drafts', label: 'Drafts', match: (item) => item.stage === 'DRAFT' },
+  { key: 'progress', label: 'In progress', match: (item) => !['DRAFT', 'AWAITING_INFORMATION', 'IMPROVEMENT_REQUESTED', ...CLOSED_STAGES].includes(item.stage) },
+  { key: 'closed', label: 'Closed', match: (item) => CLOSED_STAGES.includes(item.stage) },
+];
+
+function stageTone(stage) {
+  if (['AWAITING_INFORMATION', 'IMPROVEMENT_REQUESTED', 'REFINEMENT_REQUESTED', 'FURTHER_HANDLING'].includes(stage)) return 'amber';
+  if (['COMPLETED', 'APPROVED'].includes(stage)) return 'green';
+  if (['REJECTED', 'CANCELLED'].includes(stage)) return 'rose';
+  if (stage === 'DRAFT') return 'neutral';
+  return 'blue';
+}
+
+/** "Today", "3 days ago", or the date once it is older than a month. */
+function relativeDay(value) {
+  if (!value) return '—';
+  const then = new Date(value);
+  if (Number.isNaN(then.getTime())) return '—';
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  then.setHours(0, 0, 0, 0);
+  const days = Math.round((today - then) / 86_400_000);
+  if (days <= 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  if (days < 31) return `${days} days ago`;
+  return formatDate(value);
+}
+
 export function MySubmissionsPage({
   token,
   onUnauthorized,
@@ -64,6 +105,7 @@ export function MySubmissionsPage({
     navigate(`/submissions/${submissionId}`);
   }
   const [searchTerm, setSearchTerm] = useState('');
+  const [filter, setFilter] = useState('all');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState('');
@@ -131,7 +173,10 @@ export function MySubmissionsPage({
   }
 
   const normalizedSearch = searchTerm.trim().toLocaleLowerCase();
+  const activeFilter = FILTERS.find((entry) => entry.key === filter) ?? FILTERS[0];
+  const filterCounts = Object.fromEntries(FILTERS.map((entry) => [entry.key, (result?.items ?? []).filter(entry.match).length]));
   const visibleSubmissions = (result?.items ?? []).filter((item) => {
+    if (!activeFilter.match(item)) return false;
     if (!normalizedSearch) return true;
     return [item.title, item.code, item.id, item.category, item.stage]
       .some((value) => String(value ?? '').toLocaleLowerCase().includes(normalizedSearch));
@@ -232,6 +277,22 @@ export function MySubmissionsPage({
               )}
             </label>
           </div>
+          {result && result.items.length > 0 && (
+            <div className="my-submissions-chips" role="group" aria-label="Filter submissions">
+              {FILTERS.filter((entry) => entry.key === 'all' || filterCounts[entry.key] > 0 || filter === entry.key).map((entry) => (
+                <button
+                  key={entry.key}
+                  type="button"
+                  className={`my-submissions-chip${filter === entry.key ? ' is-active' : ''}`}
+                  data-filter={entry.key}
+                  aria-pressed={filter === entry.key}
+                  onClick={() => setFilter(entry.key)}
+                >
+                  {entry.label}<b>{filterCounts[entry.key]}</b>
+                </button>
+              ))}
+            </div>
+          )}
           <div className="my-submissions-table-wrap">
             <table className="my-submissions-table" aria-label="Brief submissions">
               <thead>
@@ -248,24 +309,37 @@ export function MySubmissionsPage({
                   const waitingOnYou = ['AWAITING_INFORMATION', 'IMPROVEMENT_REQUESTED'].includes(item.stage);
                   const isDraft = item.stage === 'DRAFT';
                   const stageClass = item.stage.toLowerCase().replaceAll('_', '-');
+                  const category = CATEGORY_META[item.category] ?? CATEGORY_META.general;
+                  const CategoryIcon = category.icon;
                   return (
                     <tr
                       key={item.id}
                       className="my-submissions-row-link"
+                      data-tone={stageTone(item.stage)}
                       onClick={(event) => openSubmissionFromRow(event, item.id)}
                     >
                       <td data-label="Submission">
-                        <Link className="case-title" to={isDraft ? `/submissions/${item.id}/edit` : `/submissions/${item.id}`}>
-                          <b>{item.title}</b>
-                          <small>{item.code || 'Draft · no reference yet'}</small>
-                        </Link>
-                        {isDraft && <Link to={`/submissions/${item.id}/edit`} className="decision-badge decision-pending my-submissions-response">Continue draft</Link>}
-                        {waitingOnYou && <Link to={`/submissions/${item.id}/respond`} className="decision-badge decision-changes_needed my-submissions-response">Waiting on you — respond</Link>}
+                        <div className="my-submissions-cell">
+                          <span className={`my-submissions-tile is-${item.category}`} aria-hidden="true"><CategoryIcon size={18} /></span>
+                          <div className="my-submissions-cell__copy">
+                            <Link className="case-title" to={isDraft ? `/submissions/${item.id}/edit` : `/submissions/${item.id}`}>
+                              <b>{item.title}</b>
+                              <small>{item.code || 'Draft · no reference yet'}</small>
+                            </Link>
+                            {isDraft && <Link to={`/submissions/${item.id}/edit`} className="decision-badge decision-pending my-submissions-response">Continue draft</Link>}
+                            {waitingOnYou && <Link to={`/submissions/${item.id}/respond`} className="decision-badge decision-changes_needed my-submissions-response">Waiting on you — respond</Link>}
+                          </div>
+                        </div>
                       </td>
-                      <td data-label="Category"><span className="my-submissions-category">{item.category === 'student' ? 'Student project' : item.category === 'service_request' ? 'Service request' : 'General innovation'}</span></td>
+                      <td data-label="Category"><span className="my-submissions-category">{category.label}</span></td>
                       <td data-label="Current stage"><span className={`my-submissions-stage my-submissions-stage--${stageClass}`}>{formatStage(item.stage)}</span></td>
-                      <td data-label="Received">{item.receivedAt ? formatDate(item.receivedAt) : 'Not received'}</td>
-                      <td data-label="Last updated">{formatDate(item.updatedAt)}</td>
+                      <td data-label="Received">{item.receivedAt ? formatDate(item.receivedAt) : <span className="my-submissions-muted">Not received</span>}</td>
+                      <td data-label="Last updated">
+                        <span className="my-submissions-updated" title={formatDate(item.updatedAt)}>
+                          <b>{relativeDay(item.updatedAt)}</b>
+                          <small>{formatDate(item.updatedAt)}</small>
+                        </span>
+                      </td>
                       <td data-label="Actions">
                         <div className="my-submissions-actions">
                           <Link

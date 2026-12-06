@@ -48,10 +48,11 @@ describe('EquipmentListPage', () => {
     expect(screen.getByText('Fault reported')).toBeInTheDocument();
   });
 
-  it('links to the equipment lending page', async () => {
+  it('no longer offers the equipment lending page', async () => {
     renderPage();
 
-    expect(await screen.findByRole('link', { name: /take equipment out/i })).toHaveAttribute('href', '/multimedia/equipment/lending');
+    await screen.findByRole('heading', { level: 1, name: /equipment register/i });
+    expect(screen.queryByRole('link', { name: /take equipment out/i })).not.toBeInTheDocument();
   });
 
   it('closes the equipment fault dialog with Escape', async () => {
@@ -142,5 +143,36 @@ describe('EquipmentListPage', () => {
     await user.click(within(confirm).getByRole('button', { name: /keep asset/i }));
     expect(within(details).queryByRole('group', { name: /confirm delete/i })).not.toBeInTheDocument();
     expect(screen.getByTestId('equipment-row-eq-1')).toBeInTheDocument();
+  });
+
+  it('shows the page guide on the first visit only and leaves a small help button afterwards', async () => {
+    const user = userEvent.setup();
+    window.localStorage.removeItem('equipment-register-guide-dismissed');
+    renderPage();
+
+    const guide = await screen.findByRole('dialog', { name: /manage the register/i });
+    for (let step = 0; step < 2; step += 1) {
+      await user.click(within(guide).getByRole('button', { name: /next/i }));
+    }
+    await user.click(within(guide).getByRole('button', { name: /finish/i }));
+
+    expect(window.localStorage.getItem('equipment-register-guide-dismissed')).toBe('true');
+    const trigger = await screen.findByRole('button', { name: /how to use this page/i });
+    expect(trigger).toHaveClass('is-compact');
+    await user.click(trigger);
+    expect(await screen.findByRole('dialog', { name: /manage the register/i })).toBeInTheDocument();
+  });
+
+  it('keeps focus in the add-asset form while typing', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: /add asset/i }));
+    const dialog = await screen.findByRole('dialog', { name: /add equipment/i });
+    const name = within(dialog).getByLabelText(/^name/i);
+    await user.type(name, 'Sony A7 III');
+    expect(name).toHaveValue('Sony A7 III');
+    expect(name).toHaveFocus();
+    await user.type(within(dialog).getByLabelText(/^asset tag/i), 'MM-CAM-014');
+    expect(within(dialog).getByLabelText(/^asset tag/i)).toHaveValue('MM-CAM-014');
   });
 });

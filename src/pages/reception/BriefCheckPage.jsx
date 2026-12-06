@@ -1,14 +1,16 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowLeft, ClipboardCheck, Eye, MessageSquare, Send, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, ClipboardCheck, Eye, FileText, MessageSquare, Reply, Send, TriangleAlert } from 'lucide-react';
 import {
   useAddComment, useAskForMissingInfo, useDepartments, useForwardBrief, useReceptionBrief,
 } from '@/hooks/useReception';
 import { formatDate, formatStage } from '@/lib/presentation';
 import { ErrorBanner, Loading, ReceptionHero } from './shared';
+import { SearchableSelect } from '@/components/SearchableSelect';
+import { PageGuide, PageGuideTrigger, usePageGuide } from '@/components/PageGuide';
 import { DocumentPreviewDialog } from './DocumentPreviewDialog';
 import './reception.css';
 import { categoryLabel, useSignOutOn401 } from './helpers';
@@ -32,18 +34,90 @@ const commentSchema = z.object({
 const ACTION_LABELS = {
   SUBMITTED: 'Brief submitted',
   COMMENT: 'Reception comment',
+  REPLIED: 'Submitter replied',
   MISSING_INFO_REQUESTED: 'Missing information requested',
   FORWARDED: 'Forwarded',
 };
+
+const BRIEF_GUIDE_KEY = 'reception-brief-check-guide-dismissed';
+
+/** Steps follow what is actually on screen for this brief, so every step has something to point at. */
+function briefGuideSteps(brief) {
+  const steps = [
+    {
+      target: '.brief-check-page .inbox-hero',
+      title: 'Check one brief',
+      description: 'Everything you need to review a submission is on this page. Work top to bottom, then forward the brief or ask the submitter for more.',
+    },
+    {
+      target: '#brief-details',
+      title: 'What the submitter sent',
+      description: 'Their details, purpose and the problem they want to solve. This is read only: you can see it but never change it.',
+    },
+    {
+      target: '#brief-docs',
+      title: 'Documents',
+      description: 'Attached files can be previewed right here. A Missing tag means the submitter has not provided that document yet.',
+    },
+  ];
+  if (brief?.openRequest) {
+    steps.push({
+      target: '#brief-open-request',
+      title: 'Waiting on the submitter',
+      description: 'You already asked for more information. This shows what you asked for and the due date. The brief returns to your queue when they reply.',
+    });
+  } else if (brief && submitterReply(brief)) {
+    steps.push({
+      target: '#brief-reply',
+      title: "The submitter's reply",
+      description: 'What they sent back after you asked for more information, with a preview for each file that answers a request.',
+    });
+  }
+  if (brief?.stage === 'SUBMITTED') {
+    steps.push(
+      {
+        target: '#brief-forward',
+        title: 'Check and forward',
+        description: 'Tick every item on the checklist, choose the department and forward the brief. Forward stays locked until every check is done.',
+      },
+      {
+        target: '#brief-missing',
+        title: 'Or ask for what is missing',
+        description: 'If something is not right, list what is missing, add a note and a due date, and send the request to the submitter instead of forwarding.',
+      },
+    );
+  } else if (brief) {
+    steps.push({
+      target: '#brief-left',
+      title: 'This brief has moved on',
+      description: 'It has left reception, so forwarding is no longer available. You can still read it and add comments.',
+    });
+  }
+  steps.push(
+    {
+      target: '#brief-comment',
+      title: 'Leave a note',
+      description: 'Add an internal comment for the team. It is saved in the history below.',
+    },
+    {
+      target: '#brief-history',
+      title: 'History',
+      description: 'Every step so far, newest first: submitted, comments, requests for information, replies and forwarding.',
+    },
+  );
+  return steps;
+}
 
 /** One screen to check a brief, then forward it or ask for missing information. */
 export function BriefCheckPage({ token, onUnauthorized }) {
   const { id = '' } = useParams();
   const { data: brief, isLoading, error, refetch } = useReceptionBrief(token, id);
   useSignOutOn401(error, onUnauthorized);
+  const guideSteps = useMemo(() => briefGuideSteps(brief), [brief]);
+  const guide = usePageGuide({ storageKey: BRIEF_GUIDE_KEY, steps: guideSteps, ready: Boolean(brief) });
 
   return (
-    <div className="live-page page-enter">
+    <div className="live-page page-enter brief-check-page">
       {isLoading ? (
         <>
           <Link className="btn btn-outline reception-hero-fallback-back" to="/reception/home"><ArrowLeft size={15} />Back to reception home</Link>
@@ -67,12 +141,17 @@ export function BriefCheckPage({ token, onUnauthorized }) {
             statValue={brief.checklist?.length ?? 0}
             statLabel="check items"
             actions={(
-              <Link className="btn btn-outline" to="/reception/home"><ArrowLeft size={15} />Back to reception home</Link>
+              <>
+                <PageGuideTrigger guide={guide} tooltip="Open a guided walkthrough of checking and forwarding a brief." />
+                <Link className="btn btn-outline" to="/reception/home"><ArrowLeft size={15} />Back to reception home</Link>
+              </>
             )}
           />
           <div className="brief-check">
             <BriefDetails token={token} brief={brief} onUnauthorized={onUnauthorized} />
-            {brief.openRequest && <OpenRequestNotice request={brief.openRequest} />}
+            {brief.openRequest
+              ? <OpenRequestNotice request={brief.openRequest} />
+              : <SubmitterReplyCard token={token} brief={brief} reply={submitterReply(brief)} onUnauthorized={onUnauthorized} />}
             <div className="brief-check-main">
               {brief.stage === 'SUBMITTED' ? (
                 <>
@@ -80,7 +159,7 @@ export function BriefCheckPage({ token, onUnauthorized }) {
                   <MissingInfoPanel token={token} brief={brief} onUnauthorized={onUnauthorized} />
                 </>
               ) : (
-                <section className="live-panel brief-check-card brief-check-left" role="status">
+                <section id="brief-left" className="live-panel brief-check-card brief-check-left" role="status">
                   <p>This brief has left reception{brief.forwardedTo ? ` and was forwarded to ${brief.forwardedTo}` : ''}.</p>
                 </section>
               )}
@@ -92,6 +171,7 @@ export function BriefCheckPage({ token, onUnauthorized }) {
           </div>
         </>
       )}
+      <PageGuide guide={guide} steps={guideSteps} label="Brief check" titleId="brief-check-guide" />
     </div>
   );
 }
@@ -101,7 +181,7 @@ function BriefDetails({ token, brief, onUnauthorized }) {
   const [previewDocument, setPreviewDocument] = useState(null);
 
   return (
-    <section className="live-panel brief-check-card brief-check-full" aria-labelledby="brief-details-heading">
+    <section id="brief-details" className="live-panel brief-check-card brief-check-full" aria-labelledby="brief-details-heading">
       <div className="live-panel-heading"><div><p className="eyebrow">READ ONLY</p><h2 id="brief-details-heading">Brief details</h2></div></div>
       <dl className="brief-check-facts">
         <div><dt>Type</dt><dd>{categoryLabel(brief.category)}</dd></div>
@@ -120,7 +200,7 @@ function BriefDetails({ token, brief, onUnauthorized }) {
         </div>
       </div>
       <h3 className="brief-check-subheading">Documents</h3>
-      <ul className="brief-check-docs">
+      <ul id="brief-docs" className="brief-check-docs">
         {brief.documents.map((document) => (
           <li key={document.id} className={document.status === 'MISSING' ? 'is-missing' : 'is-attached'}>
             {document.status === 'MISSING' ? (
@@ -154,9 +234,83 @@ function BriefDetails({ token, brief, onUnauthorized }) {
   );
 }
 
+/**
+ * What the submitter sent back after reception asked for more information.
+ * Uses the server's `latestReply` and, for older servers, falls back to the
+ * reply note recorded in the history.
+ */
+function submitterReply(brief) {
+  if (brief.latestReply) return brief.latestReply;
+  const asked = brief.history.findIndex((entry) => entry.action === 'MISSING_INFO_REQUESTED');
+  if (asked === -1) return null;
+  const replied = brief.history.slice(asked + 1).reverse().find((entry) => entry.action === 'SUBMITTED');
+  return replied
+    ? { repliedAt: replied.at, repliedBy: replied.by, note: replied.note, answers: [] }
+    : null;
+}
+
+function SubmitterReplyCard({ token, brief, reply, onUnauthorized }) {
+  const [previewDocument, setPreviewDocument] = useState(null);
+  if (!reply) return null;
+  const documentFor = (answer) => brief.documents.find((document) => document.id === answer.documentId) ?? null;
+
+  return (
+    <section id="brief-reply" className="live-panel brief-check-card brief-check-full reply-card" aria-label="Submitter's reply">
+      <div className="reply-card__head">
+        <span className="reply-card__icon" aria-hidden="true"><Reply size={20} /></span>
+        <div>
+          <p className="eyebrow">SUBMITTER REPLIED</p>
+          <h2>{reply.repliedBy || brief.submitter.name} sent the information you asked for</h2>
+          <small>{formatDate(reply.repliedAt)}</small>
+        </div>
+      </div>
+      {reply.note && (
+        <blockquote className="reply-card__note">
+          <span>Their message</span>
+          <p>{reply.note}</p>
+        </blockquote>
+      )}
+      {reply.answers.length > 0 && (
+        <>
+          <h3 className="reply-card__subheading">What they sent</h3>
+          <ul className="reply-card__answers">
+            {reply.answers.map((answer) => {
+              const document = documentFor(answer);
+              return (
+                <li key={`${answer.label}-${answer.documentId ?? answer.documentName ?? ''}`}>
+                  <span className="reply-card__answer-icon" aria-hidden="true"><FileText size={16} /></span>
+                  <div>
+                    <b>{answer.label}</b>
+                    <small>{answer.documentName ?? (answer.kind === 'DOCUMENT' ? 'File uploaded' : 'Answered in the message above')}</small>
+                  </div>
+                  {document && (
+                    <button type="button" className="btn btn-outline" onClick={() => setPreviewDocument(document)} aria-label={`Preview ${answer.documentName}`}>
+                      <Eye size={14} />Preview
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+      {brief.stage === 'SUBMITTED' && (
+        <p className="reply-card__hint">The brief is back in your queue — review the reply, then forward it to a department.</p>
+      )}
+      <DocumentPreviewDialog
+        token={token}
+        briefId={brief.id}
+        document={previewDocument}
+        onClose={() => setPreviewDocument(null)}
+        onUnauthorized={onUnauthorized}
+      />
+    </section>
+  );
+}
+
 function OpenRequestNotice({ request }) {
   return (
-    <section className="live-panel brief-check-card brief-check-full brief-check-notice" aria-label="Open request to the submitter">
+    <section id="brief-open-request" className="live-panel brief-check-card brief-check-full brief-check-notice" aria-label="Open request to the submitter">
       <p className="brief-check-notice-title"><TriangleAlert size={15} /> <b>Waiting on the submitter</b> {request.dueDate ? `— due ${formatDate(request.dueDate)}` : '— no due date set'}</p>
       <ul className="brief-check-notice-items">{request.items.map((item) => <li key={item}>{item}</li>)}</ul>
       {request.note && <p className="brief-check-notice-note">{request.note}</p>}
@@ -190,7 +344,7 @@ function ForwardPanel({ token, brief, onUnauthorized }) {
   }
 
   return (
-    <section className="live-panel brief-check-card" aria-labelledby="forward-heading">
+    <section id="brief-forward" className="live-panel brief-check-card" aria-labelledby="forward-heading">
       <div className="live-panel-heading"><div><p className="eyebrow">STEP 1</p><h2 id="forward-heading">Check and forward</h2></div></div>
       <form className="api-form brief-check-form" onSubmit={handleSubmit(onSubmit)}>
         <fieldset className="checklist reception-fieldset brief-check-checklist">
@@ -207,12 +361,23 @@ function ForwardPanel({ token, brief, onUnauthorized }) {
         </p>
 
         <label htmlFor="forward-department">Department</label>
-        <select id="forward-department" disabled={departments.isLoading} {...register('departmentId')}>
-          <option value="">Choose a department…</option>
-          {(departments.data ?? []).map((department) => (
-            <option key={department.id} value={department.id}>{department.name}</option>
-          ))}
-        </select>
+        <Controller
+          name="departmentId"
+          control={control}
+          render={({ field }) => (
+            <SearchableSelect
+              value={field.value}
+              onValueChange={field.onChange}
+              options={(departments.data ?? []).map((department) => ({ value: department.id, label: department.name }))}
+              placeholder={departments.isLoading ? 'Loading departments…' : 'Choose a department…'}
+              searchPlaceholder="Search departments…"
+              id="forward-department"
+              ariaLabel="Department"
+              emptyText="No departments match."
+              disabled={departments.isLoading}
+            />
+          )}
+        />
         {errors.departmentId && <p className="api-error" role="alert">{errors.departmentId.message}</p>}
 
         <label htmlFor="forward-comment">Comment (optional)</label>
@@ -255,7 +420,7 @@ function MissingInfoPanel({ token, brief, onUnauthorized }) {
   }
 
   return (
-    <section className={`live-panel brief-check-card brief-check-missing${open ? ' is-open' : ''}`} aria-labelledby="missing-heading">
+    <section id="brief-missing" className={`live-panel brief-check-card brief-check-missing${open ? ' is-open' : ''}`} aria-labelledby="missing-heading">
       <div className="live-panel-heading">
         <div><p className="eyebrow">OR</p><h2 id="missing-heading">Ask for missing information</h2></div>
         {!open && <button type="button" className="btn btn-outline" onClick={() => setOpen(true)}>Ask the submitter</button>}
@@ -299,7 +464,7 @@ function CommentPanel({ token, brief, onUnauthorized }) {
   }
 
   return (
-    <section className="live-panel brief-check-card" aria-labelledby="comment-heading">
+    <section id="brief-comment" className="live-panel brief-check-card" aria-labelledby="comment-heading">
       <div className="live-panel-heading"><div><p className="eyebrow">NOTES</p><h2 id="comment-heading">Add a comment</h2></div></div>
       <form className="api-form brief-check-form" onSubmit={handleSubmit(onSubmit)}>
         <label htmlFor="reception-comment">Comment</label>
@@ -318,10 +483,17 @@ function CommentPanel({ token, brief, onUnauthorized }) {
 
 function HistoryPanel({ history }) {
   return (
-    <section className="live-panel brief-check-card" aria-labelledby="history-heading">
+    <section id="brief-history" className="live-panel brief-check-card" aria-labelledby="history-heading">
       <div className="live-panel-heading"><div><p className="eyebrow">HISTORY</p><h2 id="history-heading">What has happened</h2></div></div>
       <ol className="history-list brief-check-timeline">
-        {[...history].reverse().map((entry) => (
+        {[...history].map((entry, index) => ({
+          ...entry,
+          // A "submitted" entry after reception asked for information is the submitter's reply.
+          action: entry.action === 'SUBMITTED'
+            && history.slice(0, index).some((earlier) => earlier.action === 'MISSING_INFO_REQUESTED')
+            ? 'REPLIED'
+            : entry.action,
+        })).reverse().map((entry) => (
           <li key={entry.id}>
             <span className="history-dot" />
             <b>{ACTION_LABELS[entry.action] ?? entry.action}{entry.destination ? ` → ${entry.destination}` : ''}</b>
