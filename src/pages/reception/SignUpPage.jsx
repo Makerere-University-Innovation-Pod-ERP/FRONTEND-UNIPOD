@@ -41,7 +41,6 @@ const signUpSchema = z
     }
     if (values.type === 'organisation') {
       require('organisationName', 'Enter the organisation name.');
-      require('mouReference', 'Enter your UniPod MoU reference.');
     }
     if (values.password !== values.confirmPassword) {
       context.addIssue({ code: 'custom', path: ['confirmPassword'], message: 'The passwords do not match.' });
@@ -170,6 +169,12 @@ export function SignUpPage({ onBackToSignIn, onLogin }) {
               <PasskeySetupPanel session={pendingSession} onDone={onLogin} />
             ) : (
               <>
+            <div className="login-brand">
+              <img src="/mak-crest.png" alt="Makerere University" className="brand-crest" />
+              <div><b>MUTIC ERP</b><small>Makerere University</small></div>
+            </div>
+
+            <p className="eyebrow">CREATE AN ACCOUNT</p>
             <h1>Sign up to submit ideas.</h1>
             <p className="login-intro">A couple of quick steps and you’ll be ready to submit your ideas.</p>
 
@@ -235,6 +240,10 @@ export function SignUpPage({ onBackToSignIn, onLogin }) {
               <>
                 {type === 'student' && (
                   <>
+                    <div className="signup-section-heading">
+                      <b>Student details</b>
+                      <small>We need these to set up your submitter profile.</small>
+                    </div>
                     <label htmlFor="signup-student-number">Student number</label>
                     <input id="signup-student-number" autoComplete="on" {...register('studentNumber')} />
                     <FieldError error={errors.studentNumber} />
@@ -258,13 +267,15 @@ export function SignUpPage({ onBackToSignIn, onLogin }) {
                     <label htmlFor="signup-contact-person">Contact person <span>(optional)</span></label>
                     <input id="signup-contact-person" autoComplete="name" {...register('contactPerson')} />
 
-                    <label htmlFor="signup-mou">MoU reference</label>
+                    <label htmlFor="signup-mou">MoU reference <span>(optional)</span></label>
                     <input id="signup-mou" {...register('mouReference')} />
-                    <small className="signup-field-hint">Enter the reference for your active UniPod agreement.</small>
-                    <FieldError error={errors.mouReference} />
                   </>
                 )}
 
+                <div className="signup-section-heading">
+                  <b>Secure your account</b>
+                  <small>Use at least 12 characters for your password.</small>
+                </div>
                 <label htmlFor="signup-password">Password</label>
                 <div className="password-input-wrap">
                   <input
@@ -331,6 +342,11 @@ export function SignUpPage({ onBackToSignIn, onLogin }) {
         </section>
         <aside className="login-hero" aria-hidden="true">
           <img src="/login-hero.jpg" alt="" />
+          <div className="login-hero-shade" />
+          <div className="login-hero-caption">
+            <p className="eyebrow">MUTIC · UNIPOD</p>
+            <p>Where Makerere innovators turn ideas into working prototypes.</p>
+          </div>
         </aside>
       </div>
     </main>

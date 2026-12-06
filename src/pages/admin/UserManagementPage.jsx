@@ -80,9 +80,6 @@ export function UserManagementPage({ token, onUnauthorized }) {
   const [roles, setRoles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [userFilter, setUserFilter] = useState('');
-  const [roleFilter, setRoleFilter] = useState('');
-  const [departmentFilter, setDepartmentFilter] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
   const [userStatus, setUserStatus] = useState('active');
   const [guideOpen, setGuideOpen] = useState(
     () => window.localStorage.getItem(USER_MANAGEMENT_GUIDE_KEY) !== 'true',
@@ -108,27 +105,13 @@ export function UserManagementPage({ token, onUnauthorized }) {
   const [notice, setNotice] = useState('');
 
   const roleOptions = roles.length > 0 ? roles : FALLBACK_ROLES;
-  const availableRoles = useMemo(() => [...new Set([
-    ...roleOptions.map((item) => item.id),
-    ...users.map((user) => user.role),
-  ])].sort(), [roleOptions, users]);
   const filteredUsers = useMemo(() => {
     const query = userFilter.trim().toLowerCase();
     return users.filter((user) => {
       if (user.active !== (userStatus === 'active')) return false;
-      const matchesQuery = !query
-        || `${user.fullName} ${user.email} ${user.role}`.toLowerCase().includes(query);
-      const matchesRole = !roleFilter || user.role === roleFilter;
-      const userDepartmentId = user.departmentId ?? '';
-      const matchesDepartment = !departmentFilter
-        || (departmentFilter === '__unassigned__'
-          ? !userDepartmentId
-          : userDepartmentId === departmentFilter);
-      const matchesStatus = !statusFilter
-        || (statusFilter === 'active' ? user.active : !user.active);
-      return matchesQuery && matchesRole && matchesDepartment && matchesStatus;
+      return !query || `${user.fullName} ${user.email} ${user.role}`.toLowerCase().includes(query);
     });
-  }, [users, userFilter, roleFilter, departmentFilter, statusFilter, userStatus]);
+  }, [users, userFilter, userStatus]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -447,74 +430,29 @@ export function UserManagementPage({ token, onUnauthorized }) {
       {error && <div className="api-error api-error-banner" role="alert"><CircleAlert size={17} />{error}</div>}
       {notice && <p className="management-notice" role="status">{notice}</p>}
 
-      <section className="live-panel management-panel management-directory-panel">
-        <div className="live-panel-heading">
-          <div>
-            <p className="eyebrow">STAFF DIRECTORY</p>
-            <h2>{userStatus === 'active' ? 'Active staff accounts' : 'Deactivated accounts'}</h2>
-          </div>
-        </div>
+      <section className="live-panel management-panel">
+        <div className="live-panel-heading"><div><p className="eyebrow">STAFF DIRECTORY</p><h2>{userStatus === 'active' ? 'Active staff accounts' : 'Deactivated accounts'}</h2></div></div>
         <p className="management-help">Change a staff member’s role or department, or deactivate/reactivate their account. Deactivation preserves account history.</p>
         <div className="management-directory-toolbar">
           <div id="user-management-account-categories" className="management-account-categories" role="group" aria-label="Account category">
-            <button type="button" className={userStatus === 'active' ? 'is-selected' : ''} aria-pressed={userStatus === 'active'} onClick={() => {
-              setUserStatus('active');
-              setStatusFilter('');
-            }}>Active <span>{users.filter((user) => user.active).length}</span></button>
-            <button type="button" className={userStatus === 'deactivated' ? 'is-selected' : ''} aria-pressed={userStatus === 'deactivated'} onClick={() => {
-              setUserStatus('deactivated');
-              setStatusFilter('');
-            }}>Deactivated <span>{users.filter((user) => !user.active).length}</span></button>
+            <button
+              type="button"
+              className={userStatus === 'active' ? 'is-selected' : ''}
+              aria-pressed={userStatus === 'active'}
+              onClick={() => setUserStatus('active')}
+            >
+              Active <span>{users.filter((user) => user.active).length}</span>
+            </button>
+            <button
+              type="button"
+              className={userStatus === 'deactivated' ? 'is-selected' : ''}
+              aria-pressed={userStatus === 'deactivated'}
+              onClick={() => setUserStatus('deactivated')}
+            >
+              Deactivated <span>{users.filter((user) => !user.active).length}</span>
+            </button>
           </div>
-        </div>
-        <div className="management-directory-filters">
-          <label id="user-management-search" className="form-field management-search">
-            Search staff
-            <input type="search" value={userFilter} onChange={(event) => setUserFilter(event.target.value)} placeholder="Name, email, or role" />
-          </label>
-          <div className="management-directory-filter">
-            <CurvedSelect
-              ariaLabel="Filter by role"
-              value={roleFilter}
-              onChange={(event) => setRoleFilter(event.target.value)}
-              options={[
-                { value: '', label: 'All roles' },
-                ...availableRoles.map((roleId) => ({ value: roleId, label: formatRole(roleId) })),
-              ]}
-            />
-          </div>
-          <div className="management-directory-filter">
-            <CurvedSelect
-              ariaLabel="Filter by department"
-              value={departmentFilter}
-              onChange={(event) => setDepartmentFilter(event.target.value)}
-              options={[
-                { value: '', label: 'All departments' },
-                { value: '__unassigned__', label: 'No department' },
-                ...departments.map((department) => ({
-                  value: department.id,
-                  label: `${department.name}${department.active ? '' : ' (inactive)'}`,
-                })),
-              ]}
-            />
-          </div>
-          <div className="management-directory-filter">
-            <CurvedSelect
-              ariaLabel="Filter by account status"
-              value={statusFilter}
-              onChange={(event) => {
-                const nextStatus = event.target.value;
-                setStatusFilter(nextStatus);
-                if (nextStatus === 'active') setUserStatus('active');
-                if (nextStatus === 'deactivated') setUserStatus('deactivated');
-              }}
-              options={[
-                { value: '', label: 'All statuses' },
-                { value: 'active', label: 'Active' },
-                { value: 'deactivated', label: 'Deactivated' },
-              ]}
-            />
-          </div>
+          <label id="user-management-search" className="form-field management-search">Search staff<input type="search" value={userFilter} onChange={(event) => setUserFilter(event.target.value)} placeholder="Name, email, or role" /></label>
         </div>
         {loading
           ? <div className="live-loading"><LoaderCircle className="spin" size={18} />Loading staff and access settings…</div>
@@ -568,8 +506,8 @@ export function UserManagementPage({ token, onUnauthorized }) {
                     </div></td>
                   </tr>;
                 })}
-                {filteredUsers.length === 0 && <tr><td colSpan="5" className="management-empty">{userFilter || roleFilter || departmentFilter || statusFilter
-                  ? 'No staff accounts match these filters.'
+                {filteredUsers.length === 0 && <tr><td colSpan="5" className="management-empty">{userFilter
+                  ? 'No staff accounts match this search.'
                   : userStatus === 'active' ? 'No active staff accounts.' : 'No deactivated accounts.'}</td></tr>}
               </tbody>
             </table>

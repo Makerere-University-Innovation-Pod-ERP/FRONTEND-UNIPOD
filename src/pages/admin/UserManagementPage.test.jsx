@@ -86,11 +86,6 @@ function renderPage() {
   );
 }
 
-async function selectFilter(user, label, option) {
-  await user.click(screen.getByRole('button', { name: label }));
-  await user.click(within(screen.getByRole('listbox')).getByRole('option', { name: option }));
-}
-
 beforeEach(() => {
   toast.dismiss();
   window.localStorage.setItem(GUIDE_DISMISSED_KEY, 'true');
@@ -98,19 +93,6 @@ beforeEach(() => {
 });
 
 describe('UserManagementPage', () => {
-  it('filters staff by role, department, and account status', async () => {
-    const user = userEvent.setup();
-    renderPage();
-
-    await screen.findByRole('row', { name: /martha\.akello@unipod\.test/i });
-    await selectFilter(user, 'Filter by role', 'Reviewer');
-    await selectFilter(user, 'Filter by department', 'Legacy Department (inactive)');
-    await selectFilter(user, 'Filter by account status', 'Active');
-
-    expect(screen.getByRole('row', { name: /grace\.namuli@unipod\.test/i })).toBeInTheDocument();
-    expect(screen.queryByRole('row', { name: /martha\.akello@unipod\.test/i })).not.toBeInTheDocument();
-  });
-
   it('shows a first-visit walkthrough that can be finished and reopened', async () => {
     const user = userEvent.setup();
     window.localStorage.removeItem(GUIDE_DISMISSED_KEY);
@@ -157,9 +139,9 @@ describe('UserManagementPage', () => {
     const row = await screen.findByRole('row', { name: /martha\.akello@unipod\.test/i });
     await user.click(within(row).getByLabelText('Role for martha.akello@unipod.test'));
     expect(screen.getByRole('listbox').parentElement).toBe(document.body);
-    await user.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Department Head' }));
+    await user.click(screen.getByRole('option', { name: 'Department Head' }));
     await user.click(within(row).getByLabelText('Department for martha.akello@unipod.test'));
-    await user.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Finance' }));
+    await user.click(screen.getByRole('option', { name: 'Finance' }));
     await user.click(within(row).getByRole('button', { name: /save/i }));
 
     expect(await screen.findByText('Access settings saved')).toBeInTheDocument();
@@ -329,7 +311,7 @@ describe('UserManagementPage', () => {
     const row = await screen.findByRole('row', { name: /grace\.namuli@unipod\.test/i });
     const departmentSelect = within(row).getByLabelText('Department for grace.namuli@unipod.test');
     await userEvent.setup().click(departmentSelect);
-    expect(await within(screen.getByRole('listbox')).findByRole('option', { name: 'Legacy Department (inactive)' })).toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: 'Legacy Department (inactive)' })).toBeInTheDocument();
     expect(departmentSelect).toHaveTextContent('Legacy Department');
   });
 });

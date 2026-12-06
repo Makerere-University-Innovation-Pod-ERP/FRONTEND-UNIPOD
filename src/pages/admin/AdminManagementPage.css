@@ -104,7 +104,6 @@
   width:4px;
   background:linear-gradient(180deg,var(--mak-red-600),var(--mak-gold-500));
 }
-.management-page .management-directory-panel::before{display:none}
 .management-page .management-panel::after{
   content:"";
   position:absolute;
@@ -980,91 +979,4 @@
   .management-page .management-member-form .btn{align-self:flex-start;margin-bottom:0}
   .management-page .management-page__heading-actions{width:100%}
   .management-page .management-page__heading-actions .btn{flex:1;justify-content:center}
-}
-.management-page .management-directory-panel{
-  background:linear-gradient(135deg,color-mix(in srgb,var(--surface) 97%,var(--mak-green-600)) 0%,var(--surface) 46%);
-}
-.management-page .management-directory-filters{
-  display:grid;
-  grid-template-columns:minmax(260px,1.8fr) repeat(3,minmax(145px,1fr));
-  align-items:start;
-  gap:10px;
-  margin-bottom:18px;
-}
-.management-page .management-directory-filters .management-search{
-  max-width:none;
-  margin:0;
-}
-.management-page .management-directory-filter{min-width:0}
-.management-page .management-directory-filter .curved-select-container{width:100%}
-.management-page .management-directory-filter .curved-select-trigger{
-  width:100%;
-  min-height:48px;
-  padding:11px 14px;
-  border:1px solid color-mix(in srgb,var(--mak-green-600) 24%,var(--border));
-  border-radius:14px;
-  background-color:color-mix(in srgb,var(--surface) 96%,var(--mak-green-tint));
-  color:var(--ink);
-  font:500 12px/1.4 var(--font-sans);
-  box-shadow:0 3px 10px color-mix(in srgb,var(--mak-green-600) 7%,transparent);
-  transition:border-color .16s ease,background-color .16s ease,box-shadow .16s ease;
-}
-.management-page .management-directory-filter .curved-select-trigger:hover{
-  border-color:color-mix(in srgb,var(--mak-green-600) 44%,var(--border));
-  background-color:var(--surface);
-}
-.management-page .management-directory-panel .live-panel-heading .eyebrow,
-.management-page .management-directory-panel .curved-select-chevron{
-  color:var(--mak-green-600);
-}
-.management-page .management-directory-panel .curved-select-trigger:focus-visible,
-.management-page .management-directory-panel .curved-select-container.is-open .curved-select-trigger{
-  border-color:var(--mak-green-600);
-  box-shadow:0 0 0 3px color-mix(in srgb,var(--mak-green-600) 16%,transparent);
-}
-.management-page .management-directory-panel .curved-select-option:hover,
-.management-page .management-directory-panel .curved-select-option:focus-visible{
-  background:color-mix(in srgb,var(--mak-green-600) 7%,var(--surface));
-}
-.management-page .management-directory-panel .curved-select-option.is-selected{
-  background:var(--mak-green-tint);
-  color:var(--mak-green-600);
-}
-.management-page .management-directory-panel .management-table tbody tr:hover,
-.management-page .management-directory-panel .management-table tbody tr:hover td{
-  background:color-mix(in srgb,var(--mak-green-600) 4%,var(--surface));
-}
-.management-page .management-directory-panel .management-search input:focus{
-  border-color:var(--mak-green-600);
-  box-shadow:0 0 0 3px color-mix(in srgb,var(--mak-green-600) 14%,transparent);
-}
-.management-page .management-directory-panel .management-search input{
-  min-height:48px;
-  padding:0 16px 0 46px;
-  border:1px solid color-mix(in srgb,var(--mak-green-600) 24%,var(--border));
-  border-radius:14px;
-  background-color:color-mix(in srgb,var(--surface) 96%,var(--mak-green-tint));
-  background-position:16px center;
-  box-shadow:0 3px 10px color-mix(in srgb,var(--mak-green-600) 7%,transparent);
-  font:500 13px/1.4 var(--font-sans);
-  transition:border-color .16s ease,background-color .16s ease,box-shadow .16s ease;
-}
-.management-page .management-directory-panel .management-search input:hover{
-  border-color:color-mix(in srgb,var(--mak-green-600) 44%,var(--border));
-  background-color:var(--surface);
-}
-.management-page .management-directory-panel .management-search input:focus{
-  background-color:var(--surface);
-}
-.management-page .management-directory-panel .management-search input::placeholder{
-  color:var(--muted);
-  opacity:.8;
-}
-@media(max-width:980px){
-  .management-page .management-directory-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .management-page .management-directory-filters .management-search{grid-column:1/-1}
-}
-@media(max-width:560px){
-  .management-page .management-directory-filters{grid-template-columns:1fr}
-  .management-page .management-directory-filters .management-search{grid-column:auto}
 }

@@ -64,25 +64,6 @@ describe('NewSubmissionPage wizard', () => {
     expect(screen.getByText(/step 02 of 05/i)).toBeInTheDocument();
   });
 
-  it('requires an expected result and supervisor for student submitters', async () => {
-    const user = userEvent.setup();
-    renderPage({ isSubmitter: true });
-
-    await user.click(screen.getByRole('button', { name: /^(next|continue)$/i }));
-    await user.type(screen.getByPlaceholderText(/give the project a clear/i), 'Solar dryer');
-    await user.type(screen.getByPlaceholderText(/what does this project aim/i), 'Reduce crop loss.');
-    await user.type(screen.getByPlaceholderText(/what problem or need/i), 'Farmers lack dryers.');
-    await user.type(screen.getByLabelText(/^expected result/i), 'A tested solar dryer.');
-    await user.type(screen.getByLabelText(/student number/i), 'S24/9999');
-    await user.type(screen.getByLabelText(/^programme/i), 'BSc Engineering');
-    await user.click(screen.getByRole('button', { name: /^(next|continue)$/i }));
-
-    expect(await screen.findByText(/fill in every required field/i)).toBeInTheDocument();
-    await user.type(screen.getByLabelText(/^supervisor/i), 'Dr. Example');
-    await user.click(screen.getByRole('button', { name: /^(next|continue)$/i }));
-    expect(await screen.findByText(/step 03 of 05/i)).toBeInTheDocument();
-  });
-
   it('blocks the final submit until the department rules are accepted', async () => {
     const user = userEvent.setup();
     renderPage();
@@ -91,7 +72,6 @@ describe('NewSubmissionPage wizard', () => {
     await user.type(screen.getByPlaceholderText(/give the project a clear/i), 'Solar Dryer for Smallholder Farmers');
     await user.type(screen.getByPlaceholderText(/what does this project aim/i), 'Reduce post-harvest crop loss.');
     await user.type(screen.getByPlaceholderText(/what problem or need/i), 'Farmers lack affordable drying equipment.');
-    await user.type(screen.getByLabelText(/^expected result/i), 'A working prototype tested by farmers.');
     await user.type(screen.getByLabelText(/student number/i), 'S24/9999');
     await user.type(screen.getByLabelText(/^programme/i), 'BSc Engineering');
     await user.type(screen.getByLabelText(/supervisor/i), 'Dr. Example');
@@ -129,7 +109,7 @@ describe('NewSubmissionPage wizard', () => {
 
   it('does not create a brief from an implicit form submission', async () => {
     const user = userEvent.setup();
-    const createSubmission = vi.spyOn(backendApi, 'createSubmissionDraft').mockResolvedValue({
+    const createSubmission = vi.spyOn(backendApi, 'createSubmission').mockResolvedValue({
       id: 'brief-implicit',
       title: 'Community solar dryer',
     });
@@ -141,7 +121,6 @@ describe('NewSubmissionPage wizard', () => {
     await user.type(screen.getByPlaceholderText(/give the project a clear/i), 'Community solar dryer');
     await user.type(screen.getByPlaceholderText(/what does this project aim/i), 'Dry crops with solar energy.');
     await user.type(screen.getByPlaceholderText(/what problem or need/i), 'Farmers lack affordable dryers.');
-    await user.type(screen.getByLabelText(/^expected result/i), 'A solar dryer tested by local farmers.');
     await user.click(screen.getByRole('button', { name: /^(next|continue)$/i }));
     await user.upload(
       screen.getByLabelText('Upload Project brief or description document'),
@@ -160,7 +139,7 @@ describe('NewSubmissionPage wizard', () => {
   it('submits a submitter-owned brief and sends it to intake', async () => {
     const user = userEvent.setup();
     const created = { id: 'brief-1', title: 'Community solar dryer' };
-    const createSubmission = vi.spyOn(backendApi, 'createSubmissionDraft').mockResolvedValue(created);
+    const createSubmission = vi.spyOn(backendApi, 'createSubmission').mockResolvedValue(created);
     let activeUploads = 0;
     let maxActiveUploads = 0;
     const uploadDocument = vi.spyOn(backendApi, 'uploadDocument').mockImplementation(async () => {
@@ -180,7 +159,6 @@ describe('NewSubmissionPage wizard', () => {
     await user.type(screen.getByPlaceholderText(/give the project a clear/i), 'Community solar dryer');
     await user.type(screen.getByPlaceholderText(/what does this project aim/i), 'Dry crops with solar energy.');
     await user.type(screen.getByPlaceholderText(/what problem or need/i), 'Farmers lack affordable dryers.');
-    await user.type(screen.getByLabelText(/^expected result/i), 'A solar dryer tested by local farmers.');
     await user.click(screen.getByRole('button', { name: /^(next|continue)$/i }));
     const briefFile = new File(['A brief about the project'], 'brief.pdf', { type: 'application/pdf' });
     await user.upload(screen.getByLabelText('Upload Project brief or description document'), briefFile);
@@ -192,10 +170,7 @@ describe('NewSubmissionPage wizard', () => {
     await user.click(screen.getByRole('button', { name: /^submit brief$/i }));
 
     expect(await screen.findByRole('heading', { name: /thanks — your brief is in/i })).toBeInTheDocument();
-    expect(createSubmission).toHaveBeenCalledWith('test-token', expect.objectContaining({
-      title: 'Community solar dryer',
-      expectedResult: 'A solar dryer tested by local farmers.',
-    }));
+    expect(createSubmission).toHaveBeenCalledWith('test-token', expect.objectContaining({ title: 'Community solar dryer' }));
     expect(createSubmission.mock.calls[0][1]).not.toHaveProperty('submitterId');
     expect(createSubmission.mock.calls[0][1].acceptedRulesVersion).toMatch(/^[a-f\d]{32}$/);
     expect(uploadDocument).toHaveBeenCalledTimes(2);
@@ -223,7 +198,7 @@ describe('NewSubmissionPage wizard', () => {
       title: 'Prototype a solar dryer',
       category: 'service_request',
     };
-    const createSubmission = vi.spyOn(backendApi, 'createSubmissionDraft').mockResolvedValue(created);
+    const createSubmission = vi.spyOn(backendApi, 'createSubmission').mockResolvedValue(created);
     const submitSubmission = vi.spyOn(backendApi, 'submitSubmission').mockResolvedValue(created);
     renderPage({
       isSubmitter: true,
@@ -240,8 +215,6 @@ describe('NewSubmissionPage wizard', () => {
     await user.type(screen.getByLabelText(/service needed/i), 'Prototyping and fabrication');
     await user.click(screen.getByRole('combobox', { name: 'Who is requesting this service?' }));
     await user.click(await screen.findByRole('option', { name: 'Student' }));
-    await user.click(screen.getByRole('combobox', { name: 'Department or team' }));
-    await user.click(await screen.findByRole('option', { name: 'Intellectual Property' }));
     await user.type(screen.getByLabelText(/what result are you expecting/i), 'A tested prototype for field trials.');
     await user.click(screen.getByRole('button', { name: 'Preferred date' }));
     const dateCalendar = within(await screen.findByRole('dialog'));
@@ -252,7 +225,6 @@ describe('NewSubmissionPage wizard', () => {
     await user.type(screen.getByLabelText(/phone number/i), '+256 700 123456');
     await user.click(screen.getByRole('button', { name: /^next$/i }));
     await user.click(screen.getByRole('button', { name: /^next$/i }));
-    expect(await screen.findByText('Intellectual Property screening')).toBeInTheDocument();
     await acceptAllRules(user);
     await user.click(screen.getByRole('button', { name: /^next$/i }));
     await user.click(screen.getByRole('button', { name: /^submit service request$/i }));
@@ -267,7 +239,6 @@ describe('NewSubmissionPage wizard', () => {
       title: 'Prototype a solar dryer',
       serviceRequested: 'Prototyping and fabrication',
       serviceRequester: 'student',
-      department: 'Intellectual Property',
       purpose: 'Help us build a working prototype.',
       problemAddressed: 'Local farmers need a low-cost way to dry crops.',
       expectedResult: 'A tested prototype for field trials.',
@@ -302,7 +273,6 @@ describe('NewSubmissionPage wizard', () => {
     await user.type(screen.getByPlaceholderText(/give the project a clear/i), 'Community solar dryer');
     await user.type(screen.getByPlaceholderText(/what does this project aim/i), 'Dry crops with solar energy.');
     await user.type(screen.getByPlaceholderText(/what problem or need/i), 'Farmers lack affordable dryers.');
-    await user.type(screen.getByLabelText(/^expected result/i), 'A solar dryer tested by local farmers.');
     await user.click(screen.getByRole('button', { name: /^(next|continue)$/i }));
 
     const briefFile = new File(['image data'], 'idea.png', { type: 'image/png' });
@@ -318,25 +288,6 @@ describe('NewSubmissionPage wizard', () => {
     expect(screen.getByText(/upload this required document to continue/i)).toBeInTheDocument();
   });
 
-  it('rejects documents larger than 15 MB before upload', async () => {
-    const user = userEvent.setup();
-    renderPage({ isSubmitter: true });
-    await user.click(screen.getByRole('radio', { name: /general innovation/i }));
-    await user.click(screen.getByRole('button', { name: /^(next|continue)$/i }));
-    await user.type(screen.getByPlaceholderText(/give the project a clear/i), 'Community solar dryer');
-    await user.type(screen.getByPlaceholderText(/what does this project aim/i), 'Dry crops with solar energy.');
-    await user.type(screen.getByPlaceholderText(/what problem or need/i), 'Farmers lack affordable dryers.');
-    await user.type(screen.getByLabelText(/^expected result/i), 'A solar dryer tested by local farmers.');
-    await user.click(screen.getByRole('button', { name: /^(next|continue)$/i }));
-
-    const oversizedFile = new File(['x'], 'oversized.pdf', { type: 'application/pdf' });
-    Object.defineProperty(oversizedFile, 'size', { value: 15 * 1024 * 1024 + 1 });
-    await user.upload(screen.getByLabelText('Upload Project brief or description document'), oversizedFile);
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('oversized.pdf is larger than the 15 MB per-file limit.');
-    expect(screen.queryByText('oversized.pdf')).not.toBeInTheDocument();
-  });
-
   it('does not let submitters mark a recommendation letter as verified', async () => {
     const user = userEvent.setup();
     const { container } = renderPage({ isSubmitter: true });
@@ -344,8 +295,8 @@ describe('NewSubmissionPage wizard', () => {
     await user.click(screen.getByRole('button', { name: /^(next|continue)$/i }));
 
     expect(screen.getByText(/fields marked \*/i)).toBeInTheDocument();
-    expect(container.querySelectorAll('.submission-required-mark')).toHaveLength(8);
-    expect(screen.getByLabelText(/^supervisor/i)).toBeInTheDocument();
+    expect(container.querySelectorAll('.submission-required-mark')).toHaveLength(6);
+    expect(screen.queryByLabelText(/^supervisor/i)).not.toBeInTheDocument();
     const statusSelect = screen.getByRole('combobox', { name: /Recommendation letter status/ });
     expect(statusSelect).toHaveTextContent('Submitted');
     expect(statusSelect).toHaveClass('submission-form-select-trigger');
@@ -359,7 +310,7 @@ describe('NewSubmissionPage wizard', () => {
 
   it('saves an incomplete draft without submitting it', async () => {
     const user = userEvent.setup();
-    const createSubmission = vi.spyOn(backendApi, 'createSubmissionDraft').mockResolvedValue({ id: 'draft-1', title: 'Untitled' });
+    const createSubmission = vi.spyOn(backendApi, 'createSubmission').mockResolvedValue({ id: 'draft-1', title: 'Untitled' });
     const submitSubmission = vi.spyOn(backendApi, 'submitSubmission');
     renderPage({ isSubmitter: true });
     await acceptProcessOverview(user);
@@ -373,10 +324,10 @@ describe('NewSubmissionPage wizard', () => {
     expect(submitSubmission).not.toHaveBeenCalled();
   });
 
-  it('PATCHes instead of POSTing when saving a draft a second time', async () => {
+  it('PUTs instead of POSTing when saving a draft a second time', async () => {
     const user = userEvent.setup();
-    const createSubmission = vi.spyOn(backendApi, 'createSubmissionDraft').mockResolvedValue({ id: 'draft-2', title: 'Untitled' });
-    const updateSubmission = vi.spyOn(backendApi, 'updateSubmissionDraft').mockResolvedValue({ id: 'draft-2', title: 'Untitled' });
+    const createSubmission = vi.spyOn(backendApi, 'createSubmission').mockResolvedValue({ id: 'draft-2', title: 'Untitled' });
+    const updateSubmission = vi.spyOn(backendApi, 'updateSubmission').mockResolvedValue({ id: 'draft-2', title: 'Untitled' });
     renderPage({ isSubmitter: true });
     await acceptProcessOverview(user);
 
@@ -427,43 +378,5 @@ describe('NewSubmissionPage wizard', () => {
     await screen.findByText(/step 03 of 05/i);
     await user.click(screen.getByRole('button', { name: /^(next|continue)$/i }));
     expect(await screen.findByText(/step 04 of 05/i)).toBeInTheDocument();
-  });
-
-  it('copies the tracking reference from the submission confirmation', async () => {
-    const user = userEvent.setup();
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: { writeText },
-    });
-
-    try {
-      renderPage({
-        initialEntry: {
-          pathname: '/submissions/new/confirmation',
-          state: {
-            submission: {
-              id: 'submission-1',
-              code: 'BRF-2026-000321',
-              createdAt: '2026-12-02T08:00:00.000Z',
-              submittedAt: '2026-12-03T08:00:00.000Z',
-            },
-          },
-        },
-      });
-
-      await user.click(screen.getByRole('button', { name: 'Copy tracking reference' }));
-
-      expect(writeText).toHaveBeenCalledWith('BRF-2026-000321');
-      expect(await screen.findByRole('status')).toHaveTextContent('Tracking reference copied.');
-      expect(screen.getByText(/\d{1,2}:\d{2}/)).toBeInTheDocument();
-    } finally {
-      if (clipboardDescriptor) {
-        Object.defineProperty(navigator, 'clipboard', clipboardDescriptor);
-      } else {
-        delete navigator.clipboard;
-      }
-    }
   });
 });

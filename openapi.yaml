@@ -287,8 +287,7 @@ paths:
         Public endpoint [AU1]. Creates a SUBMITTER account and its profile, records the
         accepted UniPod rules version, and returns a bearer token so the user lands on
         My submissions. Students must send studentNumber, course and universityEmail;
-        organisations must send organisationName and the reference for their active UniPod
-        MoU. Missing kind-specific fields return
+        organisations must send organisationName. Missing kind-specific fields return
         422 with one entry per field. An email or student number already in use returns 409.
       security: []
       requestBody:
@@ -811,12 +810,10 @@ paths:
         `service_request` briefs, and general briefs leave both groups empty.
         The draft is completed with `PUT /submissions/{id}` and submitted with
         `POST /submissions/{id}/submit`. Both registration and submission require
-        `acceptedRulesVersion`; `expectedResult` is required for student and general
-        briefs. Service requests require a selected department, `expectedResult`, and
-        `preferredAt` before they can be registered or submitted. A blank `department` defaults to
-        `Innovation` for general and student briefs. Service requests must specify
-        a department; the client presents active departments and requires acceptance
-        of the selected department's rules.
+        `acceptedRulesVersion`; `preferredAt` is required before a service request
+        can be registered or submitted. A blank `department` defaults to
+        `Innovation` for general and student briefs, and is suggested from active
+        sector names for service requests.
       security:
         - bearerAuth: []
       requestBody:
@@ -2007,12 +2004,11 @@ paths:
         Moves a draft to `SUBMITTED`, stamps `submittedAt`, and publishes a
         `submission.submitted` notification to the submitter. A submitter may
         submit only their own draft. Student briefs require student number,
-        programme, supervisor, recommendation-letter status, and expected result;
-        general briefs require expected result; service requests require a selected
-        department, `serviceRequested`, `expectedResult`, and `preferredAt`. The
+        programme, supervisor, and recommendation-letter status; service requests
+        require `serviceRequested`, `expectedResult`, and `preferredAt`. The
         submitter must have accepted the current rules (`acceptedRulesVersion`).
-        A blank department defaults to `Innovation` for general and student briefs.
-        Service requests must specify a department and accept its rules.
+        A blank department defaults to `Innovation` for general and student briefs
+        and is suggested from the active sector names for service requests.
         Submitting a brief that is not a draft returns 409.
       security:
         - bearerAuth: []
@@ -2020,21 +2016,11 @@ paths:
         - $ref: '#/components/parameters/SubmissionId'
       responses:
         '200':
-          description: Submitted brief with its tracking reference and submission timestamp
+          description: Submitted brief
           content:
             application/json:
               schema:
-                allOf:
-                  - $ref: '#/components/schemas/Submission'
-                  - type: object
-                    required: [code, submittedAt]
-                    properties:
-                      code:
-                        type: string
-                        pattern: '^(BRF|STU|GEN|SRV)-[0-9]{4}-[0-9]{6,19}$'
-                      submittedAt:
-                        type: string
-                        format: date-time
+                $ref: '#/components/schemas/Submission'
         '400':
           $ref: '#/components/responses/BadRequest'
         '422':
@@ -2802,11 +2788,8 @@ paths:
         Officer, Reviewer, Sector Officer, and Submitter. Reviewer and Sector
         Officer results are row-scoped. The reviewer panel and quorum come from
         the review module, and the activity feed comes from the audit trail;
-        both report AVAILABLE. Submitters receive their open missing items and
-        improvement request details, including reasons and due dates. Internal
-        reviewer comments and free text are never exposed to the submitter.
-        Submitters also receive previous brief versions, safe activity summaries,
-        and their own project documents.
+        both report AVAILABLE. Internal reviewer comments and free text are
+        never exposed to the submitter.
       parameters:
         - $ref: '#/components/parameters/SubmissionId'
       responses:
@@ -2954,9 +2937,9 @@ paths:
       description: |
         Available to the owning submitter while the case has an open refinement
         request. The `note` field is required and records what changed. The
-        response marks the request as answered, appends a new case revision
-        without overwriting earlier versions, and moves the stored stage to
-        `RESUBMITTED`; a coordinator must accept it before reviewers can act.
+        response marks the request as answered, records a case revision, and
+        moves the stored stage to `RESUBMITTED`; a coordinator must accept it
+        before reviewers can act.
       parameters:
         - $ref: '#/components/parameters/SubmissionId'
       requestBody:
@@ -3691,11 +3674,9 @@ paths:
     get:
       tags: [Submissions]
       operationId: downloadSubmissionDocument
-      x-required-roles: [ADMINISTRATOR, INNOVATION_COORDINATOR, RECEPTIONIST, FACT_FINDING_OFFICER, SUBMITTER]
+      x-required-roles: [ADMINISTRATOR, INNOVATION_COORDINATOR, RECEPTIONIST, FACT_FINDING_OFFICER]
       summary: Download a case document
-      description: |
-        The response is always an attachment with an octet-stream content type and nosniff
-        protection. Submitters may download documents only from their own submissions.
+      description: The response is always an attachment with an octet-stream content type and nosniff protection.
       parameters:
         - $ref: '#/components/parameters/SubmissionId'
         - name: documentId
@@ -9811,19 +9792,6 @@ components:
           type: string
           maxLength: 40
           description: Version of the UniPod general rules the user accepted.
-      allOf:
-        - if:
-            properties:
-              accountKind:
-                const: STUDENT
-          then:
-            required: [studentNumber, course, universityEmail]
-        - if:
-            properties:
-              accountKind:
-                const: ORGANISATION
-          then:
-            required: [organisationName, mouReference]
     RefreshTokenRequest:
       type: object
       required: [refreshToken]
@@ -10078,11 +10046,11 @@ components:
         department:
           type: [string, 'null']
           maxLength: 255
-          description: Department name; required for a service request so applicable department rules can be accepted.
+          description: Requesting department. A blank value is suggested from active sector names at submit time.
         expectedResult:
           type: [string, 'null']
           maxLength: 5000
-          description: What result the requester expects the hub's project or service to achieve.
+          description: What the requester expects the hub to deliver.
         preferredAt:
           type: [string, 'null']
           format: date-time
@@ -10097,7 +10065,6 @@ components:
               category:
                 const: general
           then:
-            required: [expectedResult]
             not:
               anyOf:
                 - required: [studentNumber]
@@ -10106,18 +10073,7 @@ components:
                 - required: [recommendationLetterStatus]
                 - required: [serviceRequested]
                 - required: [serviceRequester]
-        - if:
-            properties:
-              category:
-                const: student
-          then:
-            required: [studentNumber, programme, supervisor, recommendationLetterStatus, expectedResult]
-        - if:
-            properties:
-              category:
-                const: service_request
-          then:
-            required: [serviceRequested, serviceRequester, department, expectedResult, preferredAt]
+                - required: [expectedResult]
     RequestInformationRequest:
       type: object
       additionalProperties: false
@@ -11395,7 +11351,7 @@ components:
             $ref: '#/components/schemas/CaseStageHistory'
     CaseFileAggregate:
       type: object
-      required: [submission, currentStage, reference, openRequests, openRefinementRequest, documents, stageHistory, versions, stepper, outcome, capabilities, transitionOptions, reviewPanel, activity]
+      required: [submission, currentStage, reference, openRequests, documents, stageHistory, stepper, outcome, capabilities, transitionOptions, reviewPanel, activity]
       properties:
         submission:
           $ref: '#/components/schemas/Submission'
@@ -11409,11 +11365,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MissingItemResponse'
-        openRefinementRequest:
-          description: The open improvement request visible to the owning submitter, or null when none is waiting.
-          oneOf:
-            - $ref: '#/components/schemas/RefinementRequest'
-            - type: 'null'
         documents:
           type: array
           items:
@@ -11422,13 +11373,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CaseStageHistory'
-        versions:
-          type: array
-          description: |
-            Previous versions of this submitter-owned brief, oldest first. The current version is
-            represented by `submission`; internal reviewer comments are not included.
-          items:
-            $ref: '#/components/schemas/CaseVersion'
         stepper:
           type: array
           items:
@@ -11443,40 +11387,6 @@ components:
           $ref: '#/components/schemas/CaseReviewPanel'
         activity:
           $ref: '#/components/schemas/CaseActivity'
-    CaseVersion:
-      type: object
-      required: [version, title, purpose, problemAddressed]
-      properties:
-        version:
-          type: integer
-          minimum: 1
-        title:
-          type: string
-        purpose:
-          type: string
-        problemAddressed:
-          type: string
-        expectedResult:
-          type: [string, 'null']
-        studentNumber:
-          type: [string, 'null']
-        programme:
-          type: [string, 'null']
-        supervisor:
-          type: [string, 'null']
-        serviceRequested:
-          type: [string, 'null']
-        department:
-          type: [string, 'null']
-        preferredAt:
-          type: [string, 'null']
-          format: date-time
-        changedAt:
-          type: [string, 'null']
-          format: date-time
-        changeNote:
-          type: [string, 'null']
-          maxLength: 2000
     CaseStepperItem:
       type: object
       required: [stage, state]

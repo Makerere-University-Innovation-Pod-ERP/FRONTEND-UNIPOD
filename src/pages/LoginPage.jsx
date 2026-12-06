@@ -217,6 +217,11 @@ export function LoginPage({ onLogin, onCreateAccount }) {
         </section>
         <aside className="login-hero" aria-hidden="true">
           <img src="/login-hero.jpg" alt="" />
+          <div className="login-hero-shade" />
+          <div className="login-hero-caption">
+            <p className="eyebrow">MUTIC · UNIPOD</p>
+            <p>Where Makerere innovators turn ideas into working prototypes.</p>
+          </div>
         </aside>
       </div>
     </main>
