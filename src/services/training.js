@@ -26,6 +26,7 @@ export const participantSchema = z.object({
   department: z.string(),
   contactEmail: z.string().nullish(),
   userId: z.string().nullish(),
+  submitterId: z.string().nullish(),
   participantType: z.enum(['STUDENT', 'PUBLIC', 'ORGANISATION']).default('PUBLIC'),
   fee: z.number().int().nonnegative().default(0),
   status: z.enum(REGISTRATION_STATUSES),
@@ -75,6 +76,8 @@ export const mentorshipFollowUpSchema = z.object({
   outcome: z.string().default(''),
   nextSteps: z.string().default(''),
   progressPercent: z.number().int().min(0).max(100).default(0),
+  createdAt: z.string().nullish(),
+  menteeUserId: z.string().nullish(),
 });
 
 export const trainingOverviewSchema = z.object({
@@ -190,7 +193,7 @@ export const trainingApi = {
 
   /**
    * @param {{title: string, mentee: string, mentor: string, scheduledDate: string, focus: string,
-   *   priority?: string, notes?: string}} body
+   *   priority?: string, notes?: string, menteeUserId?: string}} body
    */
   async createFollowUp(body, token, signal) {
     return mentorshipFollowUpSchema.parse(

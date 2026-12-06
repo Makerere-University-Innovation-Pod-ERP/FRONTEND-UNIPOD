@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError, backendApi } from '@/services/backend-api';
+import { InformationReplyForm } from '@/components/InformationReplyForm';
 import {
   answerInformationRequest,
   BRIEF_TYPE_LABELS,
@@ -63,10 +64,7 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
   const [backendDocuments, setBackendDocuments] = useState([]);
   const [loading, setLoading] = useState(() => Boolean(id) && !id.startsWith('local-'));
   const [error, setError] = useState('');
-  const [reply, setReply] = useState('');
-  const [replyError, setReplyError] = useState('');
   const [replyNotice, setReplyNotice] = useState('');
-  const [replying, setReplying] = useState(false);
   const localOnly = id.startsWith('local-') || Boolean(brief?.localOnly);
 
   const load = useCallback(async (signal) => {
@@ -149,33 +147,15 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
     setBrief(getBrief(id));
   }
 
-  async function sendInformationReply(event) {
-    event.preventDefault();
-    const note = reply.trim();
-    if (!note) {
-      setReplyError('Enter your reply before sending it.');
-      return;
-    }
-
-    setReplying(true);
-    setReplyError('');
-    setReplyNotice('');
-    try {
-      const updated = await backendApi.replySubmission(session.accessToken, id, { note });
-      setCurrent((previous) => previous ? {
-        ...previous,
-        stage: updated.stage,
-        informationRequestedNote: updated.informationRequestedNote ?? null,
-        updatedAt: updated.updatedAt,
-      } : previous);
-      setReply('');
-      setReplyNotice('Your reply was sent to reception. Your brief is back in the queue.');
-    } catch (reason) {
-      if (reason instanceof ApiError && reason.status === 401) onUnauthorized();
-      setReplyError(reason instanceof Error ? reason.message : 'Could not send your reply. Try again.');
-    } finally {
-      setReplying(false);
-    }
+  function informationReplySent(updated) {
+    setCurrent((previous) => previous ? {
+      ...previous,
+      stage: updated.stage,
+      informationRequestedNote: updated.informationRequestedNote ?? null,
+      updatedAt: updated.updatedAt,
+    } : previous);
+    setReplyNotice('Your reply was sent to reception. Your brief is back in the queue.');
+    void load();
   }
 
   if (loading && !current && !brief) {
@@ -267,29 +247,12 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
           {replyNotice ? (
             <p className="submitter-information-reply-success" role="status">{replyNotice}</p>
           ) : (
-            <form onSubmit={sendInformationReply}>
-              <label className="form-field">
-                Your reply
-                <span className="field-note">Required · up to 2,000 characters</span>
-                <textarea
-                  rows={4}
-                  maxLength={2000}
-                  value={reply}
-                  onChange={(event) => {
-                    setReply(event.target.value);
-                    setReplyError('');
-                  }}
-                  placeholder="Share the missing details or explain how you addressed the request."
-                />
-              </label>
-              {replyError && <div className="api-error" role="alert"><CircleAlert size={15} />{replyError}</div>}
-              <div className="submitter-information-reply-actions">
-                <button className="btn btn-primary" type="submit" disabled={replying}>
-                  {replying ? <LoaderCircle size={15} className="spin" /> : <Send size={15} />}
-                  {replying ? 'Sending reply…' : 'Send reply to reception'}
-                </button>
-              </div>
-            </form>
+            <InformationReplyForm
+              token={session.accessToken}
+              submissionId={id}
+              onUnauthorized={onUnauthorized}
+              onSent={informationReplySent}
+            />
           )}
         </section>
       )}

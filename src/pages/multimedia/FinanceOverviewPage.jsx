@@ -18,6 +18,31 @@ import { useFinanceOverview } from '@/hooks/useOverview';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
 import { PageHeroBanner } from '@/components/PageHeroBanner';
 import './FinanceOverviewPage.css';
+import { PageGuide, PageGuideTrigger, usePageGuide } from '@/components/PageGuide';
+
+const GUIDE_KEY = 'finance-overview-guide-dismissed';
+const GUIDE_STEPS = [
+  {
+    target: '.fin-hero .inbox-hero-actions',
+    title: 'Your finance overview',
+    description: 'A live summary of operations, payments and what needs attention today.',
+  },
+  {
+    target: '.fin-metrics',
+    title: 'Key numbers',
+    description: 'These cards show the headline figures for income, bookings and open items.',
+  },
+  {
+    target: '.fin-middle',
+    title: 'Pipeline and next steps',
+    description: 'See where requests sit in the pipeline and which items need your attention first. Select one to see more.',
+  },
+  {
+    target: '.fin-bottom',
+    title: 'Income, facilities and activity',
+    description: 'Month-to-date income, what facilities are in use right now, and the latest activity.',
+  },
+];
 
 const METRIC_ICONS = { Folder, FileText, RotateCw, Wrench, Calendar };
 const METRIC_TONES = ['green', 'amber', 'blue', 'rose', 'green'];
@@ -48,6 +73,8 @@ export function FinanceOverviewPage({ token, onUnauthorized }) {
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, []);
+
+  const guide = usePageGuide({ storageKey: GUIDE_KEY, steps: GUIDE_STEPS, ready: Boolean(overview) });
 
   if (error?.status === 401) {
     onUnauthorized?.();
@@ -86,6 +113,7 @@ export function FinanceOverviewPage({ token, onUnauthorized }) {
 
   return (
     <div className="live-page page-enter fin-page">
+      <PageGuide guide={guide} steps={GUIDE_STEPS} label='Finance overview' titleId='finance-overview-guide' />
       <PageHeroBanner
         id="finance-overview-title"
         className="fin-hero"
@@ -97,6 +125,7 @@ export function FinanceOverviewPage({ token, onUnauthorized }) {
         icon={Landmark}
         statValue={needsAttention.length}
         statLabel="open next steps"
+        actions={<PageGuideTrigger guide={guide} />}
       />
 
       <section aria-label="Key Performance Indicators" className="fin-metrics">

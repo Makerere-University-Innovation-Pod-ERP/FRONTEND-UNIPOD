@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, CircleAlert, LoaderCircle, Send } from 'lucide-react';
+import { ArrowLeft, CalendarDays, CircleAlert, ClipboardList, LoaderCircle, MessageSquare, Pencil, Send } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError, backendApi } from '@/services/backend-api';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
+import { InformationReplyForm } from '@/components/InformationReplyForm';
+import './RespondToRequestPage.css';
 
 export function RespondToRequestPage({ token, onUnauthorized }) {
   const { id = '' } = useParams();
@@ -64,16 +66,12 @@ export function RespondToRequestPage({ token, onUnauthorized }) {
     setBusy(true);
     setActionError(null);
     try {
-      if (awaitingInformation) {
-        await backendApi.replySubmission(token, id, { note: responseNote.trim() });
-      } else {
-        await backendApi.submitImprovedVersion(token, id, {
-          title: title.trim(),
-          purpose: purpose.trim(),
-          problemAddressed: problemAddressed.trim(),
-          note: responseNote.trim(),
-        });
-      }
+      await backendApi.submitImprovedVersion(token, id, {
+        title: title.trim(),
+        purpose: purpose.trim(),
+        problemAddressed: problemAddressed.trim(),
+        note: responseNote.trim(),
+      });
       navigate(`/submissions/${id}`);
     } catch (thrown) {
       if (thrown instanceof ApiError && thrown.status === 401) onUnauthorized();
@@ -99,82 +97,96 @@ export function RespondToRequestPage({ token, onUnauthorized }) {
   const snapshot = caseFile.submission.previousVersionSnapshot;
 
   return (
-    <div className="live-page page-enter">
+    <div className="live-page page-enter respond-page">
       <Link to={`/submissions/${id}`} className="back-link"><ArrowLeft size={15} />Back to my brief</Link>
-      <div className="live-page-heading compact-heading"><div>
-        <p className="eyebrow">{awaitingInformation ? 'INFORMATION REQUEST' : 'IMPROVEMENT REQUEST'}</p>
-        <h1>{awaitingInformation ? 'Send the missing information.' : 'Update your brief.'}</h1>
-        <p>{awaitingInformation
-          ? 'Reply to the receiving team so your brief can continue through review.'
-          : 'Make the requested changes, then submit — this returns your brief to review.'}</p>
-      </div></div>
+      <header className="respond-hero">
+        <span className="respond-hero__icon" aria-hidden="true">
+          {awaitingInformation ? <MessageSquare size={26} /> : <Pencil size={26} />}
+        </span>
+        <div>
+          <p className="eyebrow">{awaitingInformation ? 'INFORMATION REQUEST' : 'IMPROVEMENT REQUEST'}</p>
+          <h1>{awaitingInformation ? 'Send the missing information.' : 'Update your brief.'}</h1>
+          <p>{awaitingInformation
+            ? 'Reply to the receiving team so your brief can continue through review.'
+            : 'Make the requested changes, then submit — this returns your brief to review.'}</p>
+        </div>
+      </header>
       {error && <div className="api-error api-error-banner" role="alert"><CircleAlert size={17} />{error}</div>}
-      <form className="live-panel create-form" onSubmit={submit}>
-        {awaitingInformation ? (
-          <div className="requirement-block" style={{ marginBottom: 16 }}>
-            <p className="form-section-title" style={{ marginBottom: 8 }}>WHAT WAS REQUESTED</p>
-            <p className="case-field">
+      {awaitingInformation ? (
+        <>
+          <section className="respond-card respond-card--request" aria-label="What was requested">
+            <p className="respond-card__label"><ClipboardList size={14} aria-hidden="true" />WHAT WAS REQUESTED</p>
+            <p className="respond-card__text">
               {caseFile.submission.informationRequestedNote
                 || 'The receiving team has asked for additional information or a missing document.'}
             </p>
-          </div>
-        ) : (
-          <div className="form-grid">
-            <div>
-              <p className="form-section-title" style={{ marginBottom: 10 }}>BEFORE</p>
-              <div className="case-fields">
-                <div className="case-field"><span>Title</span><p>{snapshot?.title ?? caseFile.submission.title}</p></div>
-                <div className="case-field"><span>Purpose</span><p>{snapshot?.purpose ?? caseFile.submission.purpose}</p></div>
-                <div className="case-field"><span>Problem addressed</span><p>{snapshot?.problemAddressed ?? caseFile.submission.problemAddressed}</p></div>
+          </section>
+          <section className="respond-card" aria-label="Reply to reception">
+            <h2 className="respond-card__heading">Your reply</h2>
+            <InformationReplyForm
+              token={token}
+              submissionId={id}
+              onUnauthorized={onUnauthorized}
+              onSent={() => navigate(`/submissions/${id}`)}
+            />
+          </section>
+        </>
+      ) : (
+        <form onSubmit={submit}>
+          {improvement?.openRequest ? (
+            <section className="respond-card respond-card--request" aria-label="What was requested">
+              <p className="respond-card__label"><ClipboardList size={14} aria-hidden="true" />WHAT WAS REQUESTED</p>
+              <p className="respond-card__text">{improvement.openRequest.guidanceNote ?? 'See the changes below.'}</p>
+              <div className="respond-meta">
+                <span><CalendarDays size={13} aria-hidden="true" />Due: {improvement.openRequest.dueDate ?? 'No deadline set'}</span>
               </div>
+              {improvement.openRequest.requestedChanges?.length ? (
+                <ul className="respond-changes">
+                  {improvement.openRequest.requestedChanges.map((change) => (
+                    <li key={change.position}>{change.text}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </section>
+          ) : (
+            <p className="live-note" role="note">
+              No improvement request is open on this brief right now.
+            </p>
+          )}
+          <div className="respond-compare">
+            <div className="respond-compare__col" role="group" aria-label="Before">
+              <p className="respond-compare__tag">BEFORE</p>
+              <div className="respond-field-read"><span>Title</span><p>{snapshot?.title ?? caseFile.submission.title}</p></div>
+              <div className="respond-field-read"><span>Purpose</span><p>{snapshot?.purpose ?? caseFile.submission.purpose}</p></div>
+              <div className="respond-field-read"><span>Problem addressed</span><p>{snapshot?.problemAddressed ?? caseFile.submission.problemAddressed}</p></div>
             </div>
-            <div>
-              <p className="form-section-title" style={{ marginBottom: 10 }}>AFTER <span>Edit as needed</span></p>
+            <div className="respond-compare__col respond-compare__col--after" role="group" aria-label="After">
+              <p className="respond-compare__tag">AFTER <small>Edit as needed</small></p>
               <label className="form-field">Title<input required maxLength={240} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-              <label className="form-field">Purpose<textarea required maxLength={5000} rows={3} value={purpose} onChange={(event) => setPurpose(event.target.value)} /></label>
-              <label className="form-field">Problem addressed<textarea required maxLength={5000} rows={3} value={problemAddressed} onChange={(event) => setProblemAddressed(event.target.value)} /></label>
+              <label className="form-field">Purpose<textarea required maxLength={5000} rows={4} value={purpose} onChange={(event) => setPurpose(event.target.value)} /></label>
+              <label className="form-field">Problem addressed<textarea required maxLength={5000} rows={4} value={problemAddressed} onChange={(event) => setProblemAddressed(event.target.value)} /></label>
             </div>
           </div>
-        )}
-        {!awaitingInformation && improvement?.openRequest ? (
-          <div className="requirement-block" style={{ marginBottom: 16 }}>
-            <p className="form-section-title" style={{ marginBottom: 8 }}>WHAT WAS REQUESTED</p>
-            <div className="case-fields">
-              <div className="case-field"><span>Instructions</span><p>{improvement.openRequest.guidanceNote ?? 'See the changes below.'}</p></div>
-              <div className="case-field"><span>Due</span><p>{improvement.openRequest.dueDate ?? 'No deadline set'}</p></div>
+          <section className="respond-card" aria-label="Your response">
+            <label className="form-field">What did you change? <span className="field-note">Required</span>
+              <textarea
+                rows={3}
+                maxLength={2000}
+                value={responseNote}
+                onChange={(event) => { setResponseNote(event.target.value); setNoteError(''); }}
+                placeholder="Summarize how you addressed the reviewer's request"
+              />
+            </label>
+            {noteError && <p className="api-error" role="alert">{noteError}</p>}
+            <div className="form-actions">
+              <button className="btn btn-primary" type="submit" disabled={busy || !improvement?.openRequest}>
+                {busy ? <LoaderCircle size={15} className="spin" /> : <Send size={15} />}
+                Submit response
+              </button>
             </div>
-            {improvement.openRequest.requestedChanges?.length ? (
-              <ul className="document-list">
-                {improvement.openRequest.requestedChanges.map((change) => (
-                  <li key={change.position}><span><b>{change.text}</b></span></li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        ) : !awaitingInformation ? (
-          <p className="live-note" style={{ marginBottom: 16 }} role="note">
-            No improvement request is open on this brief right now.
-          </p>
-        ) : null}
-        <label className="form-field">{awaitingInformation ? 'Your reply' : 'What did you change?'} <span className="field-note">Required</span>
-          <textarea
-            rows={3}
-            maxLength={2000}
-            value={responseNote}
-            onChange={(event) => { setResponseNote(event.target.value); setNoteError(''); }}
-            placeholder={awaitingInformation
-              ? 'Share the missing details or explain how you addressed the request.'
-              : "Summarize how you addressed the reviewer's request"}
-          />
-        </label>
-        {noteError && <p className="api-error" role="alert">{noteError}</p>}
-        <div className="form-actions">
-          <button className="btn btn-primary" type="submit" disabled={busy || (!awaitingInformation && !improvement?.openRequest)}>
-            {busy ? <LoaderCircle size={15} className="spin" /> : <Send size={15} />}
-            {awaitingInformation ? 'Send reply to reception' : 'Submit response'}
-          </button>
-        </div>
-      </form>
+          </section>
+        </form>
+      )}
     </div>
   );
 }

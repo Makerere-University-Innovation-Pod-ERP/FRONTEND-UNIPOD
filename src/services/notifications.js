@@ -100,6 +100,9 @@ export function notificationLink(entityType, entityId) {
     case 'stock_item':
     case 'machine':
       return id ? `/notifications/open/${entityType.toLowerCase()}/${id}` : '/';
+    case 'mentorship_follow_up':
+    case 'training_session':
+      return '/my-submissions/training-mentorship';
     case 'partner':
       return id ? `/partners?partner=${id}` : '/partners';
     case 'media_request':

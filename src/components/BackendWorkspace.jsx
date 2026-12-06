@@ -3,7 +3,7 @@ import {
   ArrowLeftRight, Bell, Boxes, CalendarDays, ChevronDown,
   ClipboardList, Cog, FileText, GraduationCap, Grid2x2, Handshake, LayoutDashboard, LayoutGrid, Lightbulb,
   History, List, LogOut, ChevronLeft, ChevronRight, Moon, Plus, Receipt, Search, Settings2, ShieldCheck, Sun, TriangleAlert, Upload, Users, Video,
-  Workflow, X,
+  Workflow, X, CornerDownLeft,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -12,6 +12,7 @@ import { stageCount, TEXTILE_MODE_PIPELINE_LINKS, TEXTILE_MODE_WORKSPACE_LINKS }
 import { API_ACTION_SUCCESS_EVENT } from '@/services/api-client';
 import { ApiError, backendApi } from '@/services/backend-api';
 import { canCreateSubmission, displayRole, SUBMISSION_INTAKE_ROLES } from '@/lib/auth';
+import { buildPageIndex, searchPages } from '@/lib/pageSearch';
 import {
   isFinanceOfficer,
   isMultimediaOfficer,
@@ -136,6 +137,7 @@ const NAV_DESCRIPTIONS = {
   'Equipment Lending': 'Manage equipment loans and returns.',
   'Stock Inventory': 'View telecoms stock levels.',
   'Price Lists & Invoices': 'Manage service prices and customer invoices.',
+  'Payment Verification': 'Verify client payments and release official receipts.',
   'Partners & MOUs': 'Manage partner records and agreements.',
 };
 
@@ -253,7 +255,7 @@ export function BackendWorkspace({
         { key: 'BRIEFS', label: 'My Submissions', href: '/my-submissions', icon: Boxes },
         { key: 'SERVICE_REQUESTS', label: 'Service Requests', href: '/my-submissions/service-requests', icon: ClipboardList },
         { key: 'INVOICES', label: 'Invoices and Payments', href: '/my-submissions/invoices', icon: Receipt },
-        { key: 'BOOKINGS', label: 'Bookings', href: '/my-submissions/bookings', icon: CalendarDays },
+        { key: 'TRAINING_MENTORSHIP', label: 'Training & Mentorship', href: '/my-submissions/training-mentorship', icon: GraduationCap },
       ].filter((item) => isSubmitterModuleAvailable(item.key)),
     }] : []),
     ...(isAdministrator ? [{
@@ -264,6 +266,7 @@ export function BackendWorkspace({
         { label: 'All Submissions', href: '/submissions', icon: Boxes },
         { label: 'Student Projects', href: '/submissions/student', icon: GraduationCap },
         { label: 'General Innovations', href: '/submissions/general', icon: Lightbulb },
+        { label: 'Studio Bookings', href: '/multimedia/podcast', icon: CalendarDays },
         { label: 'User Management', href: '/user-management', icon: Users },
         { label: 'Settings', href: '/management', icon: Settings2 },
         { label: 'Audit Log', href: '/audit-log', icon: History },
@@ -296,7 +299,6 @@ export function BackendWorkspace({
         { label: 'Students Followed Up', href: '/multimedia/mentorship', icon: Users },
         { label: 'Book a Podcast Slot', href: '/multimedia/podcast', icon: CalendarDays },
         { label: 'Equipment Register', href: '/multimedia/equipment', icon: List },
-        { label: 'Take Equipment Out', href: '/multimedia/equipment/lending', icon: ArrowLeftRight },
         { label: 'Event Contracts', href: '/multimedia/contracts', icon: Handshake },
       ],
     }] : []),
@@ -324,6 +326,7 @@ export function BackendWorkspace({
       heading: 'FINANCE & PARTNERS',
       items: [
         { label: 'Price Lists & Invoices', href: '/finance/invoices', icon: Receipt },
+        { label: 'Payment Verification', href: '/finance/payments', icon: ShieldCheck },
         { label: 'Partners & MOUs', href: '/partners', icon: Handshake },
       ],
     }] : []),
@@ -345,6 +348,9 @@ export function BackendWorkspace({
   const allNavItems = textileOnly
     ? textileNavSections.flatMap((s) => s.links)
     : navGroups.flatMap((group) => group.items);
+
+  const pageIndex = buildPageIndex(allNavItems, session.roles);
+  const pageResults = searchPages(pageIndex, searchQuery);
 
   const showQuickNavMore = allNavItems.length > 4;
   const quickNavItems = (() => {
@@ -735,16 +741,39 @@ export function BackendWorkspace({
                 setSearchError('');
                 setSearchLoading(false);
               }}
-              placeholder="Search by exact case code or title…"
+              placeholder="Search cases or pages, e.g. add partner…"
               aria-label="Search cases"
               autoFocus
             />
             <button className="icon-button" onClick={() => { setSearchOpen(false); setSearchQuery(''); }} aria-label="Close search"><X size={15} /></button>
           </div>
           <div className="case-search-results" aria-live="polite">
+            {pageResults.length > 0 && (
+              <>
+                <p className="case-search-heading">Pages</p>
+                {pageResults.map((page) => (
+                  <button
+                    className="case-search-result case-search-page"
+                    key={page.href}
+                    onClick={() => {
+                      setSearchOpen(false);
+                      setSearchQuery('');
+                      navigate(page.href);
+                    }}
+                  >
+                    <span className="global-search-result">
+                      <b>{page.label}</b>
+                      {page.description && <small>{page.description}</small>}
+                    </span>
+                    <CornerDownLeft size={14} aria-hidden="true" />
+                  </button>
+                ))}
+              </>
+            )}
+            {searchResults.length > 0 && <p className="case-search-heading">Cases</p>}
             {searchLoading && <LoadingSkeleton label="Searching cases…" variant="compact" />}
             {searchQuery.trim().length >= 2 && searchError && <p className="global-search-message api-error-text" role="alert">{searchError}</p>}
-            {searchQuery.trim().length >= 2 && !searchLoading && !searchError && searchResults.length === 0 && <p className="global-search-message">No matching cases.</p>}
+            {searchQuery.trim().length >= 2 && !searchLoading && !searchError && searchResults.length === 0 && <p className="global-search-message">{pageResults.length > 0 ? 'No matching cases.' : 'No matching cases or pages.'}</p>}
             {searchResults.map((item) => (
               <button
                 className="case-search-result"
@@ -758,7 +787,7 @@ export function BackendWorkspace({
                 <span className="global-search-result"><b>{item.title}</b><small>{item.code || 'Draft'} · {item.category === 'student' ? 'Student project' : 'General innovation'} · {item.stage.replaceAll('_', ' ')}</small></span>
               </button>
             ))}
-            {searchQuery.trim().length < 2 && <p className="global-search-message">Enter at least 2 characters to search case codes or titles.</p>}
+            {searchQuery.trim().length < 2 && <p className="global-search-message">Enter at least 2 characters to search case codes, titles or pages.</p>}
           </div>
         </section>
       </div>}

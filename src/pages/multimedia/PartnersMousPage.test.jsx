@@ -13,7 +13,7 @@ const partnersPath = `${API_BASE_URL}/operations/partners`;
 const livePartners = Array.from({ length: 6 }, (_, index) => ({
   id: `live-partner-${index + 1}`,
   name: `Live API Partner ${index + 1}`,
-  type: 'INDUSTRY PARTNER',
+  type: 'INDUSTRY_PARTNER',
   renewalDate: index === 0 ? null : '2027-01-31',
   status: 'ACTIVE',
   contactPerson: null,
@@ -22,7 +22,7 @@ const livePartners = Array.from({ length: 6 }, (_, index) => ({
   version: 0,
 }));
 
-function renderPage(roles = []) {
+function renderPage(roles = [], route = '/') {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: { retry: false },
@@ -31,7 +31,7 @@ function renderPage(roles = []) {
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[route]}>
         <PartnersMousPage token="live-test-token" roles={roles} />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -43,6 +43,39 @@ beforeEach(() => {
 });
 
 describe('PartnersMousPage', () => {
+  it('filters the table by status chips and shows contact details in the view window', async () => {
+    const user = userEvent.setup();
+    const partners = [
+      { ...livePartners[1], contactPerson: 'Grace Namuli', contactEmail: 'grace@example.com', notes: 'Joint training programme.' },
+      { ...livePartners[2], status: 'EXPIRED', renewalDate: '2020-01-01' },
+    ];
+    server.use(
+      http.get(overviewPath, () => HttpResponse.json({ totalPartners: 2, renewalDueCount: 0, partners })),
+    );
+    renderPage(['ROLE_ADMINISTRATOR']);
+
+    await screen.findByText('Live API Partner 2');
+    expect(screen.getByText('Grace Namuli')).toBeInTheDocument();
+    const chips = screen.getByRole('group', { name: 'Filter by status' });
+    await user.click(within(chips).getByRole('button', { name: /expired/i }));
+    expect(screen.queryByText('Live API Partner 2')).not.toBeInTheDocument();
+    expect(screen.getByText('Live API Partner 3')).toBeInTheDocument();
+    expect(screen.getByText(/overdue by/i)).toBeInTheDocument();
+
+    await user.click(within(chips).getByRole('button', { name: /^all/i }));
+    await user.click(screen.getByText('Live API Partner 2'));
+    const view = screen.getByRole('dialog', { name: 'Live API Partner 2' });
+    expect(within(view).getByRole('link', { name: 'grace@example.com' })).toHaveAttribute('href', 'mailto:grace@example.com');
+    expect(within(view).getByText('Joint training programme.')).toBeInTheDocument();
+    await user.click(within(view).getByRole('button', { name: 'Close partner details' }));
+    expect(screen.queryByRole('dialog', { name: 'Live API Partner 2' })).not.toBeInTheDocument();
+  });
+
+  it('opens the add partner form straight away when linked with ?add=1', async () => {
+    renderPage(['ROLE_ADMINISTRATOR'], '/partners?add=1');
+    expect(await screen.findByRole('button', { name: 'Create partner' })).toBeInTheDocument();
+  });
+
   it('renders the user-management-style hero and a reusable partner walkthrough', async () => {
     const user = userEvent.setup();
     window.localStorage.removeItem('partners-guide-dismissed');
@@ -202,7 +235,7 @@ describe('PartnersMousPage', () => {
     expect(await screen.findByText('New Test Partner')).toBeInTheDocument();
     expect(submittedBody).toEqual({
       name: 'New Test Partner',
-      type: 'INDUSTRY PARTNER',
+      type: 'INDUSTRY_PARTNER',
       renewalDate: null,
       contactPerson: null,
       contactEmail: null,

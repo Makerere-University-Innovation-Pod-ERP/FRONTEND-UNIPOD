@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeftRight, BellRing, Boxes, Camera, Eye, LoaderCircle, MapPin, Pencil, Plus, Search, Sparkles, StickyNote, Tag, Trash2, TriangleAlert, Wrench, X } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { BellRing, Boxes, Camera, Eye, LoaderCircle, MapPin, Pencil, Plus, Search, Sparkles, StickyNote, Tag, Trash2, TriangleAlert, Wrench, X } from 'lucide-react';
 import {
   useCreateEquipment,
   useDeleteEquipment,
@@ -10,9 +10,30 @@ import {
   useUpdateEquipment,
   useUpdateEquipmentRepair,
 } from '@/hooks/useEquipment';
+import { FormAlert } from '@/components/FormAlert';
 import { EquipmentStateBadge, ErrorBanner, Loading, StatusDot } from './shared';
 import '../notifications.css';
 import './EquipmentListPage.css';
+import { PageGuide, PageGuideTrigger, usePageGuide } from '@/components/PageGuide';
+
+const GUIDE_KEY = 'equipment-register-guide-dismissed';
+const GUIDE_STEPS = [
+  {
+    target: '#equipment-hero-actions',
+    title: 'Manage the register',
+    description: 'Add a new asset to the register. Only managers can add, edit or delete assets.',
+  },
+  {
+    target: '.equipment-table-toolbar',
+    title: 'Find equipment fast',
+    description: 'Filter by state, or search by equipment name or asset tag.',
+  },
+  {
+    target: '.equipment-table-wrap',
+    title: 'Check availability',
+    description: 'See how many units are free, where each item is kept, and open its details, repair history or report a fault from the action buttons.',
+  },
+];
 
 const REPAIR_MANAGER_ROLES = [
   'ROLE_ADMINISTRATOR',
@@ -130,6 +151,7 @@ export function EquipmentListPage({ token, roles = [] }) {
   const reportFault = useReportEquipmentFault(token);
   const updateRepair = useUpdateEquipmentRepair(token);
   const createEquipment = useCreateEquipment(token);
+  const [equipmentInvalid, setEquipmentInvalid] = useState([]);
   const updateEquipment = useUpdateEquipment(token);
   const deleteEquipment = useDeleteEquipment(token);
   const [equipmentForm, setEquipmentForm] = useState(null);
@@ -176,12 +198,15 @@ export function EquipmentListPage({ token, roles = [] }) {
     };
   }, [faultReportEquipmentId]);
 
+  // Depend on open/closed only: the form object changes on every keystroke, and
+  // re-running this effect would hand focus back to the page and block typing.
+  const equipmentFormOpen = Boolean(equipmentForm);
   useEffect(() => {
-    if (!equipmentForm) return undefined;
+    if (!equipmentFormOpen) return undefined;
     const previouslyFocused = document.activeElement;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    equipmentFormCloseRef.current?.focus();
+    (document.querySelector('.equipment-form-modal input') ?? equipmentFormCloseRef.current)?.focus();
     const closeOnEscape = (event) => {
       if (event.key === 'Escape') setEquipmentForm(null);
     };
@@ -191,7 +216,7 @@ export function EquipmentListPage({ token, roles = [] }) {
       document.removeEventListener('keydown', closeOnEscape);
       if (previouslyFocused instanceof HTMLElement) previouslyFocused.focus();
     };
-  }, [equipmentForm]);
+  }, [equipmentFormOpen]);
 
   useEffect(() => {
     if (!showDetails) return undefined;
@@ -259,11 +284,13 @@ export function EquipmentListPage({ token, roles = [] }) {
 
   function openCreateEquipment() {
     setEquipmentFormError('');
+    setEquipmentInvalid([]);
     setEquipmentForm({ id: null, name: '', category: '', assetTag: '', totalQuantity: '1', location: '', note: '' });
   }
 
   function openEditEquipment(item) {
     setEquipmentFormError('');
+    setEquipmentInvalid([]);
     setEquipmentForm({
       id: item.id,
       name: item.name,
@@ -276,20 +303,28 @@ export function EquipmentListPage({ token, roles = [] }) {
   }
 
   function setEquipmentField(field) {
-    return (event) => setEquipmentForm((prev) => ({ ...prev, [field]: event.target.value }));
+    return (event) => {
+      setEquipmentForm((prev) => ({ ...prev, [field]: event.target.value }));
+      setEquipmentInvalid((prev) => (prev.includes(field) ? prev.filter((name) => name !== field) : prev));
+    };
   }
 
   async function submitEquipmentForm(event) {
     event.preventDefault();
     if (!equipmentForm) return;
     setEquipmentFormError('');
+    setEquipmentInvalid([]);
     const totalQuantity = Number(equipmentForm.totalQuantity);
-    if (!equipmentForm.name.trim() || !equipmentForm.assetTag.trim()) {
-      setEquipmentFormError('Name and asset tag are required.');
-      return;
-    }
-    if (!Number.isInteger(totalQuantity) || totalQuantity < 1) {
-      setEquipmentFormError('Total quantity must be at least one.');
+    const problems = [];
+    if (!equipmentForm.name.trim()) problems.push(['name', 'Enter the equipment name.']);
+    if (!equipmentForm.assetTag.trim()) problems.push(['assetTag', 'Enter a unique asset tag.']);
+    if (!Number.isInteger(totalQuantity) || totalQuantity < 1) problems.push(['totalQuantity', 'Total quantity must be at least one.']);
+    if (problems.length > 0) {
+      setEquipmentInvalid(problems.map(([field]) => field));
+      setEquipmentFormError({
+        title: problems.length === 1 ? 'One thing needs fixing' : `${problems.length} things need fixing`,
+        items: problems.map(([, message]) => message),
+      });
       return;
     }
     const body = {
@@ -308,7 +343,7 @@ export function EquipmentListPage({ token, roles = [] }) {
       }
       setEquipmentForm(null);
     } catch (reason) {
-      setEquipmentFormError(reason instanceof Error ? reason.message : 'Could not save this equipment.');
+      setEquipmentFormError({ title: 'This asset could not be saved', items: [reason instanceof Error ? reason.message : 'Something went wrong. Please try again.'] });
     }
   }
 
@@ -350,8 +385,11 @@ export function EquipmentListPage({ token, roles = [] }) {
     }
   }
 
+  const guide = usePageGuide({ storageKey: GUIDE_KEY, steps: GUIDE_STEPS, ready: !equipmentQuery.isLoading });
+
   return (
     <div className="live-page page-enter equipment-register-page">
+      <PageGuide guide={guide} steps={GUIDE_STEPS} label='Equipment register' titleId='equipment-guide' />
       <section className="inbox-hero equipment-register-hero" aria-labelledby="equipment-register-title">
         <div className="inbox-hero-copy">
           <p className="inbox-eyebrow"><Sparkles size={13} aria-hidden="true" /> MULTIMEDIA · EQUIPMENT</p>
@@ -363,15 +401,13 @@ export function EquipmentListPage({ token, roles = [] }) {
             <span><i /> {items.length} assets in the register</span>
             <span>{availableUnits} of {totalUnits} units ready to book</span>
           </div>
-          <div className="equipment-hero-actions">
+          <div className="equipment-hero-actions" id="equipment-hero-actions">
+            <PageGuideTrigger guide={guide} />
             {canManageRepairs && (
               <button type="button" className="btn btn-outline" onClick={openCreateEquipment}>
                 <Plus size={15} />Add asset
               </button>
             )}
-            <Link className="btn btn-primary" to="/multimedia/equipment/lending">
-              <ArrowLeftRight size={15} />Take equipment out
-            </Link>
           </div>
         </div>
         <div className="inbox-hero-art" aria-hidden="true">
@@ -466,6 +502,7 @@ export function EquipmentListPage({ token, roles = [] }) {
                     <tr
                       key={item.id}
                       className="equipment-row"
+                      data-state={item.state}
                       tabIndex={0}
                       title={`Open details for ${item.name}`}
                       onClick={(event) => {
@@ -494,7 +531,7 @@ export function EquipmentListPage({ token, roles = [] }) {
                         <div className="equipment-quantity" aria-label={`${item.availableQuantity} of ${item.totalQuantity} units available`}>
                           <strong>{item.availableQuantity}</strong><span>of {item.totalQuantity}</span>
                         </div>
-                        <div className="equipment-availability-track" aria-hidden="true">
+                        <div className="equipment-availability-track" aria-hidden="true" data-level={availability === 0 ? 'none' : availability < 40 ? 'low' : 'ok'}>
                           <span style={{ width: `${availability}%` }} />
                         </div>
                       </td>
@@ -794,57 +831,80 @@ export function EquipmentListPage({ token, roles = [] }) {
 
       {equipmentForm && (
         <div
-          className="equipment-fault-modal-overlay"
+          className="equipment-fault-modal-overlay equipment-form-overlay"
           role="dialog"
           aria-modal="true"
           aria-labelledby="equipment-form-modal-title"
           onClick={() => setEquipmentForm(null)}
         >
-          <section className="equipment-fault-modal" onClick={(event) => event.stopPropagation()}>
-            <div className="equipment-fault-modal-heading">
+          <section className="equipment-form-modal" onClick={(event) => event.stopPropagation()}>
+            <header className="equipment-form-modal__head">
+              <span className="equipment-form-modal__icon" aria-hidden="true">{equipmentForm.id ? <Pencil size={21} /> : <Boxes size={21} />}</span>
               <div>
-                <p className="eyebrow">EQUIPMENT · REGISTER</p>
+                <p className="equipment-form-modal__eyebrow">EQUIPMENT · REGISTER</p>
                 <h2 id="equipment-form-modal-title">{equipmentForm.id ? 'Edit equipment' : 'Add equipment'}</h2>
                 <p>Register a studio asset or update its stock and storage details.</p>
               </div>
               <button
                 ref={equipmentFormCloseRef}
                 type="button"
-                className="equipment-fault-modal-close"
+                className="equipment-form-modal__close"
                 aria-label="Close equipment form"
                 onClick={() => setEquipmentForm(null)}
               >
                 <X size={17} />
               </button>
-            </div>
-            <form className="tx-form equipment-fault-modal-form" onSubmit={submitEquipmentForm}>
-              <div className="form-grid">
-                <label className="form-field">Name*
-                  <input required value={equipmentForm.name} onChange={setEquipmentField('name')} />
-                </label>
-                <label className="form-field">Asset tag*
-                  <input required value={equipmentForm.assetTag} onChange={setEquipmentField('assetTag')} />
-                </label>
-                <label className="form-field">Category
-                  <input value={equipmentForm.category} onChange={setEquipmentField('category')} />
-                </label>
-                <label className="form-field">Total quantity*
-                  <input type="number" min="1" max="100000" required value={equipmentForm.totalQuantity} onChange={setEquipmentField('totalQuantity')} />
-                </label>
-                <label className="form-field">Location
-                  <input value={equipmentForm.location} onChange={setEquipmentField('location')} />
-                </label>
-                <label className="form-field">Note
-                  <textarea rows={2} value={equipmentForm.note} onChange={setEquipmentField('note')} />
-                </label>
+            </header>
+            <form className="equipment-form-modal__form" onSubmit={submitEquipmentForm} noValidate>
+              <div className="equipment-form-modal__body">
+                <fieldset className="equipment-form-section">
+                  <legend><Tag size={14} aria-hidden="true" />Identity</legend>
+                  <div className="equipment-form-grid">
+                    <label className="equipment-field equipment-field--wide">
+                      <span>Name<em>*</em></span>
+                      <input autoFocus placeholder="e.g. Sony A7 III camera" value={equipmentForm.name} onChange={setEquipmentField('name')} aria-invalid={equipmentInvalid.includes('name') || undefined} />
+                    </label>
+                    <label className="equipment-field">
+                      <span>Asset tag<em>*</em></span>
+                      <input placeholder="e.g. MM-CAM-014" value={equipmentForm.assetTag} onChange={setEquipmentField('assetTag')} aria-invalid={equipmentInvalid.includes('assetTag') || undefined} />
+                    </label>
+                    <label className="equipment-field">
+                      <span>Category</span>
+                      <input placeholder="e.g. Camera, Audio, Lighting" value={equipmentForm.category} onChange={setEquipmentField('category')} />
+                    </label>
+                  </div>
+                </fieldset>
+                <fieldset className="equipment-form-section">
+                  <legend><MapPin size={14} aria-hidden="true" />Stock &amp; storage</legend>
+                  <div className="equipment-form-grid">
+                    <label className="equipment-field">
+                      <span>Total quantity<em>*</em></span>
+                      <input type="number" min="1" max="100000" inputMode="numeric" value={equipmentForm.totalQuantity} onChange={setEquipmentField('totalQuantity')} aria-invalid={equipmentInvalid.includes('totalQuantity') || undefined} />
+                    </label>
+                    <label className="equipment-field">
+                      <span>Location</span>
+                      <input placeholder="e.g. Studio store, shelf B" value={equipmentForm.location} onChange={setEquipmentField('location')} />
+                    </label>
+                    <label className="equipment-field equipment-field--wide">
+                      <span>Note <small>Optional</small></span>
+                      <textarea rows={3} placeholder="Condition, accessories included, handling instructions…" value={equipmentForm.note} onChange={setEquipmentField('note')} />
+                    </label>
+                  </div>
+                </fieldset>
+                {equipmentFormError && (
+                  <FormAlert
+                    title={equipmentFormError.title ?? 'This asset could not be saved'}
+                    items={equipmentFormError.items ?? [String(equipmentFormError)]}
+                    onDismiss={() => setEquipmentFormError('')}
+                  />
+                )}
               </div>
-              {equipmentFormError && <p className="tx-field-error" role="alert">{equipmentFormError}</p>}
-              <div className="tx-actions">
+              <footer className="equipment-form-modal__footer">
+                <button type="button" className="btn btn-outline" onClick={() => setEquipmentForm(null)}>Cancel</button>
                 <button type="submit" className="btn btn-primary" disabled={createEquipment.isPending || updateEquipment.isPending}>
                   {createEquipment.isPending || updateEquipment.isPending ? 'Saving…' : equipmentForm.id ? 'Save changes' : 'Add equipment'}
                 </button>
-                <button type="button" className="btn btn-outline" onClick={() => setEquipmentForm(null)}>Cancel</button>
-              </div>
+              </footer>
             </form>
           </section>
         </div>

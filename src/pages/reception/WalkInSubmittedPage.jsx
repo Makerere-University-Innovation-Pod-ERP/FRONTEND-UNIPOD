@@ -1,7 +1,21 @@
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, UserPlus } from 'lucide-react';
 import { formatDate } from '@/lib/presentation';
+import { PageGuide, PageGuideTrigger, usePageGuide } from '@/components/PageGuide';
 import { ReceptionHero } from './shared';
+
+const DONE_GUIDE_STEPS = [
+  {
+    target: '.walkin-done-page .inbox-hero',
+    title: 'The brief is recorded',
+    description: 'The submission went in. From here you can help another visitor or go back to reception home.',
+  },
+  {
+    target: '#walk-in-summary',
+    title: 'Who owns it',
+    description: 'The visitor is the owner and you are shown as the person who assisted. Give them the tracking reference so they can follow it.',
+  },
+];
 
 /**
  * Shown right after a walk-in brief is created. It makes the acceptance rule visible:
@@ -11,6 +25,8 @@ export function WalkInSubmittedPage({ staffName }) {
   const location = useLocation();
   const submission = location.state?.submission;
   const onBehalfOf = location.state?.onBehalfOf;
+  const recorded = Boolean(submission && onBehalfOf);
+  const guide = usePageGuide({ storageKey: 'reception-walk-in-done-guide-dismissed', steps: DONE_GUIDE_STEPS, ready: recorded });
 
   if (!submission || !onBehalfOf) {
     return (
@@ -34,7 +50,7 @@ export function WalkInSubmittedPage({ staffName }) {
   }
 
   return (
-    <div className="live-page page-enter">
+    <div className="live-page page-enter walkin-done-page">
       <ReceptionHero
         id="walk-in-submitted-title"
         eyebrow="WALK-IN BRIEF SUBMITTED"
@@ -47,12 +63,13 @@ export function WalkInSubmittedPage({ staffName }) {
         statLabel="brief recorded"
         actions={(
           <>
+            <PageGuideTrigger guide={guide} tooltip="Open a guided walkthrough of this page." />
             <Link className="btn btn-primary" to="/reception/walk-in"><UserPlus size={15} />Help another walk-in</Link>
             <Link className="btn btn-outline" to="/reception/home"><ArrowLeft size={15} />Back to reception home</Link>
           </>
         )}
       />
-      <section className="live-panel" role="status" aria-labelledby="walk-in-submitted-title">
+      <section id="walk-in-summary" className="live-panel" role="status" aria-labelledby="walk-in-submitted-title">
         <div className="case-fields">
           <div className="case-field"><span>Tracking reference</span><p>{submission.code || submission.id}</p></div>
           <div className="case-field"><span>Title</span><p>{submission.title}</p></div>
@@ -61,6 +78,7 @@ export function WalkInSubmittedPage({ staffName }) {
           <div className="case-field"><span>Submitted</span><p>{formatDate(submission.createdAt)}</p></div>
         </div>
       </section>
+      <PageGuide guide={guide} steps={DONE_GUIDE_STEPS} label="Walk-in confirmation" titleId="walk-in-done-guide" />
     </div>
   );
 }

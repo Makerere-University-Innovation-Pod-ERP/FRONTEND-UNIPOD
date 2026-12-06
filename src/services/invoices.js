@@ -78,6 +78,9 @@ export const priceListItemSchema = z.object({
   unit: z.string(),
   description: z.string().optional(),
   effectiveFrom: z.string().optional(),
+  unitCode: z.string().optional(),
+  departmentId: z.string().optional(),
+  updatedAt: z.string().optional(),
 });
 
 export const invoiceSchema = z.object({
@@ -252,6 +255,8 @@ export const invoicesApi = {
     const invoices = (invoicePage.items ?? []).map(toInvoiceViewModel);
     const priceList = z.array(financePriceListItemSchema).parse(priceListResponse)
       .filter((item) => item.status === 'ACTIVE')
+      // Newest first: the rate added or changed most recently leads the list.
+      .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
       .map((item) => ({
         id: item.id,
         service: item.service,
@@ -259,6 +264,9 @@ export const invoicesApi = {
         rateNumeric: item.priceUgx,
         unit: priceUnitLabels[item.unit],
         effectiveFrom: item.effectiveFrom,
+        unitCode: item.unit,
+        departmentId: item.departmentId,
+        updatedAt: item.updatedAt,
       }));
 
     return invoicesOverviewSchema.parse({
@@ -341,6 +349,17 @@ export const invoicesApi = {
     return financePriceListItemSchema.parse(
       await request('/price-list-items', {
         method: 'POST',
+        body,
+        token,
+        signal,
+      }),
+    );
+  },
+
+  async updatePriceListItem(id, body, token, signal) {
+    return financePriceListItemSchema.parse(
+      await request(`/price-list-items/${encodeURIComponent(id)}`, {
+        method: 'PUT',
         body,
         token,
         signal,

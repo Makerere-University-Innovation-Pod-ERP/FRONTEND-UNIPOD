@@ -108,6 +108,27 @@ describe('MySubmissionsPage account capabilities', () => {
 
   });
 
+  it('filters briefs with the status chips and flags the ones waiting on the submitter', async () => {
+    const user = userEvent.setup();
+    renderPage(
+      { message: 'You can manage your briefs.', modules: [] },
+      {
+        items: [
+          { id: 'a', code: 'STU-1', title: 'Reviewed brief', category: 'student', stage: 'IN_REVIEW', receivedAt: '2026-10-08', updatedAt: '2026-10-17' },
+          { id: 'b', code: 'GEN-2', title: 'Needs reply brief', category: 'general', stage: 'AWAITING_INFORMATION', receivedAt: '2026-10-05', updatedAt: '2026-10-16' },
+        ],
+        page: 0, size: 25, totalElements: 2, totalPages: 1,
+      },
+    );
+
+    const chips = await screen.findByRole('group', { name: 'Filter submissions' });
+    expect(within(chips).getByRole('button', { name: /^all/i })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(within(chips).getByRole('button', { name: /needs your action/i }));
+    expect(screen.getByText('Needs reply brief')).toBeInTheDocument();
+    expect(screen.queryByText('Reviewed brief')).not.toBeInTheDocument();
+    expect(screen.getByText('Needs reply brief').closest('tr')).toHaveAttribute('data-tone', 'amber');
+  });
+
   it('confirms and deletes an owned draft from the table', async () => {
     const user = userEvent.setup();
     const draft = {

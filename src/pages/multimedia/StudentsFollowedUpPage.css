@@ -722,3 +722,380 @@
     transition: none;
   }
 }
+
+/* ---- Add follow-up window (modern layout) ---- */
+.students-followed-up-page .mentorship-create-dialog {
+  max-width: 680px;
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.students-followed-up-page .mentorship-create-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 24px 26px 18px;
+  border-bottom: 1px solid var(--border-soft, var(--border));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--forest) 9%, var(--surface)), var(--surface) 70%);
+}
+
+.students-followed-up-page .mentorship-create-head > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.students-followed-up-page .mentorship-create-icon {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--forest) 22%, transparent);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--forest) 13%, var(--surface));
+  color: var(--forest);
+}
+
+.students-followed-up-page .mentorship-create-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  max-height: calc(min(88vh, 820px) - 118px);
+  overflow-y: auto;
+  padding: 20px 26px 0;
+}
+
+.students-followed-up-page .mentorship-create-section {
+  display: grid;
+  gap: 13px;
+  padding: 16px;
+  border: 1px solid var(--border-soft, var(--border));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface-raised, var(--surface)) 60%, var(--surface));
+}
+
+.students-followed-up-page .mentorship-create-section h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ink);
+  font: 750 11px/1 var(--font-sans);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.students-followed-up-page .mentorship-create-section h4 span {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--forest) 12%, var(--surface));
+  color: var(--forest);
+}
+
+.students-followed-up-page .mentorship-create-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.students-followed-up-page .mentorship-create-grid .mentorship-field--full {
+  grid-column: 1 / -1;
+}
+
+.students-followed-up-page .mentorship-create-form .tx-label {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--ink-soft);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.students-followed-up-page .mentorship-create-form .tx-label[data-required="true"]::after {
+  color: var(--forest);
+  font-size: 9px;
+  font-weight: 700;
+  content: "Required";
+}
+
+.students-followed-up-page .mentorship-create-form .tx-label small {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.students-followed-up-page .mentorship-create-form .form-field input:not([type="radio"]),
+.students-followed-up-page .mentorship-create-form .form-field textarea,
+.students-followed-up-page .mentorship-create-form .submission-date-picker__trigger {
+  min-height: 46px;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 38%, var(--surface));
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 7%, transparent);
+  font: 500 12px/1.45 var(--font-sans);
+}
+
+.students-followed-up-page .mentorship-create-form .submission-date-picker__trigger:focus-visible {
+  border-color: var(--forest);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--forest) 18%, transparent);
+}
+
+.students-followed-up-page .mentorship-create-form .form-field input[aria-invalid="true"],
+.students-followed-up-page .mentorship-create-form .is-invalid .submission-date-picker__trigger {
+  border-color: #c0392b;
+  background: color-mix(in srgb, #c0392b 5%, var(--surface));
+  box-shadow: 0 0 0 3px color-mix(in srgb, #c0392b 14%, transparent);
+}
+
+.students-followed-up-page .mentorship-char-count {
+  justify-self: end;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.students-followed-up-page .mentorship-priority {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 38%, var(--surface));
+  border-radius: 13px;
+  background: var(--surface);
+}
+
+.students-followed-up-page .mentorship-priority__option {
+  position: relative;
+  display: grid;
+  min-height: 36px;
+  place-items: center;
+  border-radius: 9px;
+  color: var(--ink-soft);
+  font: 700 11px var(--font-sans);
+  cursor: pointer;
+  transition: background .15s ease, color .15s ease, box-shadow .15s ease;
+}
+
+.students-followed-up-page .mentorship-priority__option input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.students-followed-up-page .mentorship-priority__option:hover {
+  background: color-mix(in srgb, var(--forest) 8%, var(--surface));
+}
+
+.students-followed-up-page .mentorship-priority__option.is-selected {
+  background: var(--forest);
+  color: #fff;
+  box-shadow: 0 4px 10px color-mix(in srgb, var(--forest) 28%, transparent);
+}
+
+.students-followed-up-page .mentorship-priority__option--high.is-selected {
+  background: #c9791a;
+  box-shadow: 0 4px 10px color-mix(in srgb, #c9791a 30%, transparent);
+}
+
+.students-followed-up-page .mentorship-priority__option--urgent.is-selected {
+  background: #c0392b;
+  box-shadow: 0 4px 10px color-mix(in srgb, #c0392b 30%, transparent);
+}
+
+.students-followed-up-page .mentorship-priority__option:has(input:focus-visible) {
+  outline: 2px solid var(--forest);
+  outline-offset: 2px;
+}
+
+.students-followed-up-page .mentorship-create-form .ops-modal-actions {
+  position: sticky;
+  bottom: 0;
+  margin: 0 -26px;
+  padding: 14px 26px 18px;
+  border-top: 1px solid var(--border-soft, var(--border));
+  background: var(--surface);
+}
+
+.submission-date-picker__content.mentorship-date-popover {
+  z-index: 200;
+  border-radius: 20px;
+}
+
+@media (max-width: 640px) {
+  .students-followed-up-page .mentorship-create-head,
+  .students-followed-up-page .mentorship-create-form { padding-inline: 16px; }
+  .students-followed-up-page .mentorship-create-form .ops-modal-actions { margin-inline: -16px; padding-inline: 16px; }
+  .students-followed-up-page .mentorship-create-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ── Follow-up register: search, filters, modern rows ── */
+.students-followed-up-page .mentorship-toolbar { display: grid; gap: 12px; padding: 16px 22px; border-bottom: 1px solid var(--border-soft); }
+.students-followed-up-page .mentorship-search { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border: 1.5px solid color-mix(in srgb, var(--ink) 28%, var(--surface)); border-radius: 14px; background: var(--surface); color: var(--muted); transition: border-color .15s ease, box-shadow .15s ease; }
+.students-followed-up-page .mentorship-search:focus-within { border-color: var(--forest); box-shadow: 0 0 0 4px color-mix(in srgb, var(--forest) 16%, transparent); color: var(--forest); }
+.students-followed-up-page .mentorship-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--ink); font: 500 14px var(--font-sans); }
+.students-followed-up-page .mentorship-search input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.students-followed-up-page .mentorship-search button { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); cursor: pointer; }
+.students-followed-up-page .mentorship-search button:hover { background: var(--surface-raised); color: var(--ink); }
+.students-followed-up-page .mentorship-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.students-followed-up-page .mentorship-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border: 1.5px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--ink-soft); font: 700 12px var(--font-sans); cursor: pointer; transition: all .15s ease; }
+.students-followed-up-page .mentorship-chip b { min-width: 20px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.students-followed-up-page .mentorship-chip:hover { border-color: var(--forest); color: var(--ink); }
+.students-followed-up-page .mentorship-chip.is-active { border-color: var(--forest); background: var(--forest); color: #fff; }
+.students-followed-up-page .mentorship-chip.is-active b { background: rgba(255, 255, 255, .24); }
+
+.students-followed-up-page .mentorship-table th { font-size: 10px; padding-block: 15px 13px; }
+.students-followed-up-page .mentorship-table td { font-size: 12px; padding-block: 16px; }
+.students-followed-up-page .mentorship-table tbody tr { --row-tone: transparent; }
+.students-followed-up-page .mentorship-table tbody tr td:first-child { box-shadow: inset 4px 0 0 var(--row-tone); }
+.students-followed-up-page .mentorship-table tbody tr[data-status="action-required"] { --row-tone: var(--rose); }
+.students-followed-up-page .mentorship-table tbody tr[data-status="scheduled"] { --row-tone: var(--blue); }
+.students-followed-up-page .mentorship-table tbody tr[data-status="pending-follow-up"] { --row-tone: var(--amber); }
+.students-followed-up-page .mentorship-table tbody tr[data-status="completed"] { --row-tone: var(--green); }
+.students-followed-up-page .mentorship-table tbody tr:hover .mentorship-open-action { background: var(--forest); border-color: var(--forest); color: #fff; }
+
+.students-followed-up-page .mentorship-avatar { --tone: var(--forest); color: var(--tone); background: color-mix(in srgb, var(--tone) 15%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 24%, transparent); }
+.students-followed-up-page .mentorship-avatar.is-blue { --tone: var(--blue); }
+.students-followed-up-page .mentorship-avatar.is-green { --tone: var(--green); }
+.students-followed-up-page .mentorship-avatar.is-amber { --tone: var(--amber); }
+.students-followed-up-page .mentorship-avatar.is-violet { --tone: #7c3aed; }
+.students-followed-up-page .mentorship-avatar.is-teal { --tone: #0d9488; }
+.students-followed-up-page .mentorship-person-copy .tx-strong { font-size: 13.5px; }
+.students-followed-up-page .mentorship-person-copy small { font-size: 11.5px; }
+
+.students-followed-up-page .mentorship-checkin { display: grid; gap: 3px; }
+.students-followed-up-page .mentorship-hint { font-size: 11px; font-weight: 800; color: var(--muted); }
+.students-followed-up-page .mentorship-hint.is-soon { color: var(--amber); }
+.students-followed-up-page .mentorship-hint.is-late { color: var(--rose); }
+.students-followed-up-page .mentorship-hint.is-ok { color: var(--green); }
+
+/* priority chip in the table (its own class: the form's radio group owns .mentorship-priority) */
+.students-followed-up-page .mentorship-prio { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border: 1px solid var(--border-soft); border-radius: 999px; background: var(--surface-raised); color: var(--ink-soft); font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+.students-followed-up-page .mentorship-prio i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.students-followed-up-page .mentorship-prio--high { border-color: color-mix(in srgb, var(--amber) 28%, var(--border)); background: color-mix(in srgb, var(--amber) 12%, var(--surface)); color: var(--amber); }
+.students-followed-up-page .mentorship-prio--urgent { border-color: color-mix(in srgb, var(--rose) 28%, var(--border)); background: color-mix(in srgb, var(--rose) 12%, var(--surface)); color: var(--rose); }
+
+.students-followed-up-page .mentorship-progress { display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.students-followed-up-page .mentorship-progress__track { flex: 1; height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 9%, transparent); overflow: hidden; }
+.students-followed-up-page .mentorship-progress__track i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--forest), color-mix(in srgb, var(--forest) 60%, var(--amber))); transition: width .5s cubic-bezier(.2, .8, .2, 1); }
+.students-followed-up-page .mentorship-table tr[data-status="completed"] .mentorship-progress__track i { background: var(--green); }
+.students-followed-up-page .mentorship-progress b { min-width: 36px; font-size: 12px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.students-followed-up-page .mentorship-open-action { width: 38px; height: 38px; border-radius: 12px; border-width: 1.5px; }
+
+/* tablet: trim columns instead of scrolling sideways */
+@media (max-width: 1200px) and (min-width: 821px) {
+  .students-followed-up-page .mentorship-table { min-width: 0; }
+  .students-followed-up-page .mentorship-table th:nth-child(3),
+  .students-followed-up-page .mentorship-table td:nth-child(3):not([colspan]) { display: none; }
+}
+
+/* phone / small tablet: every follow-up becomes a card */
+@media (max-width: 820px) {
+  .students-followed-up-page .mentorship-toolbar { padding: 14px; }
+  .students-followed-up-page .mentorship-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; margin-inline: -2px; padding-bottom: 2px; }
+  .students-followed-up-page .mentorship-chips::-webkit-scrollbar { display: none; }
+  .students-followed-up-page .mentorship-chip { flex: none; scroll-snap-align: start; }
+  .students-followed-up-page .mentorship-register .live-table-wrap { padding: 8px; overflow: visible; }
+  .students-followed-up-page .mentorship-table { display: block; min-width: 0; }
+  .students-followed-up-page .mentorship-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  .students-followed-up-page .mentorship-table tbody { display: grid; gap: 12px; }
+  .students-followed-up-page .mentorship-table tbody tr {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: hidden;
+    border: 1px solid var(--border); border-left: 4px solid var(--row-tone, var(--border)); border-radius: 16px; background: var(--surface);
+    box-shadow: 0 6px 18px -14px color-mix(in srgb, var(--ink) 40%, transparent);
+  }
+  .students-followed-up-page .mentorship-table td { display: grid; gap: 4px; align-content: start; padding: 11px 14px; border: 0; }
+  .students-followed-up-page .mentorship-table td::before { content: attr(data-label); color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+  .students-followed-up-page .mentorship-table tbody tr td:first-child { box-shadow: none; grid-column: 1 / -1; display: block; padding: 14px 14px 10px; border-bottom: 1px solid var(--border-soft); }
+  .students-followed-up-page .mentorship-table td:first-child::before { content: none; }
+  .students-followed-up-page .mentorship-table td:nth-child(3) { grid-column: 1 / -1; }
+  .students-followed-up-page .mentorship-table td:nth-child(7) { grid-column: 1 / -1; }
+  .students-followed-up-page .mentorship-table td[data-label="Actions"] { grid-column: 1 / -1; display: flex; justify-content: flex-end; padding: 8px 14px 14px; border-top: 1px solid var(--border-soft); }
+  .students-followed-up-page .mentorship-table td[data-label="Actions"]::before { content: none; }
+  .students-followed-up-page .mentorship-open-action { width: 44px; height: 44px; }
+  .students-followed-up-page .mentorship-table td[colspan] { display: block; grid-column: 1 / -1; padding: 0; }
+  .students-followed-up-page .mentorship-table td[colspan]::before { content: none; }
+  .students-followed-up-page .mentorship-table tr:has(td[colspan]) { display: block; border-left-width: 1px; }
+}
+
+
+/* ── Follow-up view window ── */
+.mv-overlay { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 12, 12, .55); backdrop-filter: blur(3px); }
+.mv-window { --mv-line: color-mix(in srgb, var(--ink) 26%, var(--surface)); width: 100%; max-width: 640px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; overflow: hidden; border-radius: 24px; background: var(--surface); color: var(--ink); border: 1px solid var(--border); box-shadow: 0 40px 90px -30px rgba(0, 0, 0, .6); animation: mv-pop .26s cubic-bezier(.2, .9, .3, 1.1); }
+.mv-hero { --mv-accent: var(--amber); position: relative; display: flex; align-items: center; gap: 18px; padding: 26px 26px 24px; color: #fff; background: radial-gradient(circle at 12% 0%, rgba(255, 255, 255, .22), transparent 55%), linear-gradient(135deg, var(--mv-accent), color-mix(in srgb, var(--mv-accent) 45%, #000)); }
+.mv-hero[data-status="action-required"] { --mv-accent: var(--rose); }
+.mv-hero[data-status="scheduled"] { --mv-accent: var(--blue); }
+.mv-hero[data-status="completed"] { --mv-accent: var(--green); }
+.mv-avatar { --tone: var(--forest); display: grid; place-items: center; flex: none; width: 64px; height: 64px; border-radius: 22px; background: rgba(255, 255, 255, .95); color: var(--tone); font: 700 22px var(--font-serif); box-shadow: 0 10px 24px -10px rgba(0, 0, 0, .5); }
+.mv-avatar.is-blue { --tone: var(--blue); }
+.mv-avatar.is-green { --tone: var(--green); }
+.mv-avatar.is-amber { --tone: var(--amber); }
+.mv-avatar.is-violet { --tone: #7c3aed; }
+.mv-avatar.is-teal { --tone: #0d9488; }
+.mv-hero__copy { min-width: 0; display: grid; gap: 7px; padding-right: 36px; }
+.mv-hero__copy p { margin: 0; font-size: 10.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; opacity: .85; }
+.mv-hero__copy h3 { margin: 0; font: 600 24px/1.2 var(--font-serif); color: #fff; overflow-wrap: anywhere; }
+.mv-hero__badges { display: flex; flex-wrap: wrap; gap: 8px; }
+.mv-pill { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 800; background: rgba(255, 255, 255, .2); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35); }
+.mv-pill i { width: 7px; height: 7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, .3); }
+.mv-pill--urgent, .mv-pill--high { background: rgba(255, 255, 255, .92); color: var(--mv-accent); box-shadow: none; }
+.mv-close { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, .18); color: #fff; cursor: pointer; }
+.mv-close:hover { background: rgba(255, 255, 255, .3); }
+
+.mv-body { display: grid; gap: 14px; padding: 20px 24px; overflow-y: auto; }
+.mv-progress { display: grid; gap: 10px; padding: 16px; border: 1.5px solid var(--border); border-radius: 16px; background: color-mix(in srgb, var(--ink) 2.5%, transparent); }
+.mv-progress__top { display: flex; align-items: baseline; justify-content: space-between; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.mv-progress__top strong { font-size: 26px; letter-spacing: -.02em; color: var(--ink); }
+.mv-progress__track { height: 10px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 10%, transparent); overflow: hidden; }
+.mv-progress__track i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--forest), color-mix(in srgb, var(--forest) 55%, var(--amber))); transition: width .5s cubic-bezier(.2, .8, .2, 1); }
+
+.mv-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.mv-facts > div { display: grid; gap: 5px; padding: 14px 16px; border: 1.5px solid var(--border); border-radius: 16px; min-width: 0; }
+.mv-facts dt { display: flex; align-items: center; gap: 7px; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.mv-facts dd { display: grid; gap: 3px; margin: 0; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+
+.mv-card { display: grid; gap: 10px; padding: 16px; border: 1.5px solid var(--border); border-radius: 16px; background: color-mix(in srgb, var(--ink) 2.5%, transparent); }
+.mv-card__title { display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--forest); }
+.mv-focus p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--ink-soft); overflow-wrap: anywhere; }
+
+.mv-segments { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mv-segment { --tone: var(--amber); position: relative; display: flex; align-items: center; gap: 9px; min-height: 46px; padding: 0 14px; border: 1.5px solid var(--mv-line); border-radius: 13px; background: var(--surface); font-size: 13px; font-weight: 700; color: var(--ink-soft); cursor: pointer; transition: all .15s ease; }
+.mv-segment--action-required { --tone: var(--rose); }
+.mv-segment--scheduled { --tone: var(--blue); }
+.mv-segment--completed { --tone: var(--green); }
+.mv-segment input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.mv-segment i { width: 12px; height: 12px; flex: none; border-radius: 50%; border: 2px solid var(--tone); transition: all .15s ease; }
+.mv-segment:hover { border-color: var(--tone); color: var(--ink); }
+.mv-segment.is-selected { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 12%, var(--surface)); color: var(--ink); }
+.mv-segment.is-selected i { background: var(--tone); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone) 25%, transparent); }
+.mv-segment:has(input:focus-visible) { outline: 3px solid color-mix(in srgb, var(--tone) 45%, transparent); outline-offset: 2px; }
+.mv-segment:has(input:disabled) { opacity: .6; cursor: progress; }
+
+.mv-card textarea { width: 100%; min-height: 104px; padding: 12px 14px; border: 1.5px solid var(--mv-line); border-radius: 12px; background: var(--surface); color: var(--ink); font: 500 14px/1.55 var(--font-sans); resize: vertical; }
+.mv-card textarea:focus { outline: 0; border-color: var(--forest); box-shadow: 0 0 0 4px color-mix(in srgb, var(--forest) 18%, transparent); }
+
+.mv-foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 14px 24px 18px; border-top: 1px solid var(--border); }
+.mv-danger { display: inline-flex; align-items: center; gap: 7px; margin-right: auto; min-height: 42px; padding: 0 16px; border: 1.5px solid color-mix(in srgb, var(--rose) 45%, var(--border)); border-radius: 12px; background: transparent; color: var(--rose); font-weight: 700; font-size: 13px; cursor: pointer; }
+.mv-danger:hover:not(:disabled) { background: var(--rose); color: #fff; border-color: var(--rose); }
+.mv-danger:disabled { opacity: .5; cursor: not-allowed; }
+.mv-btn { min-height: 42px; padding-inline: 20px; border-radius: 12px; font-weight: 700; }
+
+@keyframes mv-pop { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+@media (max-width: 600px) {
+  .mv-overlay { align-items: flex-end; padding: 0; }
+  .mv-window { max-width: none; max-height: 94vh; border-radius: 22px 22px 0 0; }
+  .mv-hero { padding: 22px 18px 20px; gap: 14px; }
+  .mv-avatar { width: 54px; height: 54px; border-radius: 18px; font-size: 18px; }
+  .mv-hero__copy h3 { font-size: 20px; }
+  .mv-body { padding: 16px 16px; }
+  .mv-facts, .mv-segments { grid-template-columns: 1fr; }
+  .mv-foot { flex-wrap: wrap; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); }
+  .mv-danger { order: 3; width: 100%; justify-content: center; margin-right: 0; }
+  .mv-btn { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .mv-window { animation: none; } }

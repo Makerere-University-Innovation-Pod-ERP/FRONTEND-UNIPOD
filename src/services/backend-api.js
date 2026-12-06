@@ -198,6 +198,8 @@ export const backendApi = {
     request(`/cases/${encodeURIComponent(id)}/my-improvement`, { token, signal }),
   replySubmission: (token, id, body) =>
     request(`/submissions/${encodeURIComponent(id)}/reply`, { token, body }),
+  respondToInformationRequest: (token, id, formData) =>
+    request(`/submissions/${encodeURIComponent(id)}/respond-info`, { token, body: formData }),
   submitImprovedVersion: (token, id, body) =>
     request(`/cases/${encodeURIComponent(id)}/improved-version`, { token, body }),
   reviewersPanel: (token, id, signal) =>

@@ -5,6 +5,31 @@ import { useBookings, useCreateBooking, useDecideAllocation, useFacilities, useR
 import { AllocationStatusBadge, ErrorBanner, Loading } from './shared';
 import '../notifications.css';
 import './EquipmentLendingPage.css';
+import { PageGuide, PageGuideTrigger, usePageGuide } from '@/components/PageGuide';
+
+const GUIDE_KEY = 'equipment-lending-guide-dismissed';
+const GUIDE_STEPS = [
+  {
+    target: '#lending-hero-actions',
+    title: 'Request equipment',
+    description: 'Jump back to the equipment register, or request equipment to be taken out. Every checkout needs manager approval first.',
+  },
+  {
+    target: '.equipment-loan-metrics',
+    title: 'Watch the numbers',
+    description: 'See at a glance how many items are out, waiting for approval or overdue.',
+  },
+  {
+    target: '.equipment-loan-filters',
+    title: 'Filter the loans',
+    description: 'Switch between loan statuses to focus on what needs your attention.',
+  },
+  {
+    target: '.equipment-lending-page .tx-table-panel',
+    title: 'Track every loan',
+    description: 'Approve or decline requests and confirm returns from the loan records below.',
+  },
+];
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 const LOAN_MANAGER_ROLES = [
@@ -179,8 +204,11 @@ export function EquipmentLendingPage({ token, roles = [] }) {
   const returnLoan = loans.find((loan) => loan.id === returnId);
   const declineLoan = loans.find((loan) => loan.id === declineId);
 
+  const guide = usePageGuide({ storageKey: GUIDE_KEY, steps: GUIDE_STEPS, ready: !bookingsQuery.isPending });
+
   return (
     <div className="live-page page-enter equipment-lending-page">
+      <PageGuide guide={guide} steps={GUIDE_STEPS} label='Equipment lending' titleId='lending-guide' />
       <section className="inbox-hero equipment-lending-hero" aria-labelledby="equipment-lending-title">
         <div className="inbox-hero-copy">
           <p className="inbox-eyebrow"><Sparkles size={13} aria-hidden="true" /> MULTIMEDIA · EQUIPMENT LOANS</p>
@@ -192,7 +220,8 @@ export function EquipmentLendingPage({ token, roles = [] }) {
             <span><i /> {loans.length} loan records</span>
             <span>Manager approval before checkout</span>
           </div>
-          <div className="equipment-lending-hero-actions">
+          <div className="equipment-lending-hero-actions" id="lending-hero-actions">
+            <PageGuideTrigger guide={guide} />
             <Link className="btn btn-outline" to="/multimedia/equipment"><ArrowLeft size={14} />Equipment register</Link>
             {canManageLoans && (
               <button type="button" className="btn btn-primary" onClick={() => { setFormError(''); setShowForm(true); }}>

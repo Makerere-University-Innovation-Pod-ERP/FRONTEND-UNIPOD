@@ -71,6 +71,9 @@ describe('submitter invoice API', () => {
       rateNumeric: 40000,
       unit: 'per session',
       effectiveFrom: '2026-10-01',
+      unitCode: responses['/price-list-items'][0].unit,
+      departmentId: responses['/price-list-items'][0].departmentId,
+      updatedAt: responses['/price-list-items'][0].updatedAt,
     }]);
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });

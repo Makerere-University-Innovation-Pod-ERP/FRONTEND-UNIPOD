@@ -47,6 +47,24 @@ function resolveMimeType(blob, document) {
   return MIME_TYPES_BY_EXTENSION[extension] || responseType || storedType;
 }
 
+/** Identifies common formats from their first bytes, for files stored without a type or extension. */
+function sniffMimeType(blob) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onerror = () => resolve('');
+    reader.onload = () => {
+      const head = String.fromCharCode(...new Uint8Array(reader.result));
+      if (head.startsWith('%PDF')) resolve('application/pdf');
+      else if (head.startsWith('GIF8')) resolve('image/gif');
+      else if (head.startsWith('PNG')) resolve('image/png');
+      else if (head.startsWith('ÿØÿ')) resolve('image/jpeg');
+      else if (head.startsWith('RIFF') && head.slice(8, 12) === 'WEBP') resolve('image/webp');
+      else resolve('');
+    };
+    reader.readAsArrayBuffer(blob.slice(0, 16));
+  });
+}
+
 /** Decide how to render a file from its MIME type, falling back to the file name. */
 function previewKind(mimeType, name) {
   const type = normalizedMimeType(mimeType);
@@ -122,7 +140,11 @@ function PreviewBody({ token, briefId, document, onUnauthorized }) {
     backendApi.downloadDocument(token, briefId, document.id)
       .then(async (blob) => {
         if (cancelled) return;
-        const mimeType = resolveMimeType(blob, document);
+        let mimeType = resolveMimeType(blob, document);
+        if (!mimeType || mimeType === 'application/octet-stream') {
+          mimeType = (await sniffMimeType(blob)) || mimeType;
+          if (cancelled) return;
+        }
         const previewBlob = mimeType && mimeType !== blob.type
           ? blob.slice(0, blob.size, mimeType)
           : blob;

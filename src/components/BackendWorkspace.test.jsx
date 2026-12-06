@@ -150,7 +150,7 @@ describe('BackendWorkspace', () => {
   });
 
   it('lists separate submitter pages after My Submissions and highlights the current page', () => {
-    const { container } = renderShell({ ...session, roles: ['ROLE_SUBMITTER'] }, '/my-submissions/bookings');
+    const { container } = renderShell({ ...session, roles: ['ROLE_SUBMITTER'] }, '/my-submissions/invoices');
 
     const navigation = screen.getByRole('navigation', { name: 'Main navigation' });
     const links = Array.from(navigation.querySelectorAll('a'));
@@ -159,15 +159,15 @@ describe('BackendWorkspace', () => {
       'My Submissions',
       'Service Requests',
       'Invoices and Payments',
-      'Bookings',
+      'Training & Mentorship',
     ]);
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/my-submissions',
       '/my-submissions/service-requests',
       '/my-submissions/invoices',
-      '/my-submissions/bookings',
+      '/my-submissions/training-mentorship',
     ]);
-    expect(within(navigation).getByRole('link', { name: 'Bookings' })).toHaveClass('active');
+    expect(within(navigation).getByRole('link', { name: 'Invoices and Payments' })).toHaveClass('active');
   });
 
   it('keeps My Submissions first and shows the full name instead of the email address', async () => {
@@ -210,6 +210,15 @@ describe('BackendWorkspace', () => {
     await user.click(screen.getByRole('button', { name: /search cases/i }));
     await user.type(screen.getByRole('textbox', { name: 'Search cases' }), target.title.slice(0, 6));
     expect(await screen.findByText(target.title)).toBeInTheDocument();
+  });
+
+  it('lets an administrator jump to a page such as Add partner from the search box', async () => {
+    const user = userEvent.setup();
+    renderShell({ ...session, roles: ['ROLE_ADMINISTRATOR'] });
+    await user.click(screen.getByRole('button', { name: /search cases/i }));
+    await user.type(screen.getByRole('textbox', { name: 'Search cases' }), 'add partner');
+    await user.click(await screen.findByRole('button', { name: /add partner/i }));
+    expect(await screen.findByTestId('current-path')).toHaveTextContent('/partners');
   });
 
   it('navigates to the notifications page when the bell is clicked', async () => {
