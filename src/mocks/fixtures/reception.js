@@ -44,8 +44,8 @@ export const receptionBriefs = [
     problemAddressed: 'Vendors throw away fruit that does not sell quickly.',
     suggestedDepartmentId: 'dep-innovation',
     documents: [
-      { id: 'd-1', name: 'Project brief', status: 'ATTACHED' },
-      { id: 'd-2', name: 'Supporting photos', status: 'ATTACHED' },
+      { id: 'd-1', name: 'Project brief', status: 'ATTACHED', contentType: 'application/pdf', originalFilename: 'project-brief.pdf' },
+      { id: 'd-2', name: 'Supporting photos', status: 'ATTACHED', contentType: 'image/png', originalFilename: 'supporting-photos.png' },
     ],
     stage: 'SUBMITTED',
     submittedAt: daysAgo(2),

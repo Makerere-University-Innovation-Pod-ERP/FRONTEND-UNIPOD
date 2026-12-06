@@ -43,7 +43,7 @@ describe('CoordinatorBriefPage', () => {
 
   it('opens the guide on a first visit and remembers dismissal', async () => {
     window.localStorage.removeItem('coordinator-brief-guide-dismissed');
-    renderPage();
+    renderPage('/coordinator');
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(screen.getByText('Filter the review queue')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Close coordinator guide' }));
@@ -52,7 +52,6 @@ describe('CoordinatorBriefPage', () => {
 
   it('shows the review progress line for the selected brief', async () => {
     renderPage();
-    expect(screen.getByRole('region', { name: /coordinator briefs/i })).toHaveClass('inbox-hero', 'coordinator-hero');
     expect(await screen.findByText('1 of 2 reviews done')).toBeInTheDocument();
   });
 
@@ -154,8 +153,22 @@ describe('CoordinatorBriefPage', () => {
     expect(screen.getByText('step 1/1')).toBeInTheDocument();
   });
 
-  it('shows an empty state when no brief is selected', async () => {
+  it('lists the briefs in a table with a view link per row', async () => {
     renderPage('/coordinator');
-    expect(await screen.findByText('Select a brief to open it.')).toBeInTheDocument();
+    expect(await screen.findByRole('table', { name: /briefs waiting/i })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /coordinator briefs/i })).toHaveClass('inbox-hero', 'coordinator-hero');
+    const views = screen.getAllByRole('link', { name: /^View / });
+    expect(views).toHaveLength(screen.getAllByRole('row').length - 1);
+  });
+
+  it('opens a brief when its row is clicked, and returns to the table', async () => {
+    const user = userEvent.setup();
+    renderPage('/coordinator');
+    const [, firstRow] = await screen.findAllByRole('row');
+    await user.click(firstRow.cells[2]);
+    const back = await screen.findByRole('link', { name: 'Back to briefs' });
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    await user.click(back);
+    expect(await screen.findByRole('table')).toBeInTheDocument();
   });
 });

@@ -456,6 +456,7 @@
 }
 
 .brief-check-subheading {
+  width: 100%;
   margin-bottom: 12px;
 }
 
@@ -470,8 +471,10 @@
 /* documents */
 .brief-check-docs {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -484,6 +487,7 @@
   justify-content: space-between;
   gap: 10px;
   min-width: 0;
+  min-height: 76px;
   padding: 12px 14px 12px 56px;
   border: 1px solid var(--border-soft);
   border-radius: 14px;
@@ -987,6 +991,10 @@
   .brief-check-facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .brief-check-docs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 960px) {
@@ -1016,6 +1024,10 @@
   }
 
   .brief-check-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .brief-check-docs {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1049,7 +1061,8 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 56px;
+  min-height: 76px;
+  box-sizing: border-box;
   padding: 12px 14px 12px 56px;
   border: 0;
   border-radius: inherit;
@@ -1096,5 +1109,223 @@
   .brief-check-doc-hint {
     opacity: 1;
     transform: none;
+  }
+}
+
+/* ── Stat cards ── */
+.reception-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.reception-stat {
+  --stat: var(--forest);
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  overflow: hidden;
+  padding: 20px 22px;
+  border: 1px solid var(--border-soft);
+  border-radius: 18px;
+  background:
+    radial-gradient(80% 130% at 100% 0%, color-mix(in srgb, var(--stat) 11%, transparent), transparent 65%),
+    var(--surface);
+  box-shadow: 0 12px 30px -20px color-mix(in srgb, var(--ink) 35%, transparent);
+}
+
+.reception-stat.is-amber { --stat: var(--amber); }
+.reception-stat.is-slate { --stat: var(--ink-soft); }
+
+.reception-stat::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--stat);
+  content: '';
+}
+
+.reception-stat-icon {
+  display: grid;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--stat) 13%, var(--surface));
+  color: var(--stat);
+}
+
+.reception-stat p {
+  grid-column: 1;
+  grid-row: 1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.reception-stat strong {
+  grid-column: 1;
+  grid-row: 2;
+  margin-top: 8px;
+  color: var(--ink);
+  font: 650 36px/1 var(--font-serif);
+}
+
+.reception-stat small {
+  grid-column: 1 / -1;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* ── Brief table ── */
+.reception-table-wrap {
+  overflow-x: auto;
+  margin-top: 14px;
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+}
+
+.reception-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.reception-table th {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-soft);
+  background: color-mix(in srgb, var(--surface-raised) 70%, var(--surface));
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.reception-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.5;
+  vertical-align: middle;
+}
+
+.reception-table tbody tr {
+  cursor: pointer;
+  transition: background-color .18s ease;
+}
+
+.reception-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.reception-table tbody tr:hover,
+.reception-table tbody tr:focus-within {
+  background: color-mix(in srgb, var(--forest) 6%, var(--surface));
+}
+
+.reception-cell-brief b {
+  display: block;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.reception-cell-brief small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.reception-cell-date {
+  white-space: nowrap;
+}
+
+.reception-cell-action {
+  width: 1%;
+  text-align: right;
+}
+
+.reception-type {
+  display: inline-block;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--forest) 10%, var(--surface));
+  color: var(--forest);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.reception-view-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid color-mix(in srgb, var(--forest) 35%, var(--border));
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--forest);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.reception-view-button:hover {
+  border-color: var(--forest);
+  background: var(--forest);
+  color: var(--surface);
+}
+
+.reception-view-button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--forest) 25%, transparent);
+}
+
+@media (max-width: 720px) {
+  .reception-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Each row becomes a labelled card. */
+  .reception-table thead {
+    display: none;
+  }
+
+  .reception-table,
+  .reception-table tbody,
+  .reception-table tr,
+  .reception-table td {
+    display: block;
+    width: auto;
+  }
+
+  .reception-table tr {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .reception-table td {
+    padding: 5px 14px;
+    border: 0;
+    text-align: left;
+  }
+
+  .reception-table td[data-label]::before {
+    display: block;
+    color: var(--muted);
+    content: attr(data-label);
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: .1em;
+    text-transform: uppercase;
   }
 }

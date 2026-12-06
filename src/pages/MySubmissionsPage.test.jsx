@@ -97,6 +97,8 @@ describe('MySubmissionsPage account capabilities', () => {
     expect(screen.getByText('Maternal Health Follow-up Platform')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View brief: Maternal Health Follow-up Platform' }))
       .toHaveAttribute('href', '/submissions/IH-26029');
+    expect(screen.getByRole('link', { name: 'Waiting on you — respond' }))
+      .toHaveAttribute('href', '/submissions/IH-26029/respond');
     expect(screen.queryByRole('tablist', { name: 'My submissions sections' })).not.toBeInTheDocument();
 
     await user.type(screen.getByRole('searchbox', { name: 'Search submissions' }), 'STU-2026-001');

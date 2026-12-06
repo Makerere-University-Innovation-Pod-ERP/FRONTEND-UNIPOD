@@ -144,7 +144,7 @@ export const coordinatorHandlers = [
       dueDate,
       assignments,
     };
-    if (brief.stage === 'IN_FACT_FINDING') brief.stage = 'IN_REVIEW';
+    if (brief.stage === 'FORWARDED') brief.stage = 'IN_REVIEW';
     brief.updatedAt = assignedAt;
 
     return HttpResponse.json(brief);

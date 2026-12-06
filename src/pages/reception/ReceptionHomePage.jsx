@@ -7,6 +7,8 @@ import {
   CircleHelp,
   ClipboardList,
   FileWarning,
+  History,
+  Inbox,
   RefreshCw,
   Search,
   UserPlus,
@@ -184,10 +186,10 @@ export function ReceptionHomePage({ token, onUnauthorized }) {
       />
 
       {data && (
-        <section className="live-metrics" aria-label="Reception work queue">
-          <Counter label="Waiting" value={data.counters.waiting} />
-          <Counter label="Missing documents" value={data.counters.missingDocuments} />
-          <Counter label="Updated recently" value={data.counters.updatedRecently} />
+        <section className="reception-stats" aria-label="Reception work queue">
+          <Counter label="Waiting" value={data.counters.waiting} hint="New briefs to check and forward" icon={Inbox} />
+          <Counter label="Missing documents" value={data.counters.missingDocuments} hint="Waiting on the submitter" icon={FileWarning} tone="amber" />
+          <Counter label="Updated recently" value={data.counters.updatedRecently} hint="Recent activity on briefs" icon={History} tone="slate" />
         </section>
       )}
 

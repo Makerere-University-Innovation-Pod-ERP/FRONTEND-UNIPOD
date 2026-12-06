@@ -11,6 +11,7 @@ const TELECOMS_SECTOR_NAME = /telecom/i;
 export const telecomsKeys = {
   all: ['telecoms'],
   requests: (token) => ['telecoms', 'requests', token],
+  forwardedBriefs: (token, page) => ['telecoms', 'forwarded-briefs', token, page],
   request: (token, id) => ['telecoms', 'request', token, id],
   priceList: (token) => ['telecoms', 'price-list', token],
   stock: (token) => ['telecoms', 'stock', token],
@@ -25,6 +26,18 @@ export function useTelecomsRequests(token) {
   return useQuery({
     queryKey: telecomsKeys.requests(token),
     queryFn: ({ signal }) => telecomsApi.requests(token, signal),
+    enabled: Boolean(token),
+  });
+}
+
+export function useTelecomsForwardedBriefs(token, page = 0) {
+  return useQuery({
+    queryKey: telecomsKeys.forwardedBriefs(token, page),
+    queryFn: ({ signal }) => backendApi.submissions(
+      token,
+      { stage: 'FORWARDED', page, size: 25 },
+      signal,
+    ),
     enabled: Boolean(token),
   });
 }

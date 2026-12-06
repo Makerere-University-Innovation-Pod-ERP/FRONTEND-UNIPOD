@@ -800,7 +800,7 @@ function SubmissionGuideContent({ category, inDialog = false }) {
             </>
           : <>
               <span><i>01</i><b>Completeness check</b><small>Reception reviews your brief.</small></span>
-              <span><i>02</i><b>Fact-finding</b><small>Your idea gets a closer look.</small></span>
+              <span><i>02</i><b>Department review</b><small>Your idea goes to the right department.</small></span>
               <span><i>03</i><b>Stay in the loop</b><small>Track updates in My Submissions.</small></span>
             </>}
       </div>

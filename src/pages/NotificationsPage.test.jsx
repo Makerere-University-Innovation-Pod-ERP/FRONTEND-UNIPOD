@@ -56,12 +56,44 @@ describe('NotificationsPage', () => {
     const user = userEvent.setup();
     renderPage();
 
-    expect(await screen.findByText('Fact-finding assessment needed')).toBeInTheDocument();
+    expect(await screen.findByText('Briefs waiting for reviewers')).toBeInTheDocument();
     expect(screen.getByText('Refinement resolved')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /unread/i }));
 
-    expect(await screen.findByText('Fact-finding assessment needed')).toBeInTheDocument();
+    expect(await screen.findByText('Briefs waiting for reviewers')).toBeInTheDocument();
     expect(screen.queryByText('Refinement resolved')).not.toBeInTheDocument();
+  });
+
+  it('groups submitter brief milestone notifications as casework', async () => {
+    const milestones = [
+      ['BRIEF_DRAFTED', 'Draft saved'],
+      ['BRIEF_UNDER_REVIEW', 'Brief under review'],
+      ['BRIEF_DECIDED', 'Decision recorded'],
+    ];
+    vi.spyOn(notificationsApi, 'list').mockResolvedValue({
+      items: milestones.map(([type, title], index) => ({
+        id: `brief-notice-${index}`,
+        type,
+        title,
+        body: 'A brief status update.',
+        entityType: 'submission',
+        entityId: `brief-${index}`,
+        createdAt: '2026-12-06T09:00:00Z',
+        readAt: null,
+        read: false,
+      })),
+      page: 0,
+      size: 20,
+      totalElements: milestones.length,
+      totalPages: 1,
+    });
+
+    renderPage(['ROLE_SUBMITTER']);
+
+    expect(await screen.findByText('Draft saved')).toBeInTheDocument();
+    expect(screen.getByText('Brief under review')).toBeInTheDocument();
+    expect(screen.getByText('Decision recorded')).toBeInTheDocument();
+    expect(screen.getAllByText('Casework')).toHaveLength(milestones.length);
   });
 
   it('marks a notification read and refreshes the unread count', async () => {
@@ -69,12 +101,12 @@ describe('NotificationsPage', () => {
     renderPage();
 
     await user.click(await screen.findByRole('button', {
-      name: 'Mark as read: Fact-finding assessment needed',
+      name: 'Mark as read: Briefs waiting for reviewers',
     }));
 
     await waitFor(() => {
       expect(screen.queryByRole('button', {
-        name: 'Mark as read: Fact-finding assessment needed',
+        name: 'Mark as read: Briefs waiting for reviewers',
       })).not.toBeInTheDocument();
       expect(screen.getByText('1 unread')).toBeInTheDocument();
     });
