@@ -90,7 +90,7 @@ export function CoordinatorImprovementsPage({ token, onUnauthorized }) {
   const cases = useMemo(() => data?.items ?? [], [data]);
   const counters = data?.counters ?? null;
 
-  const overdueCount = counters?.overdue ?? cases.filter((item) => item.overdue || (calendarDaysUntil(item.dueDate) ?? 0) < 0).length;
+  const overdueCount = cases.filter(isOverdueByDeadline).length;
   const readyCount = counters?.readyToAccept ?? cases.filter((item) => item.state === 'READY_TO_ACCEPT').length;
 
   async function handleAccept(item) {
@@ -111,10 +111,9 @@ export function CoordinatorImprovementsPage({ token, onUnauthorized }) {
 
   const term = search.trim().toLowerCase();
   const visible = cases.filter((item) => {
-    const days = calendarDaysUntil(item.dueDate);
     const matchesFilter =
       filterId === 'all' ||
-      (filterId === 'overdue' ? days !== null && days < 0 : days === null || days >= 0);
+      (filterId === 'overdue' ? isOverdueByDeadline(item) : !isOverdueByDeadline(item));
     if (!matchesFilter) return false;
     if (!term) return true;
     return (
@@ -279,6 +278,11 @@ export function CoordinatorImprovementsPage({ token, onUnauthorized }) {
       <PageGuide guide={guide} steps={COORDINATOR_IMPROVEMENTS_GUIDE_STEPS} label="Coordinator" titleId="coordinator-improvements-tour" />
     </div>
   );
+}
+
+function isOverdueByDeadline(item) {
+  const days = calendarDaysUntil(item.dueDate);
+  return days !== null && days < 0;
 }
 
 function ImprovementCard({ item, accepting, onAccept }) {

@@ -344,26 +344,29 @@ describe('NewSubmissionPage wizard', () => {
     expect(updateSubmission).toHaveBeenCalledWith('test-token', 'draft-2', expect.objectContaining({ purpose: 'More context now.' }));
   });
 
-  it('resumes an existing draft, prefilling its fields from /me/submissions/{id}', async () => {
+  it('resumes an existing draft, prefilling its fields and stored documents', async () => {
     const user = userEvent.setup();
-    vi.spyOn(backendApi, 'submitterSubmissionDetail').mockResolvedValue({
-      submission: {
-        id: 'draft-3',
-        category: 'student',
-        title: 'Resumed idea',
-        purpose: 'Resumed purpose.',
-        problemAddressed: 'Resumed problem.',
-        studentNumber: 'S24/0001',
-        programme: 'BSc Software Engineering',
-        supervisor: 'Dr. Resumed',
-        recommendationLetterStatus: 'not_required',
-        acceptedRulesVersion: null,
-      },
-      documents: [],
+    vi.spyOn(backendApi, 'submitterDraftDetail').mockResolvedValue({
+      id: 'draft-3',
+      category: 'student',
+      title: 'Resumed idea',
+      purpose: 'Resumed purpose.',
+      problemAddressed: 'Resumed problem.',
+      studentNumber: 'S24/0001',
+      programme: 'BSc Software Engineering',
+      supervisor: 'Dr. Resumed',
+      recommendationLetterStatus: 'not_required',
+      acceptedRulesVersion: null,
+      documents: [{
+        id: 'document-3',
+        name: 'Project brief or description document',
+        originalFilename: 'resumed-brief.pdf',
+        status: 'SUBMITTED',
+      }],
     });
     renderPage({ isSubmitter: true, initialEntry: '/submissions/draft-3/edit' });
 
-    expect(backendApi.submitterSubmissionDetail).toHaveBeenCalledWith('test-token', 'draft-3', expect.any(AbortSignal));
+    expect(backendApi.submitterDraftDetail).toHaveBeenCalledWith('test-token', 'draft-3', expect.any(AbortSignal));
     await acceptProcessOverview(user);
     await screen.findByRole('radio', { name: /student project/i, checked: true });
     await user.click(screen.getByRole('button', { name: /^(next|continue)$/i }));
@@ -371,5 +374,9 @@ describe('NewSubmissionPage wizard', () => {
     expect(await screen.findByDisplayValue('Resumed idea')).toBeInTheDocument();
     expect(screen.getByDisplayValue('Resumed purpose.')).toBeInTheDocument();
     expect(screen.getByDisplayValue('S24/0001')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^(next|continue)$/i }));
+    await screen.findByText(/step 03 of 05/i);
+    await user.click(screen.getByRole('button', { name: /^(next|continue)$/i }));
+    expect(await screen.findByText(/step 04 of 05/i)).toBeInTheDocument();
   });
 });

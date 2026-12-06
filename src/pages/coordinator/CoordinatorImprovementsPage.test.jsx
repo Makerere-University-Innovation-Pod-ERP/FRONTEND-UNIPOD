@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CoordinatorImprovementsPage } from './CoordinatorImprovementsPage';
 import { coordinatorBriefs } from '@/mocks/fixtures/coordinator';
+import { coordinatorApi } from '@/services/coordinator';
 
 function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -69,6 +70,33 @@ describe('CoordinatorImprovementsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Within deadline' }));
     expect(screen.getByText('Inclusive Learning Audio Notes')).toBeInTheDocument();
     expect(screen.queryByText('Maternal Health Follow-up Platform')).not.toBeInTheDocument();
+  });
+
+  it('uses the displayed deadline filter for the overdue metric, not the API counter', async () => {
+    const queue = vi.spyOn(coordinatorApi, 'refinementQueue').mockResolvedValueOnce({
+      items: [{
+        id: 'ready-overdue',
+        code: 'GEN-2026-099',
+        title: 'Ready revision past its deadline',
+        dueDate: '2026-11-12',
+        state: 'READY_TO_ACCEPT',
+        overdue: true,
+        cycle: 1,
+        versions: 2,
+        latestRevisionId: 2,
+      }],
+      counters: { overdue: 0, readyToAccept: 1 },
+    });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    try {
+      renderPage();
+      await screen.findByText('Ready revision past its deadline');
+      expect(screen.getByText('1 ready to accept · 1 overdue')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Overdue' }));
+      expect(screen.getByText('1 of 1 case')).toBeInTheDocument();
+    } finally {
+      queue.mockRestore();
+    }
   });
 
   it('searches by title and by reference', async () => {

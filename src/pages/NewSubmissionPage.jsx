@@ -136,9 +136,8 @@ export function NewSubmissionPage({
   const [busy, setBusy] = useState(false);
   // Resuming a draft (PUT /submissions/{id}): draftId starts from the route
   // once an existing draft has been saved under this session, subsequent
-  // saves PUT instead of POST. existingDocuments holds what GET
-  // /me/submissions/{id} already reports stored, since a <input type="file">
-  // can never be refilled with a file the browser didn't just pick.
+  // saves PUT instead of POST. Saved documents are retained for requirement
+  // checks because a file input cannot be refilled by the browser.
   const [draftId, setDraftId] = useState(editingId ?? null);
   const [loadingDraft, setLoadingDraft] = useState(Boolean(editingId));
   const [existingDocuments, setExistingDocuments] = useState([]);
@@ -168,9 +167,9 @@ export function NewSubmissionPage({
     if (!editingId) return undefined;
     const controller = new AbortController();
     setLoadingDraft(true);
-    (isSubmitter ? backendApi.submitterSubmissionDetail(token, editingId, controller.signal) : backendApi.caseFile(token, editingId, controller.signal))
-      .then((caseFile) => {
-        const draft = caseFile.submission;
+    (isSubmitter ? backendApi.submitterDraftDetail(token, editingId, controller.signal) : backendApi.caseFile(token, editingId, controller.signal))
+      .then((details) => {
+        const draft = isSubmitter ? details : details.submission;
         setCategory(draft.category);
         setTitle(draft.title ?? '');
         setPurpose(draft.purpose ?? '');
@@ -191,7 +190,7 @@ export function NewSubmissionPage({
         if (draft.acceptedRulesVersion) {
           setAcceptedRuleIds(generalRules.filter((rule) => rule.mustAccept).map((rule) => rule.id));
         }
-        setExistingDocuments(caseFile.documents ?? []);
+        setExistingDocuments(details.documents ?? []);
       })
       .catch((reason) => {
         if (reason instanceof ApiError && reason.status === 401) onUnauthorized();
