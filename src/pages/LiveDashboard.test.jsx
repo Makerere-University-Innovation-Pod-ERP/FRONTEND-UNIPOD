@@ -135,7 +135,7 @@ function metricCard(label) {
 }
 
 describe('LiveDashboard', () => {
-  it('renders dashboard skeletons while the initial data is pending', async () => {
+  it('renders the full dashboard layout while the initial data is pending', async () => {
     let resolveDashboard;
     vi.spyOn(backendApi, 'dashboard').mockImplementation(() => new Promise((resolve) => {
       resolveDashboard = resolve;
@@ -180,8 +180,10 @@ describe('LiveDashboard', () => {
     const { container } = renderDashboard();
 
     expect(await screen.findByText('Pipeline at a glance')).toBeInTheDocument();
-    expect([...container.querySelectorAll('.pipeline-tile b')].map((count) => count.textContent))
-      .toEqual(Array(6).fill('0'));
+    await waitFor(() => {
+      expect([...container.querySelectorAll('.pipeline-tile b')].map((count) => count.textContent))
+        .toEqual(Array(6).fill('0'));
+    });
   });
 
   it('renders live backend dashboard, report, finance, facility and activity data', async () => {

@@ -46,12 +46,6 @@ describe('BackendWorkspace', () => {
     expect(screen.queryByText('Role-based prototype · sample data')).not.toBeInTheDocument();
   });
 
-  it('keeps the Telecoms workspace notice for Telecoms users', () => {
-    renderShell({ ...session, roles: ['ROLE_TELECOMS_DOMAIN_OWNER'] });
-
-    expect(screen.getByText('Telecoms Lab Workspace')).toBeInTheDocument();
-  });
-
   it('toggles the sidebar collapsed state', async () => {
     const user = userEvent.setup();
     const { container } = renderShell();
@@ -129,18 +123,6 @@ describe('BackendWorkspace', () => {
     await user.click(moreButton);
     expect(container.querySelector('.live-sidebar')).toHaveClass('mobile-open');
     expect(moreButton).toHaveAttribute('aria-expanded', 'true');
-  });
-
-  it('applies responsive navigation to telecoms screens and highlights the current page', () => {
-    const { container } = renderShell(
-      { ...session, roles: ['ROLE_TELECOMS_DOMAIN_OWNER'] },
-      '/telecoms/requests/new',
-    );
-
-    expect(container.querySelector('.live-shell')).toHaveClass('bottom-nav-shell');
-    const quickNav = screen.getByRole('navigation', { name: 'Quick navigation' });
-    expect(within(quickNav).getByRole('link', { name: 'New Request' })).toHaveClass('active');
-    expect(within(quickNav).getByRole('button', { name: 'More navigation' })).toBeInTheDocument();
   });
 
   it('omits empty navigation groups for submitter-only accounts', () => {

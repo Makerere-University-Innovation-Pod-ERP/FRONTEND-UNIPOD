@@ -95,7 +95,6 @@ export function notificationLink(entityType, entityId) {
     case 'submission':
       return id ? `/submissions/${id}` : '/my-submissions';
     case 'equipment_loan':
-      return id ? `/telecoms/equipment/lending?loan=${id}` : '/telecoms/equipment/lending';
     case 'equipment_item':
     case 'stock_item':
     case 'machine':

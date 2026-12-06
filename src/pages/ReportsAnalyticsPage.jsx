@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { BarChart3, Building2, CircleAlert, CircleCheck, Download, PieChart, Wallet } from 'lucide-react';
+import { BarChart3, Building2, CircleAlert, CircleCheck, Download, FileText, Folder, PieChart, RotateCw, Wallet } from 'lucide-react';
 import { ApiError } from '@/services/api-client';
 import { reportsApi } from '@/services/reports';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
@@ -147,7 +147,6 @@ export function ReportsAnalyticsPage({ token, onUnauthorized }) {
     <div className="reports-page page-enter">
       <header className="reports-heading">
         <div>
-          <p className="reports-eyebrow">Management</p>
           <h1>Reports &amp; Analytics</h1>
           <p>Department and management dashboards. Export any report below as CSV.</p>
         </div>
@@ -162,22 +161,34 @@ export function ReportsAnalyticsPage({ token, onUnauthorized }) {
 
       <section className="reports-metrics" aria-label="Submission metrics">
         <article className="reports-metric-card">
-          <p>Active submissions</p>
+          <div className="reports-metric-heading">
+            <p>Active submissions</p>
+            <span className="reports-metric-icon" aria-hidden="true"><Folder size={15} /></span>
+          </div>
           <strong>{active}</strong>
           <small>{stages.total} total · {completed} completed</small>
         </article>
         <article className="reports-metric-card">
-          <p>Awaiting action</p>
+          <div className="reports-metric-heading">
+            <p>Awaiting action</p>
+            <span className="reports-metric-icon" aria-hidden="true"><CircleAlert size={15} /></span>
+          </div>
           <strong>{awaitingAction}</strong>
           <small>Submitted or awaiting information</small>
         </article>
         <article className="reports-metric-card">
-          <p>Awaiting review</p>
+          <div className="reports-metric-heading">
+            <p>Awaiting review</p>
+            <span className="reports-metric-icon" aria-hidden="true"><FileText size={15} /></span>
+          </div>
           <strong>{awaitingReview}</strong>
           <small>Ready, in review, or resubmitted</small>
         </article>
-        <article className="reports-metric-card">
-          <p>Improvement requested</p>
+        <article className="reports-metric-card reports-metric-card--highlight">
+          <div className="reports-metric-heading">
+            <p>Improvement requested</p>
+            <span className="reports-metric-icon" aria-hidden="true"><RotateCw size={15} /></span>
+          </div>
           <strong>{refinementRequested}</strong>
           <small>Waiting for updated information</small>
         </article>
@@ -186,7 +197,6 @@ export function ReportsAnalyticsPage({ token, onUnauthorized }) {
       <div className="reports-grid">
         <section className="reports-card reports-stages" aria-labelledby="reports-stages-title">
           <div className="reports-card-heading">
-            <span className="reports-card-icon" aria-hidden="true"><BarChart3 size={18} /></span>
             <h2 id="reports-stages-title">Submissions by stage</h2>
             <ExportButton report="SUBMISSIONS_BY_STAGE" label="submissions by stage" />
           </div>
@@ -218,7 +228,6 @@ export function ReportsAnalyticsPage({ token, onUnauthorized }) {
 
         <section className="reports-card reports-split" aria-labelledby="reports-split-title">
           <div className="reports-card-heading">
-            <span className="reports-card-icon" aria-hidden="true"><PieChart size={18} /></span>
             <h2 id="reports-split-title">Student vs. public split</h2>
             <ExportButton report="STUDENT_VS_PUBLIC" label="student vs. public split" />
           </div>
@@ -251,7 +260,6 @@ export function ReportsAnalyticsPage({ token, onUnauthorized }) {
 
         <section className="reports-card reports-completion" aria-labelledby="reports-completion-title">
           <div className="reports-card-heading">
-            <span className="reports-card-icon" aria-hidden="true"><CircleCheck size={18} /></span>
             <h2 id="reports-completion-title">Completion rate</h2>
             <ExportButton report="COMPLETION_RATE" label="completion rate" />
           </div>
@@ -264,7 +272,6 @@ export function ReportsAnalyticsPage({ token, onUnauthorized }) {
 
         <section className="reports-card reports-income" aria-labelledby="reports-income-title">
           <div className="reports-card-heading">
-            <span className="reports-card-icon" aria-hidden="true"><Wallet size={18} /></span>
             <h2 id="reports-income-title">Income trend</h2>
             <ExportButton report="INCOME_TREND" label="income trend" />
           </div>

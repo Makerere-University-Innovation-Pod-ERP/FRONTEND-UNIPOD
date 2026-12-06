@@ -88,6 +88,7 @@ describe('ReportsAnalyticsPage', () => {
     renderPage(populatedReports);
 
     expect(await screen.findByRole('heading', { name: 'Reports & Analytics' })).toBeInTheDocument();
+    expect(screen.queryByText('Management')).not.toBeInTheDocument();
     const metrics = screen.getByRole('region', { name: 'Submission metrics' });
     expect(within(metrics).getByText('Active submissions')).toBeInTheDocument();
     expect(within(metrics).getByText('9')).toBeInTheDocument();
