@@ -86,7 +86,7 @@ export function LiveDashboard({
         setError(reason instanceof Error ? reason.message : 'Could not load the dashboard.');
       }
     }
-  }, [loadDetails, token, onUnauthorized]);
+  }, [token, onUnauthorized]);
 
   useEffect(() => {
     const controller = new AbortController();
