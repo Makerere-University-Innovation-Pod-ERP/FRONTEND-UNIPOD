@@ -13,7 +13,6 @@ export const TEXTILE_MODE_WORKSPACE_LINKS = [
 ];
 export const TEXTILE_MODE_PIPELINE_LINKS = [
   { label: 'Reception', href: '/reception', icon: Mail, stages: ['SUBMITTED', 'AWAITING_INFORMATION'] },
-  { label: 'Fact-Finding', href: '/fact-finding/queue', icon: ClipboardList, stages: ['IN_FACT_FINDING'] },
   { label: 'Reviews', href: '/reviewer/workspace', icon: ListChecks, stages: ['READY_FOR_REVIEW', 'IN_REVIEW', 'RESUBMITTED'] },
   { label: 'Routing & IP', href: '/routing-ip', icon: Route, stages: ['FORWARDED'] },
   { label: 'Refinement', href: '/refinement', icon: RefreshCcw, stages: ['IMPROVEMENT_REQUESTED'] },

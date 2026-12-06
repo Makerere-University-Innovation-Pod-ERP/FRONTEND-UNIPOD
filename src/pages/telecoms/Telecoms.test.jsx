@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { makeMockToken } from '@/mocks/jwt';
 import { getAccountIdentity } from '@/lib/auth';
+import { backendApi } from '@/services/backend-api';
 import { NewRequestPage } from './NewRequestPage';
 import { RequestReviewPage } from './RequestReviewPage';
 import { RequestBoardPage } from './RequestBoardPage';
@@ -134,6 +135,41 @@ describe('New Telecoms Service Request', () => {
 });
 
 describe('Telecoms Request Board (TL3)', () => {
+  it('lists only the forwarded-brief response and links to each read-only case file', async () => {
+    const forwardedBriefs = {
+      items: [{
+        id: 'case-telecoms-1',
+        code: 'IH-2026-041',
+        title: 'Routed RF prototype brief',
+        submitterName: 'Alex Nambasa',
+        receivedAt: '2026-10-28',
+      }],
+      page: 0,
+      size: 25,
+      totalElements: 1,
+      totalPages: 1,
+    };
+    const submissionsSpy = vi.spyOn(backendApi, 'submissions').mockResolvedValue(forwardedBriefs);
+
+    try {
+      renderPage(RequestBoardPage, { path: '/telecoms/board', route: '/telecoms/board' });
+
+      const table = await screen.findByRole('table', { name: 'Forwarded briefs' });
+      expect(within(table).getByText('IH-2026-041')).toBeInTheDocument();
+      expect(within(table).getByText('Routed RF prototype brief')).toBeInTheDocument();
+      expect(within(table).getByText('Alex Nambasa')).toBeInTheDocument();
+      expect(within(table).getByRole('link', { name: 'Open case IH-2026-041' }))
+        .toHaveAttribute('href', '/submissions/case-telecoms-1');
+      expect(submissionsSpy).toHaveBeenCalledWith(
+        token,
+        { stage: 'FORWARDED', page: 0, size: 25 },
+        expect.any(AbortSignal),
+      );
+    } finally {
+      submissionsSpy.mockRestore();
+    }
+  });
+
   it('renders requests in one table with the workflow stage as a column', async () => {
     renderPage(RequestBoardPage, { path: '/telecoms/board', route: '/telecoms/board' });
     const table = await screen.findByRole('table', { name: /telecoms requests/i });
@@ -377,6 +413,8 @@ describe('Telecoms Role Scoping (Assignment 11)', () => {
     expect(within(navigation).getByText('New Request')).toBeInTheDocument();
     expect(within(navigation).getByText('Review & Quote')).toBeInTheDocument();
     expect(within(navigation).getByText('Request Board')).toBeInTheDocument();
+    expect(within(navigation).getByRole('link', { name: 'Forwarded Briefs' }))
+      .toHaveAttribute('href', '/telecoms/board#forwarded-briefs');
     expect(within(navigation).getByText('Lab Booking')).toBeInTheDocument();
     expect(within(navigation).getByText('Bootcamps & Training')).toBeInTheDocument();
     expect(within(navigation).getByText('Equipment Register')).toBeInTheDocument();

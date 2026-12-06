@@ -698,3 +698,516 @@
     transform: translateY(0) scale(1);
   }
 }
+
+/* ───────── Row actions ───────── */
+.equipment-table td.equipment-actions {
+  min-width: 0;
+  width: 1%;
+  white-space: nowrap;
+}
+
+.equipment-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.equipment-icon-action {
+  display: inline-grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: background .16s ease, border-color .16s ease, color .16s ease, transform .16s ease, box-shadow .16s ease;
+}
+
+.equipment-icon-action:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--forest) 40%, var(--border));
+  background: var(--green-bg);
+  color: var(--forest);
+  box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--forest) 60%, transparent);
+}
+
+.equipment-icon-action.is-warning:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--amber) 45%, var(--border));
+  background: var(--amber-bg);
+  color: var(--amber);
+  box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--amber) 60%, transparent);
+}
+
+.equipment-icon-action.is-danger:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--rose) 45%, var(--border));
+  background: var(--rose-bg);
+  color: var(--rose);
+  box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--rose) 60%, transparent);
+}
+
+.equipment-icon-action:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: 2px;
+}
+
+.equipment-icon-action:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+.equipment-fault-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 2px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--rose-bg);
+  color: var(--rose);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ───────── Clickable rows ───────── */
+.equipment-table tbody tr.equipment-row {
+  cursor: pointer;
+  transition: background .16s ease;
+}
+
+.equipment-table tbody tr.equipment-row:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: -2px;
+}
+
+.equipment-table tbody tr.equipment-row:not([data-notification-target="true"]):hover td {
+  background: color-mix(in srgb, var(--green-bg) 45%, var(--surface));
+}
+
+.equipment-table tbody tr.equipment-row:hover .equipment-name-cell b {
+  color: var(--forest);
+}
+
+/* ───────── Details window ───────── */
+.equipment-details-modal {
+  display: grid;
+  width: min(760px, 100%);
+  max-height: min(92vh, 860px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  border: 1px solid var(--border-soft);
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: 0 32px 100px -20px color-mix(in srgb, var(--ink) 45%, transparent);
+  animation: equipment-fault-dialog-enter .22s cubic-bezier(.22, 1, .36, 1);
+}
+
+.equipment-details-header {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 24px 24px 20px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border-soft);
+  background:
+    radial-gradient(90% 160% at 100% 0%, color-mix(in srgb, var(--green-bg) 85%, transparent) 0%, transparent 60%),
+    color-mix(in srgb, var(--surface-raised) 40%, var(--surface));
+}
+
+.equipment-details-icon {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  flex: none;
+  place-items: center;
+  border-radius: 16px;
+  background: linear-gradient(145deg, var(--forest), color-mix(in srgb, var(--forest) 70%, var(--ink)));
+  color: var(--surface);
+  box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--forest) 80%, transparent);
+}
+
+.equipment-details-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.equipment-details-heading .eyebrow {
+  margin: 0;
+  color: var(--forest);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .1em;
+}
+
+.equipment-details-heading h2 {
+  margin: 5px 0 10px;
+  color: var(--ink);
+  font: 650 24px/1.2 var(--font-serif);
+  letter-spacing: -.03em;
+  overflow-wrap: anywhere;
+}
+
+.equipment-details-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.equipment-details-category {
+  padding: 4px 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.equipment-details-body {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 24px 24px;
+  scrollbar-color: var(--border) transparent;
+  scrollbar-width: thin;
+}
+
+.equipment-details-body .api-error-banner {
+  margin: 0;
+}
+
+.equipment-details-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--rose) 28%, var(--border-soft));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--rose-bg) 75%, var(--surface));
+  color: var(--rose);
+}
+
+.equipment-details-alert > div {
+  display: grid;
+  gap: 2px;
+}
+
+.equipment-details-alert b {
+  color: var(--rose);
+  font-size: 13px;
+}
+
+.equipment-details-alert span {
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.equipment-details-stats {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.equipment-details-stat,
+.equipment-details-note {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  background: var(--surface-raised);
+}
+
+.equipment-details-stat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.equipment-details-stat strong {
+  color: var(--ink);
+  font: 600 28px/1 var(--font-serif);
+}
+
+.equipment-details-stat strong small {
+  color: var(--muted);
+  font: 500 12px/1.4 var(--font-sans);
+}
+
+.equipment-details-stat p,
+.equipment-details-note p {
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.equipment-details-note p {
+  font-weight: 500;
+  white-space: pre-wrap;
+}
+
+.equipment-details-stat .equipment-availability-track {
+  width: 100%;
+  margin-top: 2px;
+}
+
+.equipment-details-history {
+  display: grid;
+  gap: 12px;
+  scroll-margin-top: 12px;
+}
+
+.equipment-details-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+.equipment-details-section-heading h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ink);
+  font: 650 17px/1.3 var(--font-serif);
+}
+
+.equipment-details-count {
+  min-width: 26px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--green-bg);
+  color: var(--forest);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.equipment-details-empty {
+  margin: 0;
+  padding: 22px;
+  border: 1.5px dashed var(--border);
+  border-radius: 14px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.equipment-details-history .equipment-repair-card {
+  margin: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--border-soft);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.equipment-details-history .equipment-repair-card .live-page-heading {
+  margin-bottom: 12px;
+}
+
+.equipment-details-history .equipment-repair-card .tx-panel-title {
+  display: inline-flex;
+  margin: 0 0 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--ink-soft);
+  font-size: 11px;
+  letter-spacing: .06em;
+}
+
+.equipment-details-history .equipment-repair-card .live-page-heading p {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.equipment-details-history .equipment-repair-card dl {
+  gap: 8px 14px;
+  margin: 0 0 4px;
+}
+
+.equipment-details-history .equipment-repair-card dt {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.equipment-details-history .equipment-repair-card dd {
+  margin: 2px 0 0;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.equipment-details-history .equipment-repair-card .tx-form {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border-soft);
+}
+
+.equipment-details-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--border-soft);
+  background: color-mix(in srgb, var(--surface-raised) 50%, var(--surface));
+}
+
+.equipment-details-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.equipment-details-footer .btn {
+  min-height: 40px;
+  gap: 7px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.equipment-details-footer .equipment-warning-button {
+  border: 1px solid color-mix(in srgb, var(--amber) 40%, var(--border));
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+
+.equipment-details-footer .equipment-warning-button:hover {
+  border-color: var(--amber);
+}
+
+.equipment-details-footer .equipment-danger-outline {
+  border-color: color-mix(in srgb, var(--rose) 35%, var(--border));
+  color: var(--rose);
+}
+
+.equipment-details-footer .equipment-danger-outline:hover {
+  background: var(--rose-bg);
+}
+
+.equipment-details-footer .equipment-danger-button {
+  border: 1px solid var(--rose);
+  background: var(--rose);
+  color: var(--surface);
+}
+
+.equipment-details-footer .equipment-danger-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--rose) 85%, var(--ink));
+}
+
+.equipment-details-confirm {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px 10px 16px;
+  border: 1px solid color-mix(in srgb, var(--rose) 30%, var(--border-soft));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--rose-bg) 70%, var(--surface));
+  animation: equipment-fault-dialog-enter .18s ease-out;
+}
+
+.equipment-details-confirm p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.equipment-details-confirm p svg {
+  flex: none;
+  color: var(--rose);
+}
+
+@media (max-width: 640px) {
+  .equipment-details-stats {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .equipment-details-stat--wide {
+    grid-column: 1 / -1;
+  }
+
+  .equipment-details-header {
+    padding: 18px 16px 16px;
+  }
+
+  .equipment-details-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 13px;
+  }
+
+  .equipment-details-heading h2 {
+    font-size: 20px;
+  }
+
+  .equipment-details-body {
+    padding: 16px;
+  }
+
+  .equipment-details-footer {
+    padding: 14px 16px;
+  }
+
+  .equipment-details-footer > .btn,
+  .equipment-details-actions,
+  .equipment-details-actions .btn {
+    width: 100%;
+  }
+
+  .equipment-details-actions {
+    flex-direction: column-reverse;
+  }
+}
+
+@media (max-width: 560px) {
+  .equipment-details-modal {
+    max-height: 94vh;
+    border-radius: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .equipment-icon-action,
+  .equipment-table tbody tr.equipment-row,
+  .equipment-details-modal,
+  .equipment-details-confirm {
+    transition: none;
+    animation: none;
+  }
+}

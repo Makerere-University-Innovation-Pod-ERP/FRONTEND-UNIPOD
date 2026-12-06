@@ -185,15 +185,6 @@ export const backendApi = {
       `/cases/${encodeURIComponent(id)}/transitions/allowed`,
       { token, signal },
     ),
-  completeFactFinding: (
-    token,
-    id,
-    body,
-  ) => request(`/cases/${encodeURIComponent(id)}/fact-finding/complete`, { token, body }),
-  factFinding: (token, id, signal) =>
-    request(`/cases/${encodeURIComponent(id)}/fact-finding`, { token, signal }),
-  saveFactFinding: (token, id, body) =>
-    request(`/cases/${encodeURIComponent(id)}/fact-finding`, { token, method: 'PUT', body }),
   /** body: { guidanceNote, dueDate, requestedChanges, version }, version is the case's own version. */
   createRefinementRequest: (token, id, body) =>
     request(`/cases/${encodeURIComponent(id)}/refinement-requests`, { token, body, method: 'POST' }),
@@ -203,6 +194,8 @@ export const backendApi = {
   },
   myImprovement: (token, id, signal) =>
     request(`/cases/${encodeURIComponent(id)}/my-improvement`, { token, signal }),
+  replySubmission: (token, id, body) =>
+    request(`/submissions/${encodeURIComponent(id)}/reply`, { token, body }),
   submitImprovedVersion: (token, id, body) =>
     request(`/cases/${encodeURIComponent(id)}/improved-version`, { token, body }),
   reviewersPanel: (token, id, signal) =>

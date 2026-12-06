@@ -3,12 +3,13 @@ import { Link, useParams } from 'react-router-dom';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowLeft, ClipboardCheck, MessageSquare, Send, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, ClipboardCheck, Eye, MessageSquare, Send, TriangleAlert } from 'lucide-react';
 import {
   useAddComment, useAskForMissingInfo, useDepartments, useForwardBrief, useReceptionBrief,
 } from '@/hooks/useReception';
 import { formatDate, formatStage } from '@/lib/presentation';
 import { ErrorBanner, Loading, ReceptionHero } from './shared';
+import { DocumentPreviewDialog } from './DocumentPreviewDialog';
 import './reception.css';
 import { categoryLabel, useSignOutOn401 } from './helpers';
 
@@ -70,20 +71,24 @@ export function BriefCheckPage({ token, onUnauthorized }) {
             )}
           />
           <div className="brief-check">
-            <BriefDetails brief={brief} />
+            <BriefDetails token={token} brief={brief} onUnauthorized={onUnauthorized} />
             {brief.openRequest && <OpenRequestNotice request={brief.openRequest} />}
-            {brief.stage === 'SUBMITTED' ? (
-              <>
-                <ForwardPanel token={token} brief={brief} onUnauthorized={onUnauthorized} />
-                <MissingInfoPanel token={token} brief={brief} onUnauthorized={onUnauthorized} />
-              </>
-            ) : (
-              <section className="live-panel brief-check-card brief-check-full brief-check-left" role="status">
-                <p>This brief has left reception{brief.forwardedTo ? ` and was forwarded to ${brief.forwardedTo}` : ''}.</p>
-              </section>
-            )}
-            <CommentPanel token={token} brief={brief} onUnauthorized={onUnauthorized} />
-            <HistoryPanel history={brief.history} />
+            <div className="brief-check-main">
+              {brief.stage === 'SUBMITTED' ? (
+                <>
+                  <ForwardPanel token={token} brief={brief} onUnauthorized={onUnauthorized} />
+                  <MissingInfoPanel token={token} brief={brief} onUnauthorized={onUnauthorized} />
+                </>
+              ) : (
+                <section className="live-panel brief-check-card brief-check-left" role="status">
+                  <p>This brief has left reception{brief.forwardedTo ? ` and was forwarded to ${brief.forwardedTo}` : ''}.</p>
+                </section>
+              )}
+            </div>
+            <aside className="brief-check-aside" aria-label="Notes and history">
+              <CommentPanel token={token} brief={brief} onUnauthorized={onUnauthorized} />
+              <HistoryPanel history={brief.history} />
+            </aside>
           </div>
         </>
       )}
@@ -92,7 +97,9 @@ export function BriefCheckPage({ token, onUnauthorized }) {
 }
 
 /** Read-only: the receptionist can see the submitter's content but never edit it. */
-function BriefDetails({ brief }) {
+function BriefDetails({ token, brief, onUnauthorized }) {
+  const [previewDocument, setPreviewDocument] = useState(null);
+
   return (
     <section className="live-panel brief-check-card brief-check-full" aria-labelledby="brief-details-heading">
       <div className="live-panel-heading"><div><p className="eyebrow">READ ONLY</p><h2 id="brief-details-heading">Brief details</h2></div></div>
@@ -116,11 +123,33 @@ function BriefDetails({ brief }) {
       <ul className="brief-check-docs">
         {brief.documents.map((document) => (
           <li key={document.id} className={document.status === 'MISSING' ? 'is-missing' : 'is-attached'}>
-            <span className="brief-check-doc-name">{document.name}</span>
-            <b className="brief-check-pill">{document.status === 'MISSING' ? 'Missing' : 'Attached'}</b>
+            {document.status === 'MISSING' ? (
+              <>
+                <span className="brief-check-doc-name">{document.name}</span>
+                <b className="brief-check-pill">Missing</b>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="brief-check-doc-open"
+                onClick={() => setPreviewDocument(document)}
+                aria-label={`Preview ${document.name}`}
+              >
+                <span className="brief-check-doc-name">{document.name}</span>
+                <span className="brief-check-doc-hint" aria-hidden="true"><Eye size={13} />Preview</span>
+                <b className="brief-check-pill">Attached</b>
+              </button>
+            )}
           </li>
         ))}
       </ul>
+      <DocumentPreviewDialog
+        token={token}
+        briefId={brief.id}
+        document={previewDocument}
+        onClose={() => setPreviewDocument(null)}
+        onUnauthorized={onUnauthorized}
+      />
     </section>
   );
 }
@@ -128,7 +157,7 @@ function BriefDetails({ brief }) {
 function OpenRequestNotice({ request }) {
   return (
     <section className="live-panel brief-check-card brief-check-full brief-check-notice" aria-label="Open request to the submitter">
-      <p className="brief-check-notice-title"><TriangleAlert size={15} /> <b>Waiting on the submitter</b> — due {formatDate(request.dueDate)}</p>
+      <p className="brief-check-notice-title"><TriangleAlert size={15} /> <b>Waiting on the submitter</b> {request.dueDate ? `— due ${formatDate(request.dueDate)}` : '— no due date set'}</p>
       <ul className="brief-check-notice-items">{request.items.map((item) => <li key={item}>{item}</li>)}</ul>
       {request.note && <p className="brief-check-notice-note">{request.note}</p>}
       <small>Asked by {request.requestedBy} on {formatDate(request.requestedAt)}</small>

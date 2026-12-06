@@ -3,7 +3,6 @@ export const SUBMISSION_INTAKE_ROLES = [
   'ROLE_ADMINISTRATOR',
   'ROLE_INNOVATION_COORDINATOR',
   'ROLE_RECEPTIONIST',
-  'ROLE_FACT_FINDING_OFFICER',
 ];
 export const SUBMISSION_CREATION_ROLES = [
   ...SUBMISSION_INTAKE_ROLES,
@@ -19,7 +18,6 @@ export function getRoleLandingPath(roles) {
   if (roles.includes('ROLE_TELECOMS_DOMAIN_OWNER')) return '/telecoms/requests';
   if (roles.includes('ROLE_SUBMITTER')) return '/my-submissions';
   if (roles.includes('ROLE_RECEPTIONIST')) return '/reception/home';
-  if (roles.includes('ROLE_FACT_FINDING_OFFICER')) return '/fact-finding/queue';
   if (roles.includes('ROLE_REVIEWER')) return '/reviewer/workspace';
   if (roles.includes('ROLE_INNOVATION_COORDINATOR')) return '/coordinator';
   if (roles.includes('ROLE_FINANCE_OFFICER')) return '/finance/overview';

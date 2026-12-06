@@ -17,6 +17,22 @@ const milestoneSchema = z.object({
   amount: z.number().nullish(),
 });
 
+const milestonePaymentDatesSchema = z.preprocess(
+  (value) => {
+    if (value == null) return [];
+    if (Array.isArray(value)) return value;
+    if (
+      typeof value === 'object' &&
+      ['label', 'date', 'amount'].some((key) => Object.prototype.hasOwnProperty.call(value, key))
+    ) {
+      return [value];
+    }
+    if (typeof value === 'object') return [JSON.stringify(value)];
+    return value;
+  },
+  z.array(z.union([milestoneSchema, z.string()])),
+);
+
 export const eventContractSchema = z.object({
   id: z.string(),
   code: z.string(),
@@ -26,7 +42,7 @@ export const eventContractSchema = z.object({
   venue: z.string().nullish(),
   agreedPrice: z.number(),
   currency: z.string().default('UGX'),
-  milestonePaymentDates: z.array(z.union([milestoneSchema, z.string()])).nullish().transform((value) => value ?? []),
+  milestonePaymentDates: milestonePaymentDatesSchema,
   signedContractDocId: z.string().nullish(),
   assignedStaff: z.array(z.unknown()).nullish().transform((value) => (value ?? []).map(String)),
   status: z.enum(CONTRACT_STATUSES),

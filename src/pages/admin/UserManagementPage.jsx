@@ -57,7 +57,6 @@ const FALLBACK_ROLES = [
   { id: 'DEPARTMENT_HEAD', name: 'Department Head' },
   { id: 'FINANCE_OFFICER', name: 'Finance Officer' },
   { id: 'RECEPTIONIST', name: 'Receptionist' },
-  { id: 'FACT_FINDING_OFFICER', name: 'Fact-finding Officer' },
   { id: 'REVIEWER', name: 'Reviewer' },
   { id: 'SECTOR_OFFICER', name: 'Sector Officer' },
   { id: 'IP_LIAISON', name: 'IP Liaison' },

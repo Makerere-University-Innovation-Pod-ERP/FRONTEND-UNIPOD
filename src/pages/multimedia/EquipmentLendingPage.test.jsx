@@ -5,12 +5,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { EquipmentLendingPage } from './EquipmentLendingPage';
 
-function renderPage() {
+const MANAGER_ROLES = ['ROLE_DEPARTMENT_COORDINATOR'];
+
+function renderPage(roles = MANAGER_ROLES) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <EquipmentLendingPage token="test-token" />
+        <EquipmentLendingPage token="test-token" roles={roles} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -97,5 +99,16 @@ describe('EquipmentLendingPage', () => {
     expect(await screen.findByRole('dialog', { name: /request equipment loan/i })).toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog', { name: /request equipment loan/i })).not.toBeInTheDocument();
+  });
+
+  it('hides loan request and approval controls from multimedia officers', async () => {
+    renderPage(['ROLE_MULTIMEDIA_OFFICER']);
+
+    expect(await screen.findByTestId('loan-row-bk-2')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /request equipment loan/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^approve$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /mark returned/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/awaiting manager review/i)).toBeInTheDocument();
+    expect(screen.getByText(/handled by coordinators and administrators/i)).toBeInTheDocument();
   });
 });

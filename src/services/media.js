@@ -96,6 +96,21 @@ export const mediaApi = {
     return mediaRequestSchema.parse(data);
   },
 
+  async getStudios(token, signal) {
+    const data = await request('/operations/media/requests/studios', { token, signal });
+    return z.array(z.object({ id: z.string(), name: z.string() })).parse(data);
+  },
+
+  async updateRequestDetails(id, details, token, signal) {
+    const data = await request(`/operations/media/requests/${encodeURIComponent(id)}/details`, {
+      token,
+      signal,
+      method: 'PATCH',
+      body: details,
+    });
+    return mediaRequestSchema.parse(data);
+  },
+
   async cancelRequest(id, token, signal) {
     await request(`/operations/media/requests/${encodeURIComponent(id)}`, {
       token,

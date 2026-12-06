@@ -95,6 +95,10 @@ describe('MySubmissionsPage account capabilities', () => {
     expect(screen.getByText('2', { selector: 'strong' })).toBeInTheDocument();
     expect(screen.getByText('briefs in your workspace')).toBeInTheDocument();
     expect(screen.getByText('Maternal Health Follow-up Platform')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View brief: Maternal Health Follow-up Platform' }))
+      .toHaveAttribute('href', '/submissions/IH-26029');
+    expect(screen.getByRole('link', { name: 'Waiting on you — respond' }))
+      .toHaveAttribute('href', '/submissions/IH-26029/respond');
     expect(screen.queryByRole('tablist', { name: 'My submissions sections' })).not.toBeInTheDocument();
 
     await user.type(screen.getByRole('searchbox', { name: 'Search submissions' }), 'STU-2026-001');
@@ -104,38 +108,37 @@ describe('MySubmissionsPage account capabilities', () => {
 
   });
 
-  it('deletes a draft only after confirmation and removes it from the list', async () => {
+  it('confirms and deletes an owned draft from the table', async () => {
     const user = userEvent.setup();
+    const draft = {
+      id: 'draft-1',
+      title: 'Unfinished solar dryer',
+      category: 'general',
+      stage: 'DRAFT',
+      receivedAt: null,
+      updatedAt: '2026-10-17',
+    };
     const deleteDraft = vi.spyOn(backendApi, 'deleteSubmissionDraft').mockResolvedValue(undefined);
     renderPage(
       { message: 'You can manage your briefs.', modules: [] },
-      {
-        items: [{
-          id: 'IH-26040',
-          code: null,
-          title: 'Solar Cold Storage',
-          category: 'general',
-          stage: 'DRAFT',
-          receivedAt: null,
-          updatedAt: '2026-10-17',
-        }],
-        page: 0,
-        size: 25,
-        totalElements: 1,
-        totalPages: 1,
-      },
+      { items: [draft], page: 0, size: 25, totalElements: 1, totalPages: 1 },
     );
 
-    await user.click(await screen.findByRole('button', { name: 'Delete draft: Solar Cold Storage' }));
+    expect(await screen.findByRole('link', { name: 'View brief: Unfinished solar dryer' }))
+      .toHaveAttribute('href', '/submissions/draft-1');
+    await user.click(screen.getByRole('button', { name: 'Delete draft: Unfinished solar dryer' }));
 
-    expect(screen.getByRole('group', { name: /delete draft solar cold storage/i })).toBeInTheDocument();
-    expect(deleteDraft).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('alertdialog');
+    expect(within(dialog).getByRole('heading', { name: 'Delete this draft?' })).toBeInTheDocument();
+    expect(within(dialog).getByText(/permanently deleted/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/submitted briefs cannot be deleted/i)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Delete draft' }));
 
-    expect(deleteDraft).toHaveBeenCalledWith('test-token', 'IH-26040');
-    expect(await screen.findByRole('status')).toHaveTextContent('Draft "Solar Cold Storage" was deleted.');
-    expect(screen.queryByText('Solar Cold Storage')).not.toBeInTheDocument();
+    expect(deleteDraft).toHaveBeenCalledWith('test-token', 'draft-1');
+    expect(await screen.findByRole('status')).toHaveTextContent('Draft "Unfinished solar dryer" was deleted.');
+    expect(await screen.findByText('No submissions yet')).toBeInTheDocument();
+    expect(screen.getByText('0', { selector: 'strong' })).toBeInTheDocument();
   });
 
   it('keeps the draft and shows the backend reason when deletion is refused', async () => {
@@ -163,9 +166,11 @@ describe('MySubmissionsPage account capabilities', () => {
     );
 
     await user.click(await screen.findByRole('button', { name: 'Delete draft: Draft that moved on' }));
-    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    const dialog = screen.getByRole('alertdialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Delete draft' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Only a draft submission can be deleted.');
-    expect(screen.getByText('Draft that moved on')).toBeInTheDocument();
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Only a draft submission can be deleted.');
+    // The open modal hides the table from the accessibility tree; the draft row must still be there.
+    expect(screen.getByRole('link', { name: 'View brief: Draft that moved on', hidden: true })).toBeInTheDocument();
   });
 });

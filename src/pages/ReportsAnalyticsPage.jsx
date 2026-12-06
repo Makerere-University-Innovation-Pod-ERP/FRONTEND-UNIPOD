@@ -10,7 +10,6 @@ const STAGES = [
   ['SUBMITTED', 'Submitted'],
   ['AWAITING_INFORMATION', 'Awaiting Information'],
   ['FORWARDED', 'Forwarded'],
-  ['IN_FACT_FINDING', 'Fact-finding'],
   ['READY_FOR_REVIEW', 'Ready For Review'],
   ['IN_REVIEW', 'In Review'],
   ['IMPROVEMENT_REQUESTED', 'Improvement Requested'],

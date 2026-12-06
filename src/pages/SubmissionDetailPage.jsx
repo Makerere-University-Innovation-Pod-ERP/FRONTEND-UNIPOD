@@ -7,7 +7,7 @@ import { LoadingSkeleton } from '@/components/LoadingSkeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import './SubmissionDetailPage.css';
 
-const INTAKE_ROLES = ['ROLE_ADMINISTRATOR', 'ROLE_INNOVATION_COORDINATOR', 'ROLE_RECEPTIONIST', 'ROLE_FACT_FINDING_OFFICER'];
+const INTAKE_ROLES = ['ROLE_ADMINISTRATOR', 'ROLE_INNOVATION_COORDINATOR', 'ROLE_RECEPTIONIST'];
 const TRANSITION_ROLES = ['ROLE_ADMINISTRATOR', 'ROLE_INNOVATION_COORDINATOR'];
 
 export function SubmissionDetailPage({
@@ -34,8 +34,17 @@ export function SubmissionDetailPage({
   const canTransition = session.roles.some((role) => TRANSITION_ROLES.includes(role));
   const isReceptionist = session.roles.includes('ROLE_RECEPTIONIST');
   const isSubmitterViewer = session.roles.includes('ROLE_SUBMITTER');
-  const backHref = isSubmitterViewer ? '/my-submissions' : '/submissions';
-  const backLabel = isSubmitterViewer ? 'Back to my submissions' : 'Back to submissions';
+  const isTelecomsViewer = session.roles.includes('ROLE_TELECOMS_DOMAIN_OWNER');
+  const backHref = isSubmitterViewer
+    ? '/my-submissions'
+    : isTelecomsViewer
+      ? '/telecoms/board#forwarded-briefs'
+      : '/submissions';
+  const backLabel = isSubmitterViewer
+    ? 'Back to my submissions'
+    : isTelecomsViewer
+      ? 'Back to forwarded briefs'
+      : 'Back to submissions';
 
   const load = useCallback(async (signal) => {
     try {

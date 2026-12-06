@@ -102,4 +102,45 @@ describe('EquipmentListPage', () => {
     expect(await within(equipmentRow).findByText('Available')).toBeInTheDocument();
     expect(within(history).getByText('Replaced ballast.')).toBeInTheDocument();
   }, 15000);
+
+  it('opens a details window when a row is clicked and closes it with Escape', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByText('Canon EOS R6 Mirrorless Camera'));
+    const details = await screen.findByRole('dialog', { name: 'Canon EOS R6 Mirrorless Camera' });
+    expect(within(details).getByText('MM-CAM-001')).toBeInTheDocument();
+    expect(within(details).getByRole('region', { name: /equipment repair history/i })).toBeInTheDocument();
+    expect(within(details).getByRole('button', { name: /edit asset/i })).toBeInTheDocument();
+    expect(within(details).getByRole('button', { name: /delete asset/i })).toBeInTheDocument();
+    expect(within(details).getByRole('button', { name: /^close$/i })).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Canon EOS R6 Mirrorless Camera' })).not.toBeInTheDocument();
+  });
+
+  it('opens the details window from the keyboard', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const row = await screen.findByTestId('equipment-row-eq-1');
+    row.focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('dialog', { name: 'Canon EOS R6 Mirrorless Camera' })).toBeInTheDocument();
+  });
+
+  it('asks for confirmation inside the details window before deleting an asset', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const row = await screen.findByTestId('equipment-row-eq-1');
+    await user.click(within(row).getByRole('button', { name: /delete asset/i }));
+    const details = await screen.findByRole('dialog', { name: 'Canon EOS R6 Mirrorless Camera' });
+    const confirm = within(details).getByRole('group', { name: /confirm delete/i });
+    expect(confirm).toHaveTextContent(/this cannot be undone/i);
+
+    await user.click(within(confirm).getByRole('button', { name: /keep asset/i }));
+    expect(within(details).queryByRole('group', { name: /confirm delete/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId('equipment-row-eq-1')).toBeInTheDocument();
+  });
 });

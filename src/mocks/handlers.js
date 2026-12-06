@@ -39,7 +39,6 @@ import { cncState } from './cnc-state';
 
 const mockUsers = {
   'admin@unipod.test': { subject: 'Demo Administrator', roles: ['ROLE_ADMINISTRATOR'] },
-  'factfinding@unipod.test': { subject: 'Joseph Lwanga', roles: ['ROLE_FACT_FINDING_OFFICER'] },
   'reviewer@unipod.test': { subject: 'Dr. Miriam Nsubuga', roles: ['ROLE_REVIEWER'] },
   'submitter@unipod.test': { subject: 'brian.s', roles: ['ROLE_SUBMITTER'] },
   'textile@unipod.test': { subject: 'Faith Nabwire', roles: ['ROLE_TEXTILE_DOMAIN_OWNER'] },
@@ -234,7 +233,6 @@ function myReviewFor(id, review) {
   };
 }
 
-const factFindingChecks = new Map();
 const improvementRequestsBySubmission = new Map([
   ['IH-26029', {
     openRequest: {
@@ -291,30 +289,6 @@ function mockIdentity(request) {
 
 function findSubmissionItem(id) {
   return submissions.find((submission) => submission.id === id);
-}
-
-function factFindingResponse(submission, check) {
-  return {
-    briefId: submission.id,
-    briefTitle: submission.title,
-    trackingReference: submission.code,
-    briefType: submission.category.toUpperCase(),
-    round: 1,
-    officerId: check?.officerId ?? null,
-    titleClear: check?.titleClear ?? null,
-    titleNote: check?.titleNote ?? null,
-    purposeClear: check?.purposeClear ?? null,
-    purposeNote: check?.purposeNote ?? null,
-    evidenceEnough: check?.evidenceEnough ?? null,
-    evidenceNote: check?.evidenceNote ?? null,
-    relevantToHub: check?.relevantToHub ?? null,
-    relevantNote: check?.relevantNote ?? null,
-    missingItems: check?.missingItems ?? null,
-    result: check?.result ?? null,
-    completedAt: check?.completedAt ?? null,
-    state: check ? (check.completedAt ? 'COMPLETED' : 'DRAFT') : 'NOT_STARTED',
-    version: check?.version ?? null,
-  };
 }
 
 function myImprovementResponse(submission) {
@@ -503,7 +477,6 @@ const adminRoles = [
   { role: 'DEPARTMENT_COORDINATOR', staff: true },
   { role: 'DEPARTMENT_HEAD', staff: true },
   { role: 'RECEPTIONIST', staff: true },
-  { role: 'FACT_FINDING_OFFICER', staff: true },
   { role: 'REVIEWER', staff: true },
   { role: 'SECTOR_OFFICER', staff: true },
   { role: 'IP_LIAISON', staff: true },
@@ -519,7 +492,6 @@ let configurableRoles = [
   { id: 'DEPARTMENT_HEAD', name: 'Department Head', permissions: ['CASE_VIEW', 'CASE_DECIDE'], version: 1, editable: true },
   { id: 'DEPARTMENT_COORDINATOR', name: 'Department Coordinator', permissions: ['CASE_VIEW', 'CASE_FORWARD'], version: 1, editable: true },
   { id: 'INNOVATION_COORDINATOR', name: 'Innovation Coordinator', permissions: ['CASE_VIEW', 'CASE_FORWARD', 'CASE_REVIEW'], version: 1, editable: true },
-  { id: 'FACT_FINDING_OFFICER', name: 'Fact-finding Officer', permissions: ['CASE_VIEW'], version: 1, editable: true },
   { id: 'SECTOR_OFFICER', name: 'Sector Officer', permissions: ['CASE_VIEW', 'CASE_FORWARD'], version: 1, editable: true },
   { id: 'IP_LIAISON', name: 'IP Liaison', permissions: ['CASE_VIEW'], version: 1, editable: true },
   { id: 'SUBMITTER', name: 'Submitter', permissions: [], version: 1, editable: true },
@@ -533,7 +505,7 @@ export const handlers = [
     const rawEmail = (body.email || '').trim().toLowerCase();
     const account = (rawEmail && (mockUsers[rawEmail] ?? registeredMockUsers[rawEmail]))
       || mockUsers['telecoms@unipod.test']
-      || mockUsers['factfinding@unipod.test'];
+      || mockUsers['admin@unipod.test'];
     return HttpResponse.json({
       tokenType: 'Bearer',
       accessToken: makeMockToken(account.roles, account.subject, rawEmail),
@@ -572,13 +544,13 @@ export const handlers = [
     const byStage = {};
     for (const item of submissions) byStage[item.stage] = (byStage[item.stage] ?? 0) + 1;
     const needsAttention = submissions
-      .filter((item) => ['IN_FACT_FINDING', 'IMPROVEMENT_REQUESTED', 'SUBMITTED'].includes(item.stage))
+      .filter((item) => ['FORWARDED', 'IMPROVEMENT_REQUESTED', 'SUBMITTED'].includes(item.stage))
       .map((item) => ({
         id: item.id,
         code: item.code,
         title: item.title,
         stage: item.stage,
-        reason: item.stage === 'IMPROVEMENT_REQUESTED' ? 'Improvement requested' : item.stage === 'SUBMITTED' ? 'Not yet in fact-finding' : 'Fact-finding in progress',
+        reason: item.stage === 'IMPROVEMENT_REQUESTED' ? 'Improvement requested' : item.stage === 'SUBMITTED' ? 'Awaiting intake review' : 'Awaiting reviewer assignment',
         updatedAt: item.updatedAt,
       }));
     return HttpResponse.json({
@@ -1101,12 +1073,11 @@ export const handlers = [
     item.title = body.title ?? item.title;
     item.purpose = body.purpose ?? item.purpose;
     item.problemAddressed = body.problemAddressed ?? item.problemAddressed;
-    // RESUBMITTED is where an improved version lands; the coordinator then
-    // decides whether it resumes review or needs another improvement.
-    item.stage = 'RESUBMITTED';
+    item.lastReplyNote = body.note ?? null;
+    item.stage = item.stage === 'IMPROVEMENT_REQUESTED' ? 'RESUBMITTED' : 'SUBMITTED';
     item.updatedAt = new Date().toISOString().slice(0, 10);
     item.version += 1;
-    return HttpResponse.json(toCaseFile(item));
+    return HttpResponse.json(item);
   }),
 
   http.post(`${API_BASE_URL}/submissions/:id/register`, ({ params }) => {
@@ -1130,50 +1101,11 @@ export const handlers = [
     return HttpResponse.json(item);
   }),
 
-  http.get(`${API_BASE_URL}/cases/:id/fact-finding`, ({ params }) => {
-    const item = findSubmissionItem(params.id);
-    if (!item) return new HttpResponse(null, { status: 404 });
-    return HttpResponse.json(factFindingResponse(item, factFindingChecks.get(item.id)));
-  }),
-
-  http.put(`${API_BASE_URL}/cases/:id/fact-finding`, async ({ params, request }) => {
-    const item = findSubmissionItem(params.id);
-    if (!item) return new HttpResponse(null, { status: 404 });
-    if (!['FORWARDED', 'IN_FACT_FINDING'].includes(item.stage)) {
-      return HttpResponse.json({ detail: 'Fact-finding answers cannot be saved at this stage.' }, { status: 409 });
-    }
-    const body = await request.json();
-    const current = factFindingChecks.get(item.id);
-    if (current && body.version !== current.version) {
-      return HttpResponse.json({ detail: 'This fact-finding check was changed by another user.' }, { status: 409 });
-    }
-    if (!current && body.version != null) {
-      return HttpResponse.json({ detail: 'Version must not be supplied for a new check.' }, { status: 422 });
-    }
-    const check = {
-      ...current,
-      titleClear: body.titleClear ?? null,
-      titleNote: body.titleNote ?? null,
-      purposeClear: body.purposeClear ?? null,
-      purposeNote: body.purposeNote ?? null,
-      evidenceEnough: body.evidenceEnough ?? null,
-      evidenceNote: body.evidenceNote ?? null,
-      relevantToHub: body.relevantToHub ?? null,
-      relevantNote: body.relevantNote ?? null,
-      missingItems: body.missingItems ?? null,
-      version: current ? current.version + 1 : 0,
-      completedAt: null,
-      result: null,
-    };
-    factFindingChecks.set(item.id, check);
-    return HttpResponse.json(factFindingResponse(item, check));
-  }),
-
   http.post(`${API_BASE_URL}/cases/:id/refinement-requests`, async ({ params, request }) => {
     const item = findSubmissionItem(params.id);
     if (!item) return new HttpResponse(null, { status: 404 });
     const body = await request.json();
-    if (!['IN_FACT_FINDING', 'IMPROVEMENT_REQUESTED'].includes(item.stage)) {
+    if (!['FORWARDED', 'IN_FACT_FINDING', 'IMPROVEMENT_REQUESTED'].includes(item.stage)) {
       return HttpResponse.json(
         { detail: 'The case cannot be moved to Improvement Requested from its current stage.' },
         { status: 409 },
@@ -1207,11 +1139,11 @@ export const handlers = [
       id: item.version,
       briefId: item.id,
       cycle: 1,
-      source: 'FACT_FINDING_OFFICER',
+      source: 'COORDINATOR',
       guidanceNote: body.guidanceNote,
       dueDate: body.dueDate,
       status: 'OPEN',
-      requestedBy: 'fact-finder@unipod.test',
+      requestedBy: 'coordinator@unipod.test',
       requestedAt: new Date().toISOString(),
       respondedAt: null,
       requestedChanges,
@@ -1250,55 +1182,6 @@ export const handlers = [
       }],
     });
     return HttpResponse.json(item, { status: 201 });
-  }),
-
-  // Completing an open check moves the case to READY_FOR_REVIEW. Reviewers
-  // only receive it after the coordinator starts a review round.
-  http.post(`${API_BASE_URL}/cases/:id/fact-finding/complete`, async ({ params, request }) => {
-    const item = findSubmissionItem(params.id);
-    if (!item) return new HttpResponse(null, { status: 404 });
-    const body = await request.json().catch(() => ({}));
-    const check = factFindingChecks.get(item.id);
-    if (!check || body.version !== check.version) {
-      return HttpResponse.json({ code: 'STALE_VERSION', detail: 'This fact-finding check changed. Reload and try again.' }, { status: 409 });
-    }
-    if ([check.titleClear, check.purposeClear, check.evidenceEnough, check.relevantToHub].some((answer) => answer == null)) {
-      return HttpResponse.json({ detail: 'Answer all four questions before completing.' }, { status: 422 });
-    }
-    check.completedAt = new Date().toISOString();
-    check.result = 'READY_FOR_REVIEW';
-    check.version += 1;
-    item.stage = 'READY_FOR_REVIEW';
-    item.updatedAt = new Date().toISOString().slice(0, 10);
-    item.version += 1;
-    return HttpResponse.json(factFindingResponse(item, check));
-  }),
-
-  http.get(`${API_BASE_URL}/cases/:id/fact-finding`, ({ params }) => {
-    const item = findSubmissionItem(params.id);
-    if (!item) return new HttpResponse(null, { status: 404 });
-    return HttpResponse.json({
-      version: item.factFindingDraft?.version ?? null,
-      state: item.factFindingDraft ? 'DRAFT' : 'NOT_STARTED',
-    });
-  }),
-
-  http.put(`${API_BASE_URL}/cases/:id/fact-finding`, async ({ params, request }) => {
-    const item = findSubmissionItem(params.id);
-    if (!item) return new HttpResponse(null, { status: 404 });
-    const body = await request.json().catch(() => ({}));
-    if (item.factFindingDraft) {
-      if (body.version !== item.factFindingDraft.version) {
-        return HttpResponse.json(
-          { detail: 'This check was updated elsewhere. Reload and try again.' },
-          { status: 409 },
-        );
-      }
-      item.factFindingDraft = { ...item.factFindingDraft, answers: body };
-    } else {
-      item.factFindingDraft = { version: 1, answers: body };
-    }
-    return HttpResponse.json({ version: item.factFindingDraft.version, ...body });
   }),
 
   http.get(`${API_BASE_URL}/cases/:id/my-improvement`, ({ params }) => {
