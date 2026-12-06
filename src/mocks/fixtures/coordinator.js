@@ -267,7 +267,7 @@ export const coordinatorBriefs = {
     code: null,
     title: 'Community Waste-to-Energy Initiative',
     category: 'general',
-    stage: 'IN_FACT_FINDING',
+    stage: 'FORWARDED',
     summary: 'A collection route that turns market organic waste into usable local energy.',
     purpose: 'Reduce landfill waste and create local energy.',
     problemAddressed: 'Markets lack a reliable pathway for organic waste.',
@@ -462,7 +462,7 @@ export const suggestedChanges = [
 
 const pendingActionFor = (brief) => {
   switch (brief.stage) {
-    case 'IN_FACT_FINDING':
+    case 'FORWARDED':
       return 'Assign reviewers';
     case 'IN_REVIEW':
       // An empty panel means a new version is waiting to be assigned out,

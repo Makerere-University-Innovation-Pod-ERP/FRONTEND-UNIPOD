@@ -90,6 +90,9 @@ function downloadBlob(file, filename) {
  * Allows viewing authorised service rates, reviewing invoice payment evidence,
  * verifying client bank payments, and issuing official gated receipts.
  */
+const METRIC_ICONS = { Receipt, Clock, CheckCircle, FileText, AlertCircle, DollarSign };
+const METRIC_TONES = ['green', 'amber', 'blue', 'rose'];
+
 export function PriceListsInvoicesPage({ token, onUnauthorized }) {
   const [searchParams] = useSearchParams();
   const { data: overview, isLoading, error, refetch, isFetching } = useInvoicesOverview(token);
@@ -409,68 +412,15 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
       {/* Finance summary metrics */}
       {overview ? (
       <>
-      <section id="finance-summary-metrics" aria-label="Finance Summary Metrics" className="invoices-overview-grid">
-        {metrics.map((card) => {
-          const isBurgundy = card.variant === 'burgundy';
-          const isForest = card.variant === 'forest';
-          const cardClass = isBurgundy
-            ? 'overview-metric-card card-burgundy'
-            : isForest
-            ? 'overview-metric-card card-forest'
-            : 'overview-metric-card card-default';
-          const labelColor = isBurgundy || isForest ? '#ffffff' : '#6b7280';
-          const valueColor = isBurgundy || isForest ? '#ffffff' : '#111827';
-
+      <section id="finance-summary-metrics" aria-label="Finance Summary Metrics" className="invoices-overview-grid invoices-stats">
+        {metrics.map((card, index) => {
+          const Icon = METRIC_ICONS[card.icon] ?? Receipt;
           return (
-            <div key={card.id} className={cardClass} style={{ minHeight: '130px' }}>
-              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-                <span
-                  style={{
-                    fontSize: '10px',
-                    fontWeight: 700,
-                    letterSpacing: '0.06em',
-                    color: labelColor,
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  {card.label}
-                </span>
-
-                <div
-                  style={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: '50%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    background: isBurgundy ? 'rgba(255, 255, 255, 0.12)' : 'var(--green-bg)',
-                    color: isBurgundy ? '#ffffff' : 'var(--green)',
-                  }}
-                >
-                  {card.icon === 'Receipt' && <Receipt size={15} />}
-                  {card.icon === 'Clock' && <Clock size={15} />}
-                  {card.icon === 'CheckCircle' && <CheckCircle size={15} />}
-                  {card.icon === 'FileText' && <FileText size={15} />}
-                  {card.icon === 'AlertCircle' && <AlertCircle size={15} />}
-                  {card.icon === 'DollarSign' && <DollarSign size={15} />}
-                </div>
-              </div>
-
-              <div style={{ marginTop: '16px' }}>
-                <span
-                  style={{
-                    fontSize: '34px',
-                    fontWeight: 700,
-                    lineHeight: 1,
-                    letterSpacing: '-0.02em',
-                    color: valueColor,
-                  }}
-                >
-                  {card.value}
-                </span>
-              </div>
-            </div>
+            <article key={card.id} className={`invoices-stat is-${METRIC_TONES[index % METRIC_TONES.length]}`}>
+              <span className="invoices-stat__icon" aria-hidden="true"><Icon size={20} /></span>
+              <p>{card.label}</p>
+              <strong>{card.value}</strong>
+            </article>
           );
         })}
       </section>
@@ -478,80 +428,34 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
       {/* Row 2: Authorised price list & Invoices & payment verification */}
       <section aria-label="Price Lists and Invoices Management" className="invoices-bottom-grid">
         {/* Left: Authorised price list */}
-        <div id="finance-price-list" className="invoices-panel-card">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', margin: '0 0 16px 0' }}>
-            <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--ink)', margin: 0 }}>
-              Authorised price list
-            </h2>
+        <div id="finance-price-list" className="invoices-panel-card rates-card">
+          <div className="rates-head">
+            <div>
+              <h2>Authorised price list</h2>
+              <p>{priceList.length} published {priceList.length === 1 ? 'rate' : 'rates'}</p>
+            </div>
             <button
               type="button"
-              className="btn btn-outline"
+              className="rates-add"
+              aria-haspopup="dialog"
               onClick={() => {
                 setPriceFormError('');
-                setShowPriceForm((current) => !current);
+                setShowPriceForm(true);
               }}
             >
-              <Plus size={14} />{showPriceForm ? 'Close form' : 'Add rate'}
+              <Plus size={15} aria-hidden="true" />Add rate
             </button>
           </div>
 
-          {showPriceForm && (
-            <form onSubmit={handleCreatePriceItem} style={{ display: 'grid', gap: '8px', marginBottom: '16px' }}>
-              <label style={{ fontSize: '12px', color: 'var(--muted)' }}>
-                Department
-                <select required value={priceForm.departmentId} onChange={setPriceField('departmentId')} style={{ width: '100%', marginTop: '4px', padding: '7px 8px' }}>
-                  <option value="">Select department</option>
-                  {departments.map((department) => (
-                    <option key={department.id} value={department.id}>{department.name}</option>
-                  ))}
-                </select>
-              </label>
-              <label style={{ fontSize: '12px', color: 'var(--muted)' }}>
-                Service
-                <input required maxLength={200} value={priceForm.service} onChange={setPriceField('service')} style={{ width: '100%', marginTop: '4px', padding: '7px 8px' }} />
-              </label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                <label style={{ fontSize: '12px', color: 'var(--muted)' }}>
-                  Billing unit
-                  <select value={priceForm.unit} onChange={setPriceField('unit')} style={{ width: '100%', marginTop: '4px', padding: '7px 8px' }}>
-                    {PRICE_UNIT_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                  </select>
-                </label>
-                <label style={{ fontSize: '12px', color: 'var(--muted)' }}>
-                  Price (UGX)
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    required
-                    value={priceForm.priceUgx}
-                    onChange={setPriceField('priceUgx')}
-                    style={{ width: '100%', marginTop: '4px', padding: '7px 8px' }}
-                  />
-                </label>
-              </div>
-              <label style={{ fontSize: '12px', color: 'var(--muted)' }}>
-                Effective from <span style={{ color: 'var(--muted)' }}>Optional</span>
-                <input type="date" value={priceForm.effectiveFrom} onChange={setPriceField('effectiveFrom')} style={{ width: '100%', marginTop: '4px', padding: '7px 8px' }} />
-              </label>
-              {priceFormError && <p className="tx-field-error" role="alert">{priceFormError}</p>}
-              <button type="submit" className="btn btn-primary" disabled={createPriceItemMutation.isPending}>
-                {createPriceItemMutation.isPending ? 'Publishing…' : 'Publish rate'}
-              </button>
-            </form>
-          )}
-
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <div className="rates-list">
             {priceList.length === 0 ? (
-              <div style={{ color: 'var(--muted)', fontSize: '12px', padding: '8px 0' }}>
-                No authorised price list is currently published.
-              </div>
+              <div className="rates-empty">No authorised price list is currently published.</div>
             ) : (
               priceList.map((item) => (
                 <button
                   type="button"
                   key={item.id}
-                  className="price-list-row"
+                  className="price-list-row rates-row"
                   onClick={(event) => {
                     priceItemTriggerRef.current = event.currentTarget;
                     setPriceActionError('');
@@ -560,25 +464,79 @@ export function PriceListsInvoicesPage({ token, onUnauthorized }) {
                   aria-label={`View details for ${item.service}, ${item.rate}, ${item.unit}`}
                   title="Click to view rate breakdown"
                 >
-                  <div style={{ fontSize: '13px', color: 'var(--ink)', fontWeight: 500 }}>
-                    {item.service}
-                  </div>
-                  <div
-                    style={{
-                      fontSize: '13px',
-                      fontFamily: 'monospace',
-                      fontWeight: 600,
-                      color: 'var(--ink-soft)',
-                      letterSpacing: '-0.01em',
-                    }}
-                  >
-                    {item.rate}
-                  </div>
+                  <span className="rates-row__icon" aria-hidden="true"><DollarSign size={16} /></span>
+                  <span className="rates-row__copy">
+                    <b>{item.service}</b>
+                    <small>{item.unit}</small>
+                  </span>
+                  <span className="rates-row__price">{item.rate}</span>
                 </button>
               ))
             )}
           </div>
         </div>
+
+        {showPriceForm && (
+          <div className="rate-overlay" onClick={() => setShowPriceForm(false)}>
+            <div
+              className="rate-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="rate-modal-title"
+              onClick={(event) => event.stopPropagation()}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') setShowPriceForm(false);
+              }}
+            >
+              <header>
+                <span aria-hidden="true"><DollarSign size={22} /></span>
+                <div>
+                  <h3 id="rate-modal-title">Add a rate</h3>
+                  <p>Publish a service charge that departments can quote.</p>
+                </div>
+                <button type="button" aria-label="Close add rate" onClick={() => setShowPriceForm(false)}>
+                  <X size={17} />
+                </button>
+              </header>
+              <form onSubmit={handleCreatePriceItem}>
+                <label className="is-wide">
+                  Department
+                  <select required autoFocus value={priceForm.departmentId} onChange={setPriceField('departmentId')}>
+                    <option value="">Select department</option>
+                    {departments.map((department) => (
+                      <option key={department.id} value={department.id}>{department.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="is-wide">
+                  Service
+                  <input required maxLength={200} placeholder="e.g. Photography session" value={priceForm.service} onChange={setPriceField('service')} />
+                </label>
+                <label>
+                  Billing unit
+                  <select value={priceForm.unit} onChange={setPriceField('unit')}>
+                    {PRICE_UNIT_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  </select>
+                </label>
+                <label>
+                  Price (UGX)
+                  <input type="number" min="0" step="1" required placeholder="0 = free" value={priceForm.priceUgx} onChange={setPriceField('priceUgx')} />
+                </label>
+                <label className="is-wide">
+                  <span>Effective from <small>Optional</small></span>
+                  <input type="date" value={priceForm.effectiveFrom} onChange={setPriceField('effectiveFrom')} />
+                </label>
+                {priceFormError && <p className="rate-modal__error is-wide" role="alert">{priceFormError}</p>}
+                <footer className="is-wide">
+                  <button type="button" className="rate-modal__cancel" onClick={() => setShowPriceForm(false)}>Cancel</button>
+                  <button type="submit" className="rates-add" disabled={createPriceItemMutation.isPending}>
+                    {createPriceItemMutation.isPending ? 'Publishing…' : 'Publish rate'}
+                  </button>
+                </footer>
+              </form>
+            </div>
+          </div>
+        )}
 
         {/* Right: Invoices & payment verification */}
         <div id="finance-invoice-queue" className="invoices-panel-card">

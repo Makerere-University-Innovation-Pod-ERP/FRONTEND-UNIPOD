@@ -10,6 +10,8 @@ const documentSchema = z.object({
   id: z.string(),
   name: z.string(),
   status: z.enum(['ATTACHED', 'MISSING']),
+  contentType: z.string().nullable().optional(),
+  originalFilename: z.string().nullable().optional(),
 });
 
 const checklistItemSchema = z.object({
@@ -30,7 +32,8 @@ const historyEntrySchema = z.object({
 const openRequestSchema = z.object({
   items: z.array(z.string()),
   note: z.string(),
-  dueDate: z.string(),
+  // Older requests were recorded without a due date.
+  dueDate: z.string().nullable(),
   requestedAt: z.string(),
   requestedBy: z.string(),
 });

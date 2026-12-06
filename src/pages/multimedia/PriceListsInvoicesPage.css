@@ -342,3 +342,337 @@
     transition: none;
   }
 }
+
+/* ── Stat cards ── */
+.invoices-page .invoices-stat {
+  --tone: var(--green);
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  min-height: 130px;
+  overflow: hidden;
+  padding: 22px;
+  border: 1px solid var(--border-soft);
+  border-radius: 20px;
+  background:
+    radial-gradient(90% 130% at 100% 0%, color-mix(in srgb, var(--tone) 14%, transparent), transparent 62%),
+    var(--surface);
+  box-shadow: 0 14px 32px -20px color-mix(in srgb, var(--ink) 30%, transparent);
+}
+
+.invoices-page .invoices-stat.is-amber { --tone: var(--amber); }
+.invoices-page .invoices-stat.is-blue { --tone: var(--blue); }
+.invoices-page .invoices-stat.is-rose { --tone: var(--rose); }
+
+.invoices-page .invoices-stat::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--tone);
+  content: '';
+}
+
+.invoices-page .invoices-stat__icon {
+  display: grid;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--tone) 14%, var(--surface));
+  color: var(--tone);
+}
+
+.invoices-page .invoices-stat p {
+  grid-column: 1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.invoices-page .invoices-stat strong {
+  grid-column: 1;
+  margin-top: 14px;
+  color: var(--ink);
+  font: 650 36px/1 var(--font-serif);
+}
+
+/* ── Authorised price list ── */
+.invoices-page .rates-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.invoices-page .rates-head h2 {
+  margin: 0;
+  color: var(--ink);
+  font: 650 18px/1.25 var(--font-serif);
+}
+
+.invoices-page .rates-head p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.invoices-page .rates-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 0 18px;
+  border: 1.5px solid var(--green);
+  border-radius: 12px;
+  background: var(--green);
+  color: var(--surface);
+  font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.invoices-page .rates-add:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.invoices-page .rates-add:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.invoices-page .rates-list {
+  display: grid;
+  gap: 8px;
+}
+
+.invoices-page .price-list-row.rates-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+}
+
+.invoices-page .price-list-row.rates-row:hover {
+  border-color: var(--green);
+  background: color-mix(in srgb, var(--green) 7%, var(--surface));
+}
+
+.invoices-page .rates-row__icon {
+  display: grid;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--green-bg);
+  color: var(--green);
+}
+
+.invoices-page .rates-row__copy {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.invoices-page .rates-row__copy b {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.invoices-page .rates-row__copy small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.invoices-page .rates-row__price {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: 700 12px var(--font-mono);
+  white-space: nowrap;
+}
+
+.invoices-page .rates-empty {
+  padding: 24px 16px;
+  border: 1.5px dashed var(--border);
+  border-radius: 14px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+/* ── Add rate window ── */
+.invoices-page .rate-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgb(0 0 0 / .55);
+  backdrop-filter: blur(6px);
+}
+
+.invoices-page .rate-modal {
+  width: 100%;
+  max-width: 560px;
+  max-height: 92vh;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: 0 30px 70px -20px rgb(0 0 0 / .5);
+}
+
+.invoices-page .rate-modal header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--green-bg);
+}
+
+.invoices-page .rate-modal header > span {
+  display: grid;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--green);
+  color: var(--surface);
+}
+
+.invoices-page .rate-modal header > div {
+  flex: 1;
+}
+
+.invoices-page .rate-modal h3 {
+  margin: 0;
+  color: var(--ink);
+  font: 650 21px/1.2 var(--font-serif);
+}
+
+.invoices-page .rate-modal header p {
+  margin: 4px 0 0;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.invoices-page .rate-modal header button {
+  display: grid;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.invoices-page .rate-modal form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding: 22px 24px;
+}
+
+.invoices-page .rate-modal .is-wide {
+  grid-column: 1 / -1;
+}
+
+.invoices-page .rate-modal label {
+  display: grid;
+  gap: 7px;
+  color: var(--ink-soft);
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.invoices-page .rate-modal label small {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.invoices-page .rate-modal input,
+.invoices-page .rate-modal select {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 13px;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 45%, var(--surface));
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.invoices-page .rate-modal input:focus,
+.invoices-page .rate-modal select:focus {
+  border-color: var(--green);
+  outline: none;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--green) 22%, transparent);
+}
+
+.invoices-page .rate-modal__error {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--rose-bg);
+  color: var(--rose);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.invoices-page .rate-modal footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.invoices-page .rate-modal__cancel {
+  min-height: 42px;
+  padding: 0 18px;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 45%, var(--surface));
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.invoices-page .rate-modal button:focus-visible,
+.invoices-page .rates-add:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--green) 55%, transparent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 520px) {
+  .invoices-page .rate-modal form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { Toaster } from '@/components/ui/sonner';
+import { API_BASE_URL } from '@/services/api-client';
+import { server } from '@/mocks/server';
 import {
   resetNotificationMocks,
   resetSubmitterBookingMocks,
@@ -77,13 +80,81 @@ describe('Submitter section pages', () => {
       '/submissions/new?category=service_request',
     );
     expect(await screen.findByText('SRV-2026-001')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Laser cutting' })).toBeInTheDocument();
-    expect(screen.getByText('In Progress')).toBeInTheDocument();
+    const requestRow = screen.getByRole('row', { name: /SRV-2026-001/ });
+    expect(within(requestRow).getByText('Laser cutting')).toBeInTheDocument();
+    expect(within(requestRow).getByText('In Progress')).toBeInTheDocument();
+    expect(within(requestRow).getByRole('button', { name: 'View SRV-2026-001: Laser cutting' })).toBeInTheDocument();
     expect(screen.queryByText('Maternal Health Follow-up Platform')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'View request' })).toHaveAttribute('href', '/submissions/IH-26032');
 
     await user.type(screen.getByRole('searchbox', { name: 'Search service requests' }), 'not found');
     expect(await screen.findByRole('heading', { name: 'No matching service requests' })).toBeInTheDocument();
+  });
+
+  it('filters requests and opens the detail dialog from the row and View button', async () => {
+    const user = userEvent.setup();
+    const items = [
+      {
+        id: 'service-pending',
+        code: 'SRV-2026-002',
+        category: 'service_request',
+        title: 'Print display stands',
+        serviceRequested: '3D printing',
+        serviceRequester: 'STUDENT',
+        department: 'CNC & Carpentry',
+        expectedResult: 'Six assembled display stands.',
+        stage: 'SUBMITTED',
+        createdAt: '2026-11-03',
+        updatedAt: '2026-11-04',
+      },
+      {
+        id: 'service-active',
+        code: 'SRV-2026-003',
+        category: 'service_request',
+        title: 'Cut acrylic panels',
+        serviceRequested: 'Laser cutting',
+        serviceRequester: 'STUDENT',
+        department: 'CNC & Carpentry',
+        purpose: 'Prepare prototype panels.',
+        expectedResult: 'Acrylic panels ready for assembly.',
+        stage: 'IN_PROGRESS',
+        createdAt: '2026-11-02',
+        updatedAt: '2026-11-05',
+      },
+    ];
+    server.use(
+      http.get(`${API_BASE_URL}/me/submissions`, () => HttpResponse.json({
+        items,
+        page: 0,
+        size: 25,
+        totalElements: items.length,
+        totalPages: 1,
+      })),
+    );
+    renderPage(SubmitterServiceRequestsPage);
+
+    expect(await screen.findByRole('row', { name: /SRV-2026-002/ })).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /SRV-2026-003/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Awaiting assessment' }));
+    expect(screen.getByRole('row', { name: /SRV-2026-002/ })).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /SRV-2026-003/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'In progress' }));
+    expect(screen.getByRole('row', { name: /SRV-2026-003/ })).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /SRV-2026-002/ })).not.toBeInTheDocument();
+
+    const activeRow = screen.getByRole('row', { name: /SRV-2026-003/ });
+    await user.click(activeRow);
+    const rowDialog = await screen.findByRole('dialog', { name: 'Laser cutting' });
+    expect(within(rowDialog).getByText('Acrylic panels ready for assembly.')).toBeInTheDocument();
+    expect(within(rowDialog).getByRole('link', { name: 'Open full request' })).toHaveAttribute(
+      'href',
+      '/submissions/service-active',
+    );
+    await user.click(within(rowDialog).getByRole('button', { name: 'Close' }));
+
+    await user.click(within(activeRow).getByRole('button', { name: 'View SRV-2026-003: Laser cutting' }));
+    expect(await screen.findByRole('dialog', { name: 'Laser cutting' })).toBeInTheDocument();
   });
 
   it('loads booking details in a dismissible dialog', async () => {

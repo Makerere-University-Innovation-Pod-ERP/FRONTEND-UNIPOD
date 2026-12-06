@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeftRight, BellRing, Camera, LoaderCircle, MapPin, Pencil, Plus, Search, Sparkles, Trash2, TriangleAlert, Wrench, X } from 'lucide-react';
+import { ArrowLeftRight, BellRing, Boxes, Camera, Eye, LoaderCircle, MapPin, Pencil, Plus, Search, Sparkles, StickyNote, Tag, Trash2, TriangleAlert, Wrench, X } from 'lucide-react';
 import {
   useCreateEquipment,
   useDeleteEquipment,
@@ -61,7 +61,7 @@ function RepairReport({ report, equipmentId, canManage, onUpdate, pending }) {
   }
 
   return (
-    <article className="live-panel" aria-label={`Fault reported ${formatDate(report.reportedAt)}`}>
+    <article className="live-panel equipment-repair-card" aria-label={`Fault reported ${formatDate(report.reportedAt)}`}>
       <div className="live-page-heading">
         <div>
           <h3 className="tx-panel-title">{report.repairStatus.replaceAll('_', ' ')}</h3>
@@ -135,8 +135,14 @@ export function EquipmentListPage({ token, roles = [] }) {
   const [equipmentForm, setEquipmentForm] = useState(null);
   const [equipmentFormError, setEquipmentFormError] = useState('');
   const [assetFailure, setAssetFailure] = useState(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [scrollToHistory, setScrollToHistory] = useState(false);
   const faultReportCloseRef = useRef(null);
   const equipmentFormCloseRef = useRef(null);
+  const detailsRef = useRef(null);
+  const detailsCloseRef = useRef(null);
+  const detailsHistoryRef = useRef(null);
+  const detailsTriggerRef = useRef(null);
   const items = equipmentQuery.data ?? [];
   const availableUnits = items.reduce((total, item) => total + item.availableQuantity, 0);
   const totalUnits = items.reduce((total, item) => total + item.totalQuantity, 0);
@@ -148,6 +154,10 @@ export function EquipmentListPage({ token, roles = [] }) {
     return matchesState && matchesSearch;
   });
   const canManageRepairs = roles.some((role) => REPAIR_MANAGER_ROLES.includes(role));
+  const selectedItem = items.find((item) => item.id === selectedEquipmentId) ?? null;
+  // The details window steps aside while a fault report or edit form is open,
+  // and comes back when that form closes.
+  const showDetails = Boolean(selectedItem) && !faultReportEquipmentId && !equipmentForm;
 
   useEffect(() => {
     if (!faultReportEquipmentId) return undefined;
@@ -182,6 +192,70 @@ export function EquipmentListPage({ token, roles = [] }) {
       if (previouslyFocused instanceof HTMLElement) previouslyFocused.focus();
     };
   }, [equipmentForm]);
+
+  useEffect(() => {
+    if (!showDetails) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    detailsCloseRef.current?.focus();
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        closeDetails();
+        return;
+      }
+      if (event.key !== 'Tab' || !detailsRef.current) return;
+      const focusable = [...detailsRef.current.querySelectorAll(
+        'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )];
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', onKeyDown);
+    };
+    // closeDetails only touches state setters and refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showDetails]);
+
+  useEffect(() => {
+    if (!showDetails || !scrollToHistory) return;
+    detailsHistoryRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    setScrollToHistory(false);
+  }, [showDetails, scrollToHistory, faultHistoryQuery.isLoading]);
+
+  function openDetails(item, { history = false, confirmDelete = false, trigger = null } = {}) {
+    detailsTriggerRef.current = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    setAssetFailure(null);
+    setRepairFailure(null);
+    setConfirmingDelete(confirmDelete);
+    setScrollToHistory(history);
+    setSelectedEquipmentId(item.id);
+  }
+
+  function closeDetails() {
+    setSelectedEquipmentId(null);
+    setConfirmingDelete(false);
+    const trigger = detailsTriggerRef.current;
+    detailsTriggerRef.current = null;
+    if (trigger && document.contains(trigger)) window.requestAnimationFrame(() => trigger.focus());
+  }
+
+  function startFaultReport(item) {
+    setFaultReportNotice('');
+    setFaultReportFailure(null);
+    setFaultDescription('');
+    setFaultReportEquipmentId(item.id);
+  }
 
   function openCreateEquipment() {
     setEquipmentFormError('');
@@ -239,11 +313,10 @@ export function EquipmentListPage({ token, roles = [] }) {
   }
 
   async function removeEquipment(item) {
-    if (!window.confirm(`Delete ${item.name} (${item.assetTag})? This cannot be undone.`)) return;
     setAssetFailure(null);
     try {
       await deleteEquipment.mutateAsync(item.id);
-      if (selectedEquipmentId === item.id) setSelectedEquipmentId(null);
+      if (selectedEquipmentId === item.id) closeDetails();
     } catch (reason) {
       setAssetFailure(reason);
     }
@@ -315,7 +388,7 @@ export function EquipmentListPage({ token, roles = [] }) {
       </section>
 
       <ErrorBanner
-        error={equipmentQuery.error || faultHistoryQuery.error || repairFailure || updateRepair.error || assetFailure || (!faultReportEquipmentId && faultReportFailure)}
+        error={equipmentQuery.error || (!showDetails && (assetFailure || (!faultReportEquipmentId && faultReportFailure)))}
         fallback="Could not load or update equipment."
       />
       {faultReportNotice && (
@@ -392,6 +465,20 @@ export function EquipmentListPage({ token, roles = [] }) {
                   return (
                     <tr
                       key={item.id}
+                      className="equipment-row"
+                      tabIndex={0}
+                      title={`Open details for ${item.name}`}
+                      onClick={(event) => {
+                        if (event.target.closest('button, a, input, select, textarea')) return;
+                        openDetails(item, { trigger: event.currentTarget });
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.target !== event.currentTarget) return;
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          openDetails(item, { trigger: event.currentTarget });
+                        }
+                      }}
                       data-testid={`equipment-row-${item.id}`}
                       data-notification-target={item.id === linkedEquipmentId ? 'true' : undefined}
                       style={item.id === linkedEquipmentId ? { background: '#fff8e6', outline: '2px solid #d59b3d', outlineOffset: '-2px' } : undefined}
@@ -415,41 +502,64 @@ export function EquipmentListPage({ token, roles = [] }) {
                       <td><span className="equipment-location"><MapPin size={13} aria-hidden="true" />{item.location || 'Not set'}</span></td>
                       <td className="equipment-note" title={item.note || undefined}>{item.note || '—'}</td>
                       <td className="equipment-actions">
-                        {item.state === 'FAULTY' && (
-                          <div><span className="tx-status tx-danger"><i aria-hidden="true" />Fault reported</span></div>
-                        )}
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-outline"
-                          aria-expanded={selectedEquipmentId === item.id}
-                          onClick={() => setSelectedEquipmentId((current) => current === item.id ? null : item.id)}
-                        >
-                          <Wrench size={13} />Repair history
-                        </button>
-                        {item.state !== 'FAULTY' && (
+                        <div className="equipment-row-actions">
+                          {item.state === 'FAULTY' && (
+                            <span className="equipment-fault-chip"><TriangleAlert size={12} aria-hidden="true" />Fault reported</span>
+                          )}
                           <button
                             type="button"
-                            className="tx-link-button equipment-report-fault-button"
-                            onClick={() => {
-                              setFaultReportNotice('');
-                              setFaultReportFailure(null);
-                              setFaultDescription('');
-                              setFaultReportEquipmentId(item.id);
-                            }}
+                            className="equipment-icon-action"
+                            aria-label="View details"
+                            title="View details"
+                            onClick={(event) => openDetails(item, { trigger: event.currentTarget })}
                           >
-                            <TriangleAlert size={13} />Report fault
+                            <Eye size={15} aria-hidden="true" />
                           </button>
-                        )}
-                        {canManageRepairs && (
-                          <>
-                            <button type="button" className="btn btn-sm btn-outline" onClick={() => openEditEquipment(item)}>
-                              <Pencil size={13} />Edit asset
+                          <button
+                            type="button"
+                            className="equipment-icon-action"
+                            aria-label="Repair history"
+                            title="Repair history"
+                            aria-expanded={showDetails && selectedEquipmentId === item.id}
+                            onClick={(event) => openDetails(item, { history: true, trigger: event.currentTarget })}
+                          >
+                            <Wrench size={15} aria-hidden="true" />
+                          </button>
+                          {item.state !== 'FAULTY' && (
+                            <button
+                              type="button"
+                              className="equipment-icon-action is-warning equipment-report-fault-button"
+                              aria-label="Report fault"
+                              title="Report fault"
+                              onClick={() => startFaultReport(item)}
+                            >
+                              <TriangleAlert size={15} aria-hidden="true" />
                             </button>
-                            <button type="button" className="tx-link-button" onClick={() => removeEquipment(item)} disabled={deleteEquipment.isPending}>
-                              <Trash2 size={13} />Delete asset
-                            </button>
-                          </>
-                        )}
+                          )}
+                          {canManageRepairs && (
+                            <>
+                              <button
+                                type="button"
+                                className="equipment-icon-action"
+                                aria-label="Edit asset"
+                                title="Edit asset"
+                                onClick={() => openEditEquipment(item)}
+                              >
+                                <Pencil size={15} aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                className="equipment-icon-action is-danger"
+                                aria-label="Delete asset"
+                                title="Delete asset"
+                                onClick={(event) => openDetails(item, { confirmDelete: true, trigger: event.currentTarget })}
+                                disabled={deleteEquipment.isPending}
+                              >
+                                <Trash2 size={15} aria-hidden="true" />
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -465,33 +575,152 @@ export function EquipmentListPage({ token, roles = [] }) {
         </section>
       )}
 
-      {selectedEquipmentId && (
-        <section className="live-panel" aria-label="Equipment repair history">
-          <div className="live-page-heading">
-            <div>
-              <p className="eyebrow">EQUIPMENT · REPAIRS</p>
-              <h2>{items.find((item) => item.id === selectedEquipmentId)?.name ?? 'Repair history'}</h2>
-            </div>
-            <button type="button" className="btn btn-outline" onClick={() => setSelectedEquipmentId(null)}>Close history</button>
-          </div>
-          {faultHistoryQuery.isLoading ? <Loading label="Loading repair history…" /> : null}
-          {!faultHistoryQuery.isLoading && (faultHistoryQuery.data?.length ?? 0) === 0 && (
-            <p>No faults have been reported for this equipment.</p>
-          )}
-          <div className="tx-stack">
-            {(faultHistoryQuery.data ?? []).map((report) => (
-              <RepairReport
-                key={report.id}
-                report={report}
-                equipmentId={selectedEquipmentId}
-                canManage={canManageRepairs}
-                onUpdate={updateRepairRecord}
-                pending={updateRepair.isPending}
+      {showDetails && (
+        <div
+          className="equipment-fault-modal-overlay equipment-details-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="equipment-details-title"
+          onClick={closeDetails}
+        >
+          <section ref={detailsRef} className="equipment-details-modal" onClick={(event) => event.stopPropagation()}>
+            <header className="equipment-details-header">
+              <span className="equipment-details-icon" aria-hidden="true"><Camera size={22} strokeWidth={1.7} /></span>
+              <div className="equipment-details-heading">
+                <p className="eyebrow">EQUIPMENT · DETAILS</p>
+                <h2 id="equipment-details-title">{selectedItem.name}</h2>
+                <div className="equipment-details-tags">
+                  <span className="equipment-asset-tag">{selectedItem.assetTag}</span>
+                  {selectedItem.category && <span className="equipment-details-category">{selectedItem.category}</span>}
+                  <EquipmentStateBadge state={selectedItem.state} />
+                </div>
+              </div>
+              <button
+                ref={detailsCloseRef}
+                type="button"
+                className="equipment-fault-modal-close"
+                aria-label="Close equipment details"
+                onClick={closeDetails}
+              >
+                <X size={17} />
+              </button>
+            </header>
+
+            <div className="equipment-details-body">
+              <ErrorBanner
+                error={faultHistoryQuery.error || repairFailure || assetFailure}
+                fallback="Could not load or update this equipment."
               />
-            ))}
-          </div>
-          {!canManageRepairs && <p className="field-note">Repair assignment and status updates are available to Multimedia officers, coordinators, and administrators.</p>}
-        </section>
+
+              {selectedItem.state === 'FAULTY' && (
+                <div className="equipment-details-alert" role="note">
+                  <TriangleAlert size={17} aria-hidden="true" />
+                  <div>
+                    <b>Out of circulation</b>
+                    <span>A fault is open on this item, so it cannot be loaned until the repair is resolved.</span>
+                  </div>
+                </div>
+              )}
+
+              <div className="equipment-details-stats">
+                <div className="equipment-details-stat equipment-details-stat--wide">
+                  <span className="equipment-details-stat-label"><Boxes size={13} aria-hidden="true" />Availability</span>
+                  <strong>
+                    {selectedItem.availableQuantity}
+                    <small> of {selectedItem.totalQuantity} units ready</small>
+                  </strong>
+                  <div className="equipment-availability-track" aria-hidden="true">
+                    <span style={{ width: `${selectedItem.totalQuantity > 0 ? Math.round((selectedItem.availableQuantity / selectedItem.totalQuantity) * 100) : 0}%` }} />
+                  </div>
+                </div>
+                <div className="equipment-details-stat">
+                  <span className="equipment-details-stat-label"><MapPin size={13} aria-hidden="true" />Location</span>
+                  <p>{selectedItem.location || 'Not set'}</p>
+                </div>
+                <div className="equipment-details-stat">
+                  <span className="equipment-details-stat-label"><Tag size={13} aria-hidden="true" />Category</span>
+                  <p>{selectedItem.category || 'Not set'}</p>
+                </div>
+              </div>
+
+              <div className="equipment-details-note">
+                <span className="equipment-details-stat-label"><StickyNote size={13} aria-hidden="true" />Note</span>
+                <p>{selectedItem.note || 'No note recorded for this asset.'}</p>
+              </div>
+
+              <section
+                ref={detailsHistoryRef}
+                className="equipment-details-history"
+                aria-label="Equipment repair history"
+              >
+                <div className="equipment-details-section-heading">
+                  <h3><Wrench size={15} aria-hidden="true" />Repair history</h3>
+                  {!faultHistoryQuery.isLoading && (
+                    <span className="equipment-details-count">{faultHistoryQuery.data?.length ?? 0}</span>
+                  )}
+                </div>
+                {faultHistoryQuery.isLoading ? <Loading label="Loading repair history…" /> : null}
+                {!faultHistoryQuery.isLoading && (faultHistoryQuery.data?.length ?? 0) === 0 && (
+                  <p className="equipment-details-empty">No faults have been reported for this equipment.</p>
+                )}
+                <div className="tx-stack">
+                  {(faultHistoryQuery.data ?? []).map((report) => (
+                    <RepairReport
+                      key={report.id}
+                      report={report}
+                      equipmentId={selectedItem.id}
+                      canManage={canManageRepairs}
+                      onUpdate={updateRepairRecord}
+                      pending={updateRepair.isPending}
+                    />
+                  ))}
+                </div>
+                {!canManageRepairs && <p className="field-note">Repair assignment and status updates are available to Multimedia officers, coordinators, and administrators.</p>}
+              </section>
+            </div>
+
+            <footer className="equipment-details-footer">
+              {confirmingDelete ? (
+                <div className="equipment-details-confirm" role="group" aria-label="Confirm delete">
+                  <p>
+                    <Trash2 size={15} aria-hidden="true" />
+                    <span>Delete <b>{selectedItem.name}</b> ({selectedItem.assetTag})? This cannot be undone.</span>
+                  </p>
+                  <div className="equipment-details-actions">
+                    <button type="button" className="btn btn-outline" onClick={() => setConfirmingDelete(false)} disabled={deleteEquipment.isPending}>
+                      Keep asset
+                    </button>
+                    <button type="button" className="btn equipment-danger-button" onClick={() => void removeEquipment(selectedItem)} disabled={deleteEquipment.isPending}>
+                      {deleteEquipment.isPending ? <LoaderCircle size={14} className="spin" /> : <Trash2 size={14} />}
+                      {deleteEquipment.isPending ? 'Deleting…' : 'Delete asset'}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <button type="button" className="btn btn-outline" onClick={closeDetails}>Close</button>
+                  <div className="equipment-details-actions">
+                    {selectedItem.state !== 'FAULTY' && (
+                      <button type="button" className="btn equipment-warning-button" onClick={() => startFaultReport(selectedItem)}>
+                        <TriangleAlert size={14} />Report fault
+                      </button>
+                    )}
+                    {canManageRepairs && (
+                      <>
+                        <button type="button" className="btn btn-outline equipment-danger-outline" onClick={() => setConfirmingDelete(true)}>
+                          <Trash2 size={14} />Delete asset
+                        </button>
+                        <button type="button" className="btn btn-primary" onClick={() => openEditEquipment(selectedItem)}>
+                          <Pencil size={14} />Edit asset
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </>
+              )}
+            </footer>
+          </section>
+        </div>
       )}
 
       {faultReportEquipmentId && (

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BackendWorkspace } from '@/components/BackendWorkspace';
+import { AccessRestricted } from '@/components/AccessRestricted';
 import {
   clearSession,
   canCreateSubmission,
@@ -12,7 +13,6 @@ import {
 } from '@/lib/auth';
 import {
   COORDINATOR_ONLY_REASON,
-  isFactFindingOfficer,
   isFinanceOfficer,
   isMultimediaOfficer,
   isReceptionist,
@@ -47,9 +47,6 @@ import {
   SubmitterServiceRequestsPage,
 } from '@/pages/SubmitterSectionPage';
 import { SubmitterMediaDeliveryPage } from '@/pages/SubmitterMediaDeliveryPage';
-import { FactFindingOverview } from '@/pages/fact-finding/FactFindingOverview';
-import { FactFindingWorkspace } from '@/pages/fact-finding/FactFindingWorkspace';
-import { FactFindingCaseFile } from '@/pages/fact-finding/FactFindingCaseFile';
 import { ReviewerOverview } from '@/pages/reviewer/ReviewerOverview';
 import { ReviewerWorkspace } from '@/pages/reviewer/ReviewerWorkspace';
 import { CoordinatorBriefPage } from '@/pages/coordinator/CoordinatorBriefPage';
@@ -129,7 +126,6 @@ const TRAINING_READ_ROLES = new Set([
   'ROLE_DEPARTMENT_COORDINATOR',
   'ROLE_INNOVATION_COORDINATOR',
   'ROLE_RECEPTIONIST',
-  'ROLE_FACT_FINDING_OFFICER',
   'ROLE_REVIEWER',
   'ROLE_SECTOR_OFFICER',
   'ROLE_IP_LIAISON',
@@ -151,17 +147,12 @@ function OtherModulePage({ title }) {
   );
 }
 
-function AccessRestricted({ label }) {
-  return <div className="live-panel not-found-live"><p className="eyebrow">ACCESS RESTRICTED</p><h1>{label}</h1></div>;
-}
-
 function AuthenticatedApp({
   session,
   health,
   onLogout,
 }) {
   const browserPush = useBrowserPushNotifications(session.accessToken, onLogout);
-  const canFactFind = isFactFindingOfficer(session.roles);
   const canReview = isReviewer(session.roles);
   const canCoordinate = isInnovationCoordinator(session.roles);
   const canTextile = isTextileDomainOwner(session.roles);
@@ -177,7 +168,6 @@ function AuthenticatedApp({
     'ROLE_DEPARTMENT_COORDINATOR',
     'ROLE_INNOVATION_COORDINATOR',
     'ROLE_RECEPTIONIST',
-    'ROLE_FACT_FINDING_OFFICER',
     'ROLE_REVIEWER',
     'ROLE_SECTOR_OFFICER',
     'ROLE_IP_LIAISON',
@@ -189,7 +179,6 @@ function AuthenticatedApp({
     'ROLE_DEPARTMENT_COORDINATOR',
     'ROLE_INNOVATION_COORDINATOR',
     'ROLE_RECEPTIONIST',
-    'ROLE_FACT_FINDING_OFFICER',
     'ROLE_REVIEWER',
     'ROLE_SECTOR_OFFICER',
     'ROLE_IP_LIAISON',
@@ -256,6 +245,14 @@ function AuthenticatedApp({
               <Route path="/telecoms/requests/new" element={telecoms(NewRequestPage)} />
               <Route path="/telecoms/review" element={telecoms(RequestReviewPage)} />
               <Route path="/telecoms/board" element={telecoms(RequestBoardPage)} />
+              <Route
+                path="/submissions/:id"
+                element={
+                  canTelecoms
+                    ? <SubmissionDetailPage session={session} onUnauthorized={onLogout} />
+                    : <AccessRestricted label="Telecoms case access is required." />
+                }
+              />
               <Route path="/telecoms/requests" element={telecoms(RequestsIndexPage)} />
               <Route path="/telecoms/requests/:id" element={telecoms(RequestPage)} />
               <Route path="/telecoms/lab-booking" element={telecoms(LabBookingPage)} />
@@ -328,11 +325,6 @@ function AuthenticatedApp({
           <Route path="/reception/missing-documents" element={reception(MissingDocumentsPage)} />
           <Route path="/reception/walk-in" element={reception(WalkInSubmissionPage)} />
           <Route path="/reception/walk-in/confirmation" element={canReception ? <WalkInSubmittedPage staffName={session.subject} /> : <AccessRestricted label="The Reception screens are only available to reception staff." />} />
-          <Route path="/fact-finding" element={canFactFind ? <FactFindingOverview token={session.accessToken} onUnauthorized={onLogout} /> : <AccessRestricted label="Fact-finding is only available to fact-finding officers." />} />
-          <Route path="/fact-finding/queue" element={canFactFind ? <FactFindingWorkspace token={session.accessToken} onUnauthorized={onLogout} /> : <AccessRestricted label="Fact-finding is only available to fact-finding officers." />} />
-          <Route path="/fact-finding/cases/:id" element={canFactFind ? <FactFindingCaseFile token={session.accessToken} onUnauthorized={onLogout} /> : <AccessRestricted label="Fact-finding is only available to fact-finding officers." />} />
-          <Route path="/fact-finding/department" element={<AccessRestricted label="Department responses are not available yet." />} />
-          <Route path="/fact-finding/department/:id" element={<AccessRestricted label="Department responses are not available yet." />} />
           <Route path="/reviewer" element={canReview ? <ReviewerOverview token={session.accessToken} onUnauthorized={onLogout} /> : <AccessRestricted label="The reviewer workspace is only available to reviewers." />} />
           <Route path="/reviewer/workspace" element={canReview ? <ReviewerWorkspace token={session.accessToken} onUnauthorized={onLogout} /> : <AccessRestricted label="The reviewer workspace is only available to reviewers." />} />
           <Route path="/coordinator" element={canCoordinate ? <CoordinatorBriefPage token={session.accessToken} onUnauthorized={onLogout} /> : <AccessRestricted label={COORDINATOR_ONLY_REASON} />} />

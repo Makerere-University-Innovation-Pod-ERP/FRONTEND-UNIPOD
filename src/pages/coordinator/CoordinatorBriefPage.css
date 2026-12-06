@@ -50,25 +50,38 @@
 }
 
 /* ── Layout ── */
-.coordinator-brief-page .queue-grid {
-  gap: 22px;
+.coordinator-brief-page.is-detail {
+  max-width: 980px;
 }
 
-.coordinator-brief-page .queue-grid > section {
-  position: sticky;
-  top: 16px;
-  padding: 14px;
+.coordinator-brief-page .coordinator-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  margin-bottom: 14px;
+  padding: 0 16px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--cb-accent);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.coordinator-brief-page .coordinator-back-link:hover {
+  border-color: color-mix(in srgb, var(--cb-accent) 40%, var(--border-soft));
+  background: color-mix(in srgb, var(--cb-accent) 6%, var(--surface));
+}
+
+.coordinator-brief-page .coordinator-table-card {
+  padding: 16px;
   border: 1px solid var(--border-soft);
   border-radius: var(--cb-radius);
-  background: color-mix(in srgb, var(--surface-raised) 55%, var(--surface));
+  background: var(--surface);
   box-shadow: var(--cb-shadow);
   animation: cb-rise .45s var(--cb-ease) both;
-}
-
-@media (max-width: 1024px) {
-  .coordinator-brief-page .queue-grid > section {
-    position: static;
-  }
 }
 
 /* ── Filters: segmented control ── */
@@ -120,83 +133,176 @@
   }
 }
 
-/* ── Queue rows ── */
-.coordinator-brief-page .queue-list {
-  gap: 10px;
+.coordinator-brief-page .coordinator-queue-filters {
+  display: inline-grid;
+  max-width: 100%;
 }
 
-.coordinator-brief-page .coordinator-queue-row {
-  gap: 6px;
-  padding: 14px 16px 14px 20px;
+.coordinator-brief-page .coordinator-filter-count {
+  display: inline-block;
+  min-width: 20px;
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font-size: 10px;
+}
+
+/* ── Brief table ── */
+.coordinator-brief-page .coordinator-table-scroll {
+  overflow-x: auto;
   border: 1px solid var(--border-soft);
-  border-radius: 16px;
-  background: var(--surface);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent);
-  outline: none;
-  transition: transform .22s var(--cb-ease), box-shadow .22s ease, border-color .18s ease,
-    background-color .18s ease;
+  border-radius: 14px;
 }
 
-.coordinator-brief-page .coordinator-queue-row:hover {
-  transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--cb-accent) 35%, var(--border-soft));
-  background: var(--surface);
-  box-shadow: var(--cb-shadow-hover);
+.coordinator-brief-page .coordinator-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
 }
 
-.coordinator-brief-page .coordinator-queue-row.active {
-  border-color: color-mix(in srgb, var(--cb-accent) 45%, var(--border-soft));
-  background:
-    linear-gradient(100deg, color-mix(in srgb, var(--cb-accent) 9%, var(--surface)), var(--surface) 70%);
-  outline: none;
-  box-shadow: 0 14px 28px -16px color-mix(in srgb, var(--cb-accent) 55%, transparent);
+.coordinator-brief-page .coordinator-table th {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-soft);
+  background: color-mix(in srgb, var(--surface-raised) 70%, var(--surface));
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
-.coordinator-brief-page .coordinator-queue-row[aria-current='page']::before {
-  inset-block: 12px;
-  inset-inline-start: 0;
-  width: 4px;
-  border-radius: 0 4px 4px 0;
-  background: linear-gradient(180deg, var(--cb-accent), var(--forest-dim));
+.coordinator-brief-page .coordinator-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.5;
+  vertical-align: middle;
 }
 
-.coordinator-brief-page .coordinator-queue-row:focus-visible {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cb-accent) 30%, transparent);
+.coordinator-brief-page .coordinator-table tbody tr {
+  cursor: pointer;
+  transition: background-color .18s ease;
 }
 
-.coordinator-brief-page .coordinator-queue-row b {
+.coordinator-brief-page .coordinator-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.coordinator-brief-page .coordinator-table tbody tr:hover,
+.coordinator-brief-page .coordinator-table tbody tr:focus-within {
+  background: color-mix(in srgb, var(--cb-accent) 6%, var(--surface));
+}
+
+.coordinator-brief-page .coordinator-cell-brief b {
+  display: block;
   color: var(--ink);
   font-size: 13px;
-  font-weight: 700;
-  line-height: 1.35;
 }
 
-.coordinator-brief-page .coordinator-queue-row small {
+.coordinator-brief-page .coordinator-cell-brief small {
   color: var(--muted);
   font-size: 11px;
-  line-height: 1.4;
 }
 
-.coordinator-brief-page .coordinator-queue-row .queue-reason {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  width: fit-content;
-  margin-top: 4px;
-  padding: 3px 9px;
+.coordinator-brief-page .coordinator-cell-date {
+  white-space: nowrap;
+}
+
+.coordinator-brief-page .coordinator-cell-action {
+  width: 1%;
+  text-align: right;
+}
+
+.coordinator-brief-page .coordinator-stage {
+  display: inline-block;
+  padding: 4px 11px;
   border-radius: 999px;
+  background: color-mix(in srgb, var(--cb-accent) 10%, var(--surface));
+  color: var(--cb-accent);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.coordinator-brief-page .coordinator-stage[data-stage='FORWARDED'],
+.coordinator-brief-page .coordinator-stage[data-stage='READY_FOR_REVIEW'],
+.coordinator-brief-page .coordinator-stage[data-stage='IMPROVEMENT_REQUESTED'] {
   background: var(--amber-bg);
   color: var(--amber);
-  font-size: 10px;
-  font-weight: 700;
 }
 
-.coordinator-brief-page .coordinator-queue-row .queue-reason::before {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-  content: '';
+.coordinator-brief-page .coordinator-view-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid color-mix(in srgb, var(--cb-accent) 35%, var(--border));
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--cb-accent);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.coordinator-brief-page .coordinator-view-button:hover {
+  border-color: var(--cb-accent);
+  background: var(--cb-accent);
+  color: var(--surface);
+}
+
+.coordinator-brief-page .coordinator-view-button:focus-visible,
+.coordinator-brief-page .coordinator-back-link:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--cb-accent) 25%, transparent);
+}
+
+.coordinator-brief-page .coordinator-visually-hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+/* Narrow screens: each row becomes a labelled card. */
+@media (max-width: 720px) {
+  .coordinator-brief-page .coordinator-table thead {
+    display: none;
+  }
+
+  .coordinator-brief-page .coordinator-table,
+  .coordinator-brief-page .coordinator-table tbody,
+  .coordinator-brief-page .coordinator-table tr,
+  .coordinator-brief-page .coordinator-table td {
+    display: block;
+    width: auto;
+  }
+
+  .coordinator-brief-page .coordinator-table tr {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .coordinator-brief-page .coordinator-table td {
+    padding: 5px 14px;
+    border: 0;
+    text-align: left;
+  }
+
+  .coordinator-brief-page .coordinator-table td[data-label]::before {
+    display: block;
+    color: var(--muted);
+    content: attr(data-label);
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+  }
 }
 
 /* empty states */
@@ -254,7 +360,7 @@
   white-space: nowrap;
 }
 
-.coordinator-brief-page .coordinator-brief-header h2 {
+.coordinator-brief-page .coordinator-brief-header h1 {
   margin: 12px 0 0;
   color: var(--ink);
   font: 650 26px/1.2 var(--font-serif);
@@ -796,7 +902,7 @@
     padding: 22px 16px 18px;
   }
 
-  .coordinator-brief-page .coordinator-brief-header h2 {
+  .coordinator-brief-page .coordinator-brief-header h1 {
     font-size: 21px;
   }
 
@@ -811,7 +917,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .coordinator-brief-page .queue-grid > section,
+  .coordinator-brief-page .coordinator-table-card,
   .coordinator-brief-page #coordinator-brief-panel > .live-panel,
   .coordinator-brief-page .api-error-banner,
   .coordinator-brief-page .coordinator-success {

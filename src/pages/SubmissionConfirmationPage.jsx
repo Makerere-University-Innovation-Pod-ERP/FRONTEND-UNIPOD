@@ -15,7 +15,6 @@ const INTAKE_ROLES = [
   'ROLE_ADMINISTRATOR',
   'ROLE_INNOVATION_COORDINATOR',
   'ROLE_RECEPTIONIST',
-  'ROLE_FACT_FINDING_OFFICER',
 ];
 
 export function SubmissionConfirmationPage({ token, roles, onUnauthorized }) {

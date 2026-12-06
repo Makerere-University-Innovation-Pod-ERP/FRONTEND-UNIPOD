@@ -231,3 +231,420 @@
   .my-submissions-page .my-submissions-access-trigger{padding:7px 8px;font-size:9px}
   .my-submissions-hero-copy{padding-inline:18px}
 }
+.my-submissions-page .my-submissions-table{min-width:830px}
+.my-submissions-page .my-submissions-table tbody tr{
+  transition:background-color .16s ease;
+}
+.my-submissions-page .my-submissions-table tbody tr:hover{
+  background:color-mix(in srgb,var(--mak-green-tint) 20%,var(--surface));
+}
+.my-submissions-page .my-submissions-table .case-title{
+  width:max-content;
+  max-width:min(360px,100%);
+  min-width:190px;
+  color:var(--ink);
+}
+.my-submissions-page .my-submissions-table .case-title b{
+  font-size:12px;
+  line-height:1.45;
+}
+.my-submissions-page .my-submissions-table .case-title:hover b{
+  color:var(--forest);
+}
+.my-submissions-page .my-submissions-table .case-title:focus-visible,
+.my-submissions-page .my-submissions-row-action:focus-visible{
+  outline:2px solid color-mix(in srgb,var(--forest) 60%,transparent);
+  outline-offset:3px;
+}
+.my-submissions-page .my-submissions-table td[data-label="Actions"]{
+  width:98px;
+}
+.my-submissions-actions{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:7px;
+}
+.my-submissions-row-action{
+  display:grid;
+  width:33px;
+  height:33px;
+  flex:none;
+  place-items:center;
+  padding:0;
+  border:1px solid var(--border);
+  border-radius:10px;
+  background:var(--surface);
+  color:var(--ink-soft);
+  text-decoration:none;
+  cursor:pointer;
+  transition:transform .16s ease,border-color .16s ease,background .16s ease,color .16s ease,box-shadow .16s ease;
+}
+.my-submissions-row-action:hover{
+  transform:translateY(-1px);
+  border-color:color-mix(in srgb,var(--forest) 34%,var(--border));
+  background:color-mix(in srgb,var(--mak-green-tint) 40%,var(--surface));
+  color:var(--forest);
+  box-shadow:0 4px 10px rgba(27,45,34,.08);
+}
+.my-submissions-row-action.is-destructive:hover{
+  border-color:color-mix(in srgb,var(--mak-red-600) 38%,var(--border));
+  background:color-mix(in srgb,var(--mak-red-tint) 65%,var(--surface));
+  color:var(--mak-red-700);
+}
+.my-submissions-delete-dialog{
+  width:calc(100% - 28px);
+  max-width:440px;
+  gap:19px;
+  padding:25px;
+  border:1px solid color-mix(in srgb,var(--mak-red-600) 19%,var(--border));
+  border-radius:21px;
+  background:var(--surface);
+  color:var(--ink);
+  box-shadow:0 28px 80px rgba(16,24,18,.28);
+}
+.my-submissions-delete-dialog-header{gap:10px}
+.my-submissions-delete-dialog-icon{
+  display:grid;
+  width:42px;
+  height:42px;
+  place-items:center;
+  border:1px solid color-mix(in srgb,var(--mak-red-600) 18%,var(--border));
+  border-radius:14px;
+  background:color-mix(in srgb,var(--mak-red-tint) 60%,var(--surface));
+  color:var(--mak-red-700);
+}
+.my-submissions-delete-dialog-title{
+  color:var(--ink);
+  font:650 21px/1.2 var(--font-serif);
+  letter-spacing:-.025em;
+}
+.my-submissions-delete-dialog-description{
+  color:var(--ink-soft);
+  font:11px/1.65 var(--font-sans);
+}
+.my-submissions-delete-dialog-description strong{
+  color:var(--ink);
+  font-weight:750;
+}
+.my-submissions-delete-dialog-error{
+  margin:0;
+  padding:10px 12px;
+  border:1px solid color-mix(in srgb,var(--mak-red-600) 22%,var(--border));
+  border-radius:10px;
+  background:color-mix(in srgb,var(--mak-red-tint) 45%,var(--surface));
+  color:var(--mak-red-700);
+  font-size:10px;
+  line-height:1.55;
+}
+.my-submissions-delete-dialog-footer{gap:9px}
+.my-submissions-delete-dialog-cancel,
+.my-submissions-delete-dialog-confirm{
+  min-height:40px;
+  justify-content:center;
+  border-radius:11px;
+  font-size:10px;
+  font-weight:750;
+}
+.my-submissions-delete-dialog-confirm{
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  padding:0 15px;
+  border:1px solid color-mix(in srgb,var(--mak-red-600) 24%,transparent);
+  background:var(--mak-red-700);
+  color:#fff;
+  cursor:pointer;
+  transition:background .15s ease,transform .15s ease;
+}
+.my-submissions-delete-dialog-confirm:hover:not(:disabled){
+  transform:translateY(-1px);
+  background:var(--mak-red-800);
+}
+.my-submissions-delete-dialog-confirm:disabled{opacity:.6;cursor:not-allowed}
+@media(max-width:560px){
+  .my-submissions-delete-dialog{gap:15px;padding:20px}
+  .my-submissions-delete-dialog-footer{flex-direction:column-reverse}
+  .my-submissions-delete-dialog-footer>*{width:100%;margin:0}
+}
+@media(max-width:380px){
+  .bottom-nav-shell .my-submissions-page .my-submissions-table td[colspan="6"]{
+    display:block;
+    padding:0;
+    text-align:center;
+  }
+  .bottom-nav-shell .my-submissions-page .my-submissions-table td[colspan="6"]::before{
+    content:none;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .my-submissions-page .my-submissions-table tbody tr,
+  .my-submissions-row-action,
+  .my-submissions-delete-dialog-confirm{transition:none}
+}
+
+/* Whole row opens the submission's detail page. */
+.my-submissions-page .my-submissions-table tbody tr.my-submissions-row-link{
+  cursor:pointer;
+}
+
+.my-submissions-page .my-submissions-panel{
+  overflow:hidden;
+  border:1px solid color-mix(in srgb,var(--mak-silver-300) 78%,transparent);
+  border-radius:21px;
+  background:var(--surface);
+  box-shadow:0 16px 42px color-mix(in srgb,var(--mak-black-900) 7%,transparent);
+}
+.my-submissions-page .my-submissions-toolbar{
+  gap:24px;
+  padding:22px 24px;
+  border-bottom:1px solid var(--mak-silver-100);
+  background:linear-gradient(180deg,var(--surface),color-mix(in srgb,var(--mak-silver-100) 44%,var(--surface)));
+}
+.my-submissions-page .my-submissions-heading-icon{
+  width:44px;
+  height:44px;
+  border:1px solid color-mix(in srgb,var(--mak-red-600) 16%,var(--mak-silver-300));
+  border-radius:14px;
+  background:color-mix(in srgb,var(--mak-red-tint) 78%,var(--surface));
+  color:var(--mak-red-700);
+}
+.my-submissions-page .my-submissions-table-heading h2{
+  font:650 20px/1.2 var(--font-serif);
+  letter-spacing:-.03em;
+}
+.my-submissions-page .my-submissions-table-heading p{
+  margin-top:5px;
+  color:var(--mak-silver-700);
+  font-size:10px;
+  line-height:1.55;
+}
+.my-submissions-page .my-submissions-search{
+  width:min(340px,100%);
+  height:43px;
+  border-color:var(--mak-silver-300);
+  border-radius:13px;
+  background:var(--surface);
+  box-shadow:0 2px 6px color-mix(in srgb,var(--mak-black-900) 4%,transparent);
+}
+.my-submissions-page .my-submissions-search:focus-within{
+  border-color:var(--mak-red-600);
+  box-shadow:var(--mak-focus-ring);
+}
+.my-submissions-page .my-submissions-search>svg{
+  flex:none;
+  color:var(--mak-silver-700);
+}
+.my-submissions-page .my-submissions-search input{
+  font-size:10px;
+}
+.my-submissions-page .my-submissions-table-wrap{
+  scrollbar-color:var(--mak-silver-500) transparent;
+  scrollbar-width:thin;
+}
+.my-submissions-page .my-submissions-table{
+  min-width:850px;
+  border-spacing:0;
+}
+.my-submissions-page .my-submissions-table th{
+  position:sticky;
+  top:0;
+  z-index:1;
+  padding:13px 15px;
+  border-bottom:1px solid var(--mak-silver-300);
+  background:color-mix(in srgb,var(--mak-silver-100) 76%,var(--surface));
+  color:var(--mak-silver-700);
+  font-size:8px;
+  letter-spacing:.11em;
+}
+.my-submissions-page .my-submissions-table th:first-child{
+  padding-left:24px;
+}
+.my-submissions-page .my-submissions-table th:last-child{
+  padding-right:23px;
+  text-align:right;
+}
+.my-submissions-page .my-submissions-table td{
+  padding:15px;
+  border-bottom:1px solid color-mix(in srgb,var(--mak-silver-300) 62%,transparent);
+  color:var(--mak-silver-700);
+  font-size:10px;
+  transition:background-color .16s ease;
+}
+.my-submissions-page .my-submissions-table td:first-child{
+  padding-left:24px;
+}
+.my-submissions-page .my-submissions-table td:last-child{
+  padding-right:23px;
+}
+.my-submissions-page .my-submissions-table tbody tr{
+  background:var(--surface);
+}
+.my-submissions-page .my-submissions-table tbody tr:hover td{
+  background:color-mix(in srgb,var(--mak-green-tint) 24%,var(--surface));
+}
+.my-submissions-page .my-submissions-table .case-title{
+  max-width:min(360px,100%);
+  min-width:220px;
+  gap:5px;
+}
+.my-submissions-page .my-submissions-table .case-title b{
+  color:var(--mak-black-900);
+  font-size:11px;
+  font-weight:750;
+  line-height:1.45;
+}
+.my-submissions-page .my-submissions-table .case-title small{
+  color:var(--mak-silver-700);
+  font:9px/1.4 var(--font-mono);
+}
+.my-submissions-page .my-submissions-category{
+  padding:6px 9px;
+  border-color:color-mix(in srgb,var(--mak-silver-300) 85%,transparent);
+  background:color-mix(in srgb,var(--mak-silver-100) 68%,var(--surface));
+  color:var(--mak-black-800);
+  font-size:9px;
+  font-weight:650;
+  white-space:nowrap;
+}
+.my-submissions-page .my-submissions-stage{
+  gap:6px;
+  padding:6px 9px;
+  border:1px solid color-mix(in srgb,var(--mak-silver-300) 75%,transparent);
+  background:color-mix(in srgb,var(--mak-silver-100) 74%,var(--surface));
+  color:var(--mak-black-800);
+  font-size:9px;
+  font-weight:750;
+}
+.my-submissions-page .my-submissions-stage::before{
+  width:6px;
+  height:6px;
+  flex:none;
+  border-radius:50%;
+  background:currentColor;
+  content:"";
+}
+.my-submissions-page .my-submissions-stage--completed,
+.my-submissions-page .my-submissions-stage--approved{
+  border-color:color-mix(in srgb,var(--mak-green-600) 18%,transparent);
+  background:color-mix(in srgb,var(--mak-green-tint) 80%,var(--surface));
+  color:var(--mak-green-600);
+}
+.my-submissions-page .my-submissions-stage--refinement-requested,
+.my-submissions-page .my-submissions-stage--further-handling,
+.my-submissions-page .my-submissions-stage--awaiting-information,
+.my-submissions-page .my-submissions-stage--improvement-requested{
+  border-color:color-mix(in srgb,var(--mak-gold-700) 20%,transparent);
+  background:color-mix(in srgb,var(--mak-gold-tint) 78%,var(--surface));
+  color:color-mix(in srgb,var(--mak-gold-700) 74%,var(--mak-black-900));
+}
+.my-submissions-page .my-submissions-stage--under-review,
+.my-submissions-page .my-submissions-stage--fact-finding,
+.my-submissions-page .my-submissions-stage--in-review{
+  border-color:color-mix(in srgb,var(--mak-black-800) 17%,transparent);
+  background:color-mix(in srgb,var(--mak-silver-100) 66%,var(--surface));
+  color:var(--mak-black-800);
+}
+.my-submissions-page .my-submissions-stage--rejected,
+.my-submissions-page .my-submissions-stage--cancelled{
+  border-color:color-mix(in srgb,var(--mak-red-600) 20%,transparent);
+  background:color-mix(in srgb,var(--mak-red-tint) 78%,var(--surface));
+  color:var(--mak-red-800);
+}
+.my-submissions-page .my-submissions-response{
+  max-width:max-content;
+  align-items:center;
+  gap:5px;
+  padding:5px 8px;
+  border:1px solid color-mix(in srgb,var(--mak-gold-700) 23%,transparent);
+  border-radius:999px;
+  background:color-mix(in srgb,var(--mak-gold-tint) 74%,var(--surface));
+  color:var(--mak-black-800);
+  font-size:8px;
+  font-weight:750;
+  line-height:1.35;
+}
+.my-submissions-page .my-submissions-response:hover{
+  border-color:var(--mak-gold-700);
+  text-decoration:none;
+}
+.my-submissions-page .my-submissions-actions{
+  justify-content:flex-end;
+}
+.my-submissions-page .my-submissions-row-action{
+  width:35px;
+  height:35px;
+  border-color:var(--mak-silver-300);
+  border-radius:11px;
+  background:var(--surface);
+}
+.my-submissions-page .my-submissions-row-action:focus-visible,
+.my-submissions-page .my-submissions-table .case-title:focus-visible{
+  outline:2px solid var(--mak-red-600);
+  outline-offset:3px;
+}
+.my-submissions-page .my-submissions-pagination{
+  min-height:57px;
+  padding:13px 23px;
+  border-top:1px solid var(--mak-silver-100);
+  background:color-mix(in srgb,var(--mak-silver-100) 52%,var(--surface));
+  color:var(--mak-silver-700);
+  font-size:9px;
+  font-weight:650;
+}
+.my-submissions-page .my-submissions-pagination button{
+  min-height:32px;
+  border-color:var(--mak-silver-300);
+  border-radius:9px;
+  color:var(--mak-black-800);
+  font-size:9px;
+  font-weight:700;
+  transition:border-color .15s ease,background .15s ease,color .15s ease;
+}
+.my-submissions-page .my-submissions-pagination button:hover:not(:disabled){
+  border-color:var(--mak-red-600);
+  background:color-mix(in srgb,var(--mak-red-tint) 58%,var(--surface));
+  color:var(--mak-red-800);
+}
+@media(max-width:760px){
+  .my-submissions-page .my-submissions-toolbar{
+    gap:16px;
+    padding:18px;
+  }
+  .my-submissions-page .my-submissions-table th{
+    padding-inline:12px;
+  }
+  .my-submissions-page .my-submissions-table td{
+    padding:13px 12px;
+  }
+  .my-submissions-page .my-submissions-table th:first-child,
+  .my-submissions-page .my-submissions-table td:first-child{
+    padding-left:17px;
+  }
+  .my-submissions-page .my-submissions-table th:last-child,
+  .my-submissions-page .my-submissions-table td:last-child{
+    padding-right:17px;
+  }
+  .my-submissions-page .my-submissions-pagination{
+    padding:13px 17px;
+  }
+}
+@media(max-width:430px){
+  .my-submissions-page .my-submissions-panel{
+    border-radius:17px;
+  }
+  .my-submissions-page .my-submissions-table-heading{
+    gap:10px;
+  }
+  .my-submissions-page .my-submissions-heading-icon{
+    width:39px;
+    height:39px;
+  }
+  .my-submissions-page .my-submissions-table-heading h2{
+    font-size:18px;
+  }
+  .my-submissions-page .my-submissions-table-heading p{
+    max-width:235px;
+    font-size:9px;
+  }
+}

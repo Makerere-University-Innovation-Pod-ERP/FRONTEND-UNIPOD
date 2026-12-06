@@ -15,7 +15,7 @@ export const initialFinanceOverview = {
       id: 'review',
       label: 'AWAITING REVIEW',
       value: '3',
-      subtext: 'Fact-finding + forwarded',
+      subtext: 'Forwarded to departments',
       variant: 'default',
       icon: 'FileText',
     },
@@ -50,7 +50,7 @@ export const initialFinanceOverview = {
   // src/lib/case-status.js.
   pipelineStages: [
     { key: 'SUBMITTED', label: 'SUBMITTED', count: 4 },
-    { key: 'IN_FACT_FINDING', label: 'FACT-FINDING', count: 2 },
+    { key: 'FORWARDED', label: 'FORWARDED', count: 2 },
     { key: 'IN_REVIEW', label: 'UNDER REVIEW', count: 1 },
     { key: 'IMPROVEMENT_REQUESTED', label: 'REFINEMENT REQUESTED', count: 2 },
   ],

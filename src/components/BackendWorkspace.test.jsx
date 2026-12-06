@@ -12,7 +12,7 @@ const session = {
   accessToken: 'test-token',
   expiresAt: new Date(Date.now() + 1000 * 60 * 60).toISOString(),
   subject: 'Joseph Lwanga',
-  roles: ['ROLE_FACT_FINDING_OFFICER'],
+  roles: ['ROLE_RECEPTIONIST'],
 };
 
 function renderShell(currentSession = session, initialEntry = '/', onLogout = vi.fn()) {
@@ -73,15 +73,15 @@ describe('BackendWorkspace', () => {
     const user = userEvent.setup();
     renderShell();
     const navigation = screen.getByRole('navigation', { name: 'Main navigation' });
-    const factFindingLink = within(navigation).getByRole('link', { name: 'Fact-Finding' });
+    const receptionLink = within(navigation).getByRole('link', { name: 'Reception Home' });
 
-    await user.hover(factFindingLink);
+    await user.hover(receptionLink);
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /collapse navigation/i }));
-    await user.hover(factFindingLink);
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Fact-Finding');
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Investigate cases and record findings.');
+    await user.hover(receptionLink);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Reception Home');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Open reception tools and intake shortcuts.');
   });
 
   it('shows app-bar tooltips on hover and keyboard focus', async () => {

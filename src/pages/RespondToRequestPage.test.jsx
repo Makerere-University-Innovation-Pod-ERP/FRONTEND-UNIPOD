@@ -44,4 +44,21 @@ describe('RespondToRequestPage', () => {
     expect(await screen.findByText('No improvement request is open on this brief right now.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /submit response/i })).toBeDisabled();
   });
+
+  it('lets a submitter answer an awaiting-information request', async () => {
+    const user = userEvent.setup();
+    const informationCase = submissions.find((item) => item.stage === 'AWAITING_INFORMATION');
+    const versionBefore = informationCase.version;
+    renderPage(informationCase.id);
+
+    expect(await screen.findByText('INFORMATION REQUEST')).toBeInTheDocument();
+    expect(screen.getByText(/receiving team has asked for additional information/i)).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Your reply/), 'I have added the missing project details.');
+    await user.click(screen.getByRole('button', { name: /send reply to reception/i }));
+
+    await screen.findByText('back on the case page');
+    expect(informationCase.stage).toBe('SUBMITTED');
+    expect(informationCase.lastReplyNote).toBe('I have added the missing project details.');
+    expect(informationCase.version).toBe(versionBefore + 1);
+  });
 });

@@ -152,8 +152,10 @@ describe('coordinator next step', () => {
     });
   });
 
-  it('describes fact-finding as not yet the coordinator\'s turn', () => {
-    expect(coordinatorNextStep('IN_FACT_FINDING', null).kind).toBe('none');
+  it('lets the coordinator assign reviewers as soon as reception forwards a brief', () => {
+    for (const stage of ['FORWARDED', 'IN_FACT_FINDING']) {
+      expect(coordinatorNextStep(stage, null)).toMatchObject({ kind: 'assign', toStage: 'IN_REVIEW' });
+    }
   });
 
   it('locks the decision while reviews are outstanding', () => {
@@ -178,7 +180,7 @@ describe('coordinator next step', () => {
   });
 
   it('offers nothing on stages the coordinator does not own', () => {
-    for (const stage of ['DRAFT', 'SUBMITTED', 'AWAITING_INFORMATION', 'FORWARDED', 'RESUBMITTED', 'CONFIRMED_AS_PROJECT', 'AWAITING_PAYMENT', 'IN_PROGRESS']) {
+    for (const stage of ['DRAFT', 'SUBMITTED', 'AWAITING_INFORMATION', 'RESUBMITTED', 'CONFIRMED_AS_PROJECT', 'AWAITING_PAYMENT', 'IN_PROGRESS']) {
       expect(coordinatorNextStep(stage, null).kind).toBe('none');
     }
   });

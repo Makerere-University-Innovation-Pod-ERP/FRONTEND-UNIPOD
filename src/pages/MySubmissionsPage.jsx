@@ -3,20 +3,30 @@ import {
   CircleAlert,
   CircleCheck,
   CircleHelp,
+  Eye,
   FileText,
   Inbox,
   LoaderCircle,
   LockKeyhole,
   Plus,
   Search,
-  Trash2,
   ShieldCheck,
   Sparkles,
+  Trash2,
   X,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ApiError, backendApi } from '@/services/backend-api';
 import { formatDate, formatStage } from '@/lib/presentation';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
 import { useSubmitterCapabilities } from '@/hooks/useSubmitter';
@@ -41,14 +51,25 @@ export function MySubmissionsPage({
   token,
   onUnauthorized,
 }) {
+  const navigate = useNavigate();
   const [result, setResult] = useState(null);
   const [page, setPage] = useState(0);
+
+  // Tapping anywhere on a row opens that submission's detail page. Clicks on
+  // the row's own links and buttons keep their behaviour, and selecting text
+  // in a row does not navigate.
+  function openSubmissionFromRow(event, submissionId) {
+    if (event.target.closest('a, button, input, select, textarea, label')) return;
+    if (window.getSelection?.()?.toString()) return;
+    navigate(`/submissions/${submissionId}`);
+  }
   const [searchTerm, setSearchTerm] = useState('');
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
-  const [deletingId, setDeletingId] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
+  const [deleting, setDeleting] = useState(false);
 
   // GET /me/capabilities, shared with BackendWorkspace's nav via the same query cache.
   const capabilitiesQuery = useSubmitterCapabilities(token);
@@ -81,31 +102,31 @@ export function MySubmissionsPage({
     return () => controller.abort();
   }, [token, page, onUnauthorized]);
 
-  async function deleteDraft(item) {
-    setError('');
+  async function deleteDraft() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setDeleteError('');
     setNotice('');
-    setDeletingId(item.id);
     try {
-      await backendApi.deleteSubmissionDraft(token, item.id);
-      setConfirmDeleteId(null);
-      setNotice(`Draft "${item.title}" was deleted.`);
+      await backendApi.deleteSubmissionDraft(token, deleteTarget.id);
+      setNotice(`Draft "${deleteTarget.title}" was deleted.`);
       setResult((current) => {
         if (!current) return current;
-        const items = current.items.filter((row) => row.id !== item.id);
+        const totalElements = Math.max(0, current.totalElements - 1);
         return {
           ...current,
-          items,
-          totalElements: Math.max(0, (current.totalElements ?? items.length) - 1),
+          items: current.items.filter((item) => item.id !== deleteTarget.id),
+          totalElements,
+          totalPages: Math.ceil(totalElements / Math.max(1, current.size)),
         };
       });
-      if ((result?.items?.length ?? 0) <= 1 && page > 0) {
-        setPage((value) => Math.max(0, value - 1));
-      }
+      setDeleteTarget(null);
+      if (result?.items.length === 1 && page > 0) setPage((value) => Math.max(0, value - 1));
     } catch (reason) {
       if (reason instanceof ApiError && reason.status === 401) onUnauthorized();
-      else setError(reason instanceof Error ? reason.message : 'Could not delete this draft.');
+      setDeleteError(reason instanceof Error ? reason.message : 'Could not delete this draft. Try again.');
     } finally {
-      setDeletingId(null);
+      setDeleting(false);
     }
   }
 
@@ -214,11 +235,11 @@ export function MySubmissionsPage({
           <div className="my-submissions-table-wrap">
             <table className="my-submissions-table" aria-label="Brief submissions">
               <thead>
-                <tr><th>Submission</th><th>Category</th><th>Current stage</th><th>Received</th><th>Last updated</th></tr>
+                <tr><th>Submission</th><th>Category</th><th>Current stage</th><th>Received</th><th>Last updated</th><th>Actions</th></tr>
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={5}><LoadingSkeleton label="Loading your submissions…" variant="table" className="my-submissions-table-state" /></td></tr>
+                  <tr><td colSpan={6}><LoadingSkeleton label="Loading your submissions…" variant="table" className="my-submissions-table-state" /></td></tr>
                 ) : visibleSubmissions.length ? visibleSubmissions.map((item) => {
                   // Both real stages put the ball back in the submitter's court: reception asking
                   // for a missing document (AWAITING_INFORMATION) and a reviewer asking for an
@@ -228,59 +249,54 @@ export function MySubmissionsPage({
                   const isDraft = item.stage === 'DRAFT';
                   const stageClass = item.stage.toLowerCase().replaceAll('_', '-');
                   return (
-                    <tr key={item.id}>
+                    <tr
+                      key={item.id}
+                      className="my-submissions-row-link"
+                      onClick={(event) => openSubmissionFromRow(event, item.id)}
+                    >
                       <td data-label="Submission">
                         <Link className="case-title" to={isDraft ? `/submissions/${item.id}/edit` : `/submissions/${item.id}`}>
                           <b>{item.title}</b>
                           <small>{item.code || 'Draft · no reference yet'}</small>
                         </Link>
                         {isDraft && <Link to={`/submissions/${item.id}/edit`} className="decision-badge decision-pending my-submissions-response">Continue draft</Link>}
-                        {isDraft && (confirmDeleteId === item.id ? (
-                          <div className="my-submissions-delete-confirm" role="group" aria-label={`Delete draft ${item.title}?`}>
-                            <span>Delete this draft?</span>
-                            <button
-                              type="button"
-                              className="my-submissions-delete my-submissions-delete--danger"
-                              disabled={deletingId === item.id}
-                              onClick={() => void deleteDraft(item)}
-                            >
-                              {deletingId === item.id ? <LoaderCircle className="spin" size={13} /> : <Trash2 size={13} />}
-                              Delete
-                            </button>
-                            <button
-                              type="button"
-                              className="my-submissions-delete"
-                              disabled={deletingId === item.id}
-                              onClick={() => setConfirmDeleteId(null)}
-                            >
-                              Keep
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            className="my-submissions-delete"
-                            aria-label={`Delete draft: ${item.title}`}
-                            onClick={() => {
-                              setConfirmDeleteId(item.id);
-                              setError('');
-                              setNotice('');
-                            }}
-                          >
-                            <Trash2 size={12} />Delete draft
-                          </button>
-                        ))}
                         {waitingOnYou && <Link to={`/submissions/${item.id}/respond`} className="decision-badge decision-changes_needed my-submissions-response">Waiting on you — respond</Link>}
                       </td>
-                      <td data-label="Category"><span className="my-submissions-category">{item.category === 'student' ? 'Student project' : 'General innovation'}</span></td>
+                      <td data-label="Category"><span className="my-submissions-category">{item.category === 'student' ? 'Student project' : item.category === 'service_request' ? 'Service request' : 'General innovation'}</span></td>
                       <td data-label="Current stage"><span className={`my-submissions-stage my-submissions-stage--${stageClass}`}>{formatStage(item.stage)}</span></td>
                       <td data-label="Received">{item.receivedAt ? formatDate(item.receivedAt) : 'Not received'}</td>
                       <td data-label="Last updated">{formatDate(item.updatedAt)}</td>
+                      <td data-label="Actions">
+                        <div className="my-submissions-actions">
+                          <Link
+                            className="my-submissions-row-action"
+                            to={`/submissions/${item.id}`}
+                            aria-label={`View brief: ${item.title}`}
+                            title="View brief"
+                          >
+                            <Eye size={15} aria-hidden="true" />
+                          </Link>
+                          {isDraft && (
+                            <button
+                              className="my-submissions-row-action is-destructive"
+                              type="button"
+                              aria-label={`Delete draft: ${item.title}`}
+                              title="Delete draft"
+                              onClick={() => {
+                                setDeleteError('');
+                                setDeleteTarget(item);
+                              }}
+                            >
+                              <Trash2 size={15} aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
                     </tr>
                   );
                 }) : (
                   <tr>
-                    <td colSpan={5}>
+                    <td colSpan={6}>
                       <div className="my-submissions-table-state my-submissions-empty-state">
                         <span className="my-submissions-empty-icon"><Inbox size={22} /></span>
                         <h3>{normalizedSearch ? 'No matching submissions' : 'No submissions yet'}</h3>
@@ -312,6 +328,42 @@ export function MySubmissionsPage({
             </div>
           )}
       </section>
+      <AlertDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open && !deleting) {
+            setDeleteTarget(null);
+            setDeleteError('');
+          }
+        }}
+      >
+        <AlertDialogContent className="my-submissions-delete-dialog">
+          <AlertDialogHeader className="my-submissions-delete-dialog-header">
+            <span className="my-submissions-delete-dialog-icon"><Trash2 size={19} aria-hidden="true" /></span>
+            <AlertDialogTitle className="my-submissions-delete-dialog-title">Delete this draft?</AlertDialogTitle>
+            <AlertDialogDescription className="my-submissions-delete-dialog-description">
+              {deleteTarget
+                ? <><strong>{deleteTarget.title}</strong> and its uploaded files will be permanently deleted. Submitted briefs cannot be deleted.</>
+                : 'This draft and its uploaded files will be permanently deleted. Submitted briefs cannot be deleted.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {deleteError && <p className="my-submissions-delete-dialog-error" role="alert">{deleteError}</p>}
+          <AlertDialogFooter className="my-submissions-delete-dialog-footer">
+            <AlertDialogCancel className="my-submissions-delete-dialog-cancel" disabled={deleting}>
+              Keep draft
+            </AlertDialogCancel>
+            <button
+              type="button"
+              className="my-submissions-delete-dialog-confirm"
+              disabled={deleting || !deleteTarget}
+              onClick={() => void deleteDraft()}
+            >
+              {deleting ? <LoaderCircle size={15} className="spin" /> : <Trash2 size={15} aria-hidden="true" />}
+              {deleting ? 'Deleting…' : 'Delete draft'}
+            </button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
