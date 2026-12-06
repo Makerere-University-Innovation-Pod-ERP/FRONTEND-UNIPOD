@@ -5,7 +5,7 @@ import {
   History, List, LogOut, ChevronLeft, ChevronRight, Moon, Plus, Receipt, Search, Settings2, ShieldCheck, Sun, TriangleAlert, Upload, Users, Video,
   Workflow, X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { stageCount, TEXTILE_MODE_PIPELINE_LINKS, TEXTILE_MODE_WORKSPACE_LINKS } from '@/lib/textile-nav';
@@ -13,7 +13,6 @@ import { API_ACTION_SUCCESS_EVENT } from '@/services/api-client';
 import { ApiError, backendApi } from '@/services/backend-api';
 import { canCreateSubmission, displayRole, SUBMISSION_INTAKE_ROLES } from '@/lib/auth';
 import {
-  isFactFindingOfficer,
   isFinanceOfficer,
   isMultimediaOfficer,
   isReceptionist,
@@ -30,7 +29,6 @@ import {
   notificationKeys,
   useUnreadNotificationCount,
 } from '@/hooks/useNotifications';
-import { NotificationDropdown } from '@/components/NotificationDropdown';
 import { useSubmitterCapabilities } from '@/hooks/useSubmitter';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
 
@@ -57,6 +55,7 @@ function buildTelecomsNavigation(roles) {
     { label: 'New Request', href: '/telecoms/requests/new', icon: Upload },
     { label: 'Review & Quote', href: '/telecoms/review', icon: ClipboardList },
     { label: 'Request Board', href: '/telecoms/board', icon: LayoutGrid },
+    { label: 'Forwarded Briefs', href: '/telecoms/board#forwarded-briefs', icon: FileText },
     { label: 'Requests', href: '/telecoms/requests', icon: FileText },
     { label: 'Lab Booking', href: '/telecoms/lab-booking', icon: CalendarDays },
     { label: 'Equipment Register', href: '/telecoms/equipment', icon: List },
@@ -98,7 +97,6 @@ const NAV_DESCRIPTIONS = {
   'Reception Home': 'Open reception tools and intake shortcuts.',
   'Missing Documents': 'Follow up on submissions that need documents.',
   'Walk-in Submission': 'Register a submission on behalf of a visitor.',
-  'Fact-Finding': 'Investigate cases and record findings.',
   'Department Queue': 'Review cases awaiting a department response.',
   Reviews: 'Review assigned submissions and record decisions.',
   'Routing & IP': 'Route submissions to the right team and manage intellectual property review.',
@@ -132,6 +130,7 @@ const NAV_DESCRIPTIONS = {
   'New Request': 'Create a telecoms service request.',
   'Review & Quote': 'Review a telecoms request and prepare a quote.',
   'Request Board': 'Track telecoms requests by stage.',
+  'Forwarded Briefs': 'Open briefs routed to the Telecoms department by Reception.',
   'Lab Booking': 'Reserve a telecoms lab session.',
   'Bootcamps & Training': 'Browse telecoms bootcamps and training sessions.',
   'Equipment Lending': 'Manage equipment loans and returns.',
@@ -161,8 +160,6 @@ export function BackendWorkspace({
   const [searchResults, setSearchResults] = useState([]);
   const [searchError, setSearchError] = useState('');
   const [searchLoading, setSearchLoading] = useState(false);
-  const [notificationOpen, setNotificationOpen] = useState(false);
-  const notificationMenuRef = useRef(null);
   const [hoverTooltip, setHoverTooltip] = useState(null);
   const { theme, toggleTheme } = useTheme();
   const { data: me } = useMe(session.accessToken);
@@ -210,7 +207,6 @@ export function BackendWorkspace({
 
   const stageCounts = dashboard?.byStage ?? {};
   const receptionBadge = stageCounts.SUBMITTED ?? 3;
-  const factFindingBadge = stageCounts.IN_FACT_FINDING ?? 2;
   const reviewBadge = stageCounts.IN_REVIEW ?? 1;
 
   const textileLinks = buildTextileNavigation(session.roles);
@@ -229,6 +225,7 @@ export function BackendWorkspace({
         { label: 'New Request', href: '/telecoms/requests/new', icon: Upload },
         { label: 'Review & Quote', href: '/telecoms/review', icon: ClipboardList },
         { label: 'Request Board', href: '/telecoms/board', icon: LayoutGrid },
+        { label: 'Forwarded Briefs', href: '/telecoms/board#forwarded-briefs', icon: FileText },
       ],
     },
     {
@@ -283,10 +280,6 @@ export function BackendWorkspace({
           { label: 'Reception Home', href: '/reception/home', icon: ClipboardList },
           { label: 'Missing Documents', href: '/reception/missing-documents', icon: FileText },
           { label: 'Walk-in Submission', href: '/reception/walk-in', icon: Plus },
-        ] : []),
-        ...(isFactFindingOfficer(session.roles) ? [
-          { label: 'Fact-Finding', href: '/fact-finding/queue', icon: ClipboardList, badge: factFindingBadge },
-          { label: 'Department Queue', href: '/fact-finding/department', icon: ClipboardList },
         ] : []),
         ...(canReview ? [{ label: 'Reviews', href: '/reviewer/workspace', icon: Users, badge: reviewBadge }] : []),
         ...(isInnovationCoordinator(session.roles) ? [
@@ -445,22 +438,6 @@ export function BackendWorkspace({
 
   const unreadCountQuery = useUnreadNotificationCount(session.accessToken);
   const unreadCount = unreadCountQuery.data ?? 0;
-
-  useEffect(() => {
-    if (!notificationOpen) return undefined;
-    const handlePointerDown = (event) => {
-      if (!notificationMenuRef.current?.contains(event.target)) setNotificationOpen(false);
-    };
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') setNotificationOpen(false);
-    };
-    document.addEventListener('pointerdown', handlePointerDown);
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [notificationOpen]);
 
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return undefined;
@@ -653,7 +630,7 @@ export function BackendWorkspace({
           <div className="live-breadcrumb">
             <span>{isTelecoms ? 'Telecoms Operations' : 'Workspace'}</span>
             <i style={{ fontStyle: 'normal', margin: '0 8px', color: '#64748b' }}>›</i>
-            <b>{allNavItems.find((item) => isActiveLink(item.href, location))?.label ?? (location === '/notifications' ? 'Notifications' : location.includes('/telecoms/requests/new') ? 'New request' : location.includes('/telecoms/requests') ? 'Requests' : location.includes('/telecoms/review') ? 'Review & Quote' : location.includes('/telecoms/board') ? 'Request Board' : location.includes('/telecoms/lab-booking') ? 'Lab Booking' : location.includes('/telecoms/equipment/lending') ? 'Equipment Lending' : location.includes('/telecoms/equipment') ? 'Equipment Register' : location.includes('/telecoms/bootcamps') ? 'Bootcamp Sessions' : location.includes('/telecoms/stock/movements') ? 'Add / Use Stock' : location.includes('/telecoms/stock') ? 'Stock Inventory' : location.includes('/overview') || location === '/' ? 'Overview' : location.includes('/training') ? 'Training & Mentorship' : location.includes('/media') ? 'Media Services' : location.includes('/partners') ? 'Partners & MOUs' : location.includes('/new') ? (isSubmitter ? 'Submit an idea' : 'Register submission') : location.includes('/fact-finding/cases/') ? 'Fact-finding case file' : location.includes('/submissions/') ? 'Case file' : 'Innovation Hub')}</b>
+            <b>{allNavItems.find((item) => isActiveLink(item.href, location))?.label ?? (location === '/notifications' ? 'Notifications' : location.includes('/telecoms/requests/new') ? 'New request' : location.includes('/telecoms/requests') ? 'Requests' : location.includes('/telecoms/review') ? 'Review & Quote' : location.includes('/telecoms/board') ? 'Request Board' : location.includes('/telecoms/lab-booking') ? 'Lab Booking' : location.includes('/telecoms/equipment/lending') ? 'Equipment Lending' : location.includes('/telecoms/equipment') ? 'Equipment Register' : location.includes('/telecoms/bootcamps') ? 'Bootcamp Sessions' : location.includes('/telecoms/stock/movements') ? 'Add / Use Stock' : location.includes('/telecoms/stock') ? 'Stock Inventory' : location.includes('/overview') || location === '/' ? 'Overview' : location.includes('/training') ? 'Training & Mentorship' : location.includes('/media') ? 'Media Services' : location.includes('/partners') ? 'Partners & MOUs' : location.includes('/new') ? (isSubmitter ? 'Submit an idea' : 'Register submission') : location.includes('/submissions/') ? 'Case file' : 'Innovation Hub')}</b>
           </div>
           <div className="live-top-actions">
             <button
@@ -683,36 +660,19 @@ export function BackendWorkspace({
             >
               <ShieldCheck size={15} /> Secure session
             </span>
-            <div className="notification-menu" ref={notificationMenuRef}>
-              <button
-                className="top-circle-btn notification-btn"
-                onClick={() => {
-                  setNotificationOpen((open) => !open);
-                  setHoverTooltip(null);
-                }}
-                aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
-                aria-haspopup="dialog"
-                aria-expanded={notificationOpen}
-                aria-controls="notification-dropdown"
-                {...tooltipEvents((event) => showActionTooltip(event, 'Notifications', 'View recent updates and alerts.'))}
-              >
-                <Bell size={15} />
-                {unreadCount > 0 && (
-                  <span className="notification-count" aria-hidden="true">
-                    {unreadCount > 99 ? '99+' : unreadCount}
-                  </span>
-                )}
-              </button>
-              {notificationOpen && (
-                <NotificationDropdown
-                  token={session.accessToken}
-                  roles={session.roles}
-                  unreadCount={unreadCount}
-                  onUnauthorized={onLogout}
-                  onClose={() => setNotificationOpen(false)}
-                />
+            <button
+              className="top-circle-btn notification-btn"
+              onClick={() => { navigate('/notifications'); setHoverTooltip(null); }}
+              aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
+              {...tooltipEvents((event) => showActionTooltip(event, 'Notifications', 'View recent updates and alerts.'))}
+            >
+              <Bell size={15} />
+              {unreadCount > 0 && (
+                <span className="notification-count" aria-hidden="true">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
               )}
-            </div>
+            </button>
             <button
               className="top-circle-btn"
               onClick={toggleTheme}
@@ -730,6 +690,7 @@ export function BackendWorkspace({
                 to="/submissions/new"
                 className="top-register"
                 data-testid="link-register-top"
+                aria-label={isSubmitter ? 'Submit an idea' : 'Register submission'}
                 {...tooltipEvents((event) => showActionTooltip(
                   event,
                   isSubmitter ? 'Submit an idea' : 'Register submission',
@@ -737,7 +698,7 @@ export function BackendWorkspace({
                 ))}
               >
                 <span>{isSubmitter ? 'Submit an idea' : 'Register submission'}</span>
-                <span className="register-plus">+</span>
+                <span className="register-plus" aria-hidden="true">+</span>
               </Link>
             )}
           </div>

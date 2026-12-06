@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowRight, Calendar, ChevronRight, CircleAlert, ClipboardCheck, FileText, Folder, Wrench } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Skeleton } from '@/components/ui/skeleton';
 import { accountFullName, useMe } from '@/hooks/useMe';
 import { ApiError, backendApi } from '@/services/backend-api';
 import { BLOCKING_BOOKING_STATUSES, bookingsApi } from '@/services/bookings';
@@ -34,103 +33,6 @@ function todayInKampala() {
   return `${date.year}-${date.month}-${date.day}`;
 }
 
-function DashboardSkeleton() {
-  return (
-    <div role="status" aria-label="Loading dashboard" aria-busy="true">
-      <section className="overview-metric-grid" aria-hidden="true">
-        {Array.from({ length: 5 }, (_, index) => (
-          <article className="overview-metric-card card-default" key={index}>
-            <div className="flex items-start justify-between gap-2">
-              <Skeleton className="h-3 w-28" />
-              <Skeleton className="h-8 w-8 rounded-full" />
-            </div>
-            <Skeleton className="mt-4 h-9 w-16" />
-            <Skeleton className="mt-3 h-3 w-36 max-w-full" />
-          </article>
-        ))}
-      </section>
-      <section className="overview-middle-grid" aria-hidden="true">
-        <div className="overview-panel-card">
-          <div className="mb-[18px] flex justify-between gap-4">
-            <div className="space-y-2">
-              <Skeleton className="h-5 w-40" />
-              <Skeleton className="h-3 w-52 max-w-full" />
-            </div>
-            <Skeleton className="h-4 w-24 shrink-0" />
-          </div>
-          <div className="overview-pipeline-subgrid">
-            {Array.from({ length: 6 }, (_, index) => (
-              <div className="overview-subbox" key={index}>
-                <Skeleton className="h-3 w-20 max-w-full" />
-                <Skeleton className="mt-2 h-6 w-10" />
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="overview-panel-card">
-          <div className="mb-4 space-y-2">
-            <Skeleton className="h-5 w-32" />
-            <Skeleton className="h-3 w-48 max-w-full" />
-          </div>
-          <div className="space-y-3">
-            {Array.from({ length: 5 }, (_, index) => (
-              <div className="flex items-center gap-3" key={index}>
-                <Skeleton className="h-7 w-7 shrink-0 rounded-full" />
-                <div className="min-w-0 flex-1 space-y-2">
-                  <Skeleton className="h-3 w-3/4" />
-                  <Skeleton className="h-3 w-1/2" />
-                </div>
-                <Skeleton className="h-4 w-4 shrink-0" />
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-      <section className="overview-bottom-grid" aria-hidden="true">
-        <div className="overview-panel-card">
-          <Skeleton className="mb-4 h-4 w-36" />
-          <Skeleton className="mb-5 h-8 w-32" />
-          <div className="flex h-12 items-end gap-1">
-            {[35, 55, 45, 75, 95, 70, 85].map((height, index) => (
-              <Skeleton className="flex-1 rounded" key={index} style={{ height: `${height}%` }} />
-            ))}
-          </div>
-          <Skeleton className="mt-4 h-3 w-56 max-w-full" />
-        </div>
-        <div className="overview-panel-card">
-          <Skeleton className="mb-4 h-4 w-36" />
-          <div className="space-y-4">
-            {Array.from({ length: 4 }, (_, index) => (
-              <div className="space-y-2" key={index}>
-                <div className="flex justify-between gap-3">
-                  <Skeleton className="h-3 w-32 max-w-full" />
-                  <Skeleton className="h-3 w-16 shrink-0" />
-                </div>
-                <Skeleton className="h-1 w-full rounded-full" />
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="overview-panel-card">
-          <Skeleton className="mb-4 h-4 w-32" />
-          <div className="space-y-4">
-            {Array.from({ length: 3 }, (_, index) => (
-              <div className="flex gap-3" key={index}>
-                <Skeleton className="mt-1 h-2 w-2 shrink-0 rounded-full" />
-                <div className="flex-1 space-y-2">
-                  <Skeleton className="h-3 w-full" />
-                  <Skeleton className="h-3 w-4/5" />
-                  <Skeleton className="h-3 w-24" />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-    </div>
-  );
-}
-
 export function LiveDashboard({
   token,
   roles,
@@ -139,66 +41,125 @@ export function LiveDashboard({
 }) {
   const [overview, setOverview] = useState(null);
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
   const { data: me } = useMe(token);
   const pipelineAtAGlance = overview?.pipelineAtAGlance ?? overview?.byStage ?? {};
   const adminName = accountFullName(me)
     || (subject && !subject.includes('@') ? subject : '');
 
-  const load = useCallback(async (signal) => {
-    try {
+  const loadDetails = useCallback(async (data, signal) => {
+    const pipelineAtAGlance = data.pipelineAtAGlance ?? data.byStage ?? {};
+    const requests = [];
+    pipelineStages.forEach(([stage]) => {
+      if (!Number.isInteger(pipelineAtAGlance[stage])) {
+        requests.push({
+          load: () => backendApi.submissions(token, { stage, size: 1 }, signal)
+            .then((response) => submissionTotal(response, `stage=${stage}`)),
+          update: (current, total) => ({
+            ...current,
+            pipelineAtAGlance: { ...current.pipelineAtAGlance, [stage]: total },
+            ...(stage === 'IMPROVEMENT_REQUESTED' && current.improvementRequestedCount == null
+              ? { improvementRequestedCount: total }
+              : {}),
+          }),
+        });
+      }
+    });
+
+    [
+      ['studentSubmissions', 'student'],
+      ['generalSubmissions', 'general'],
+    ].forEach(([key, category]) => {
+      if (!Number.isInteger(data[key])) {
+        requests.push({
+          load: () => backendApi.submissions(token, { category, size: 1 }, signal)
+            .then((response) => submissionTotal(response, `category=${category}`)),
+          update: (current, total) => ({ ...current, [key]: total }),
+        });
+      }
+    });
+
+    if (data.equipmentUnderRepair == null) {
+      requests.push({
+        load: () => equipmentApi.list(token, signal),
+        update: (current, equipment) => ({
+          ...current,
+          equipmentUnderRepair: equipment.filter((item) => (
+            ['FAULTY', 'UNDER_MAINTENANCE'].includes(item.state)
+          )).length,
+        }),
+      });
+    }
+
+    if (data.facilitiesFreeNow == null) {
+      requests.push({
+        load: () => bookingsApi.facilities(token, signal),
+        update: (current, facilities) => ({
+          ...current,
+          facilitiesFreeNow: facilities.filter((facility) => facility.status === 'AVAILABLE').length,
+        }),
+      });
+    }
+
+    if (data.bookingsToday == null) {
       const currentDate = todayInKampala();
-      const [data, countResponses, equipment, facilities, todayBookings] = await Promise.all([
-        backendApi.dashboard(token, signal),
-        Promise.all([
-          ...pipelineStages.map(([stage]) => (
-            backendApi.submissions(token, { stage, size: 1 }, signal)
-          )),
-          backendApi.submissions(token, { category: 'student', size: 1 }, signal),
-          backendApi.submissions(token, { category: 'general', size: 1 }, signal),
-        ]),
-        equipmentApi.list(token, signal),
-        bookingsApi.facilities(token, signal),
-        Promise.all(BLOCKING_BOOKING_STATUSES.map((status) => (
+      requests.push({
+        load: () => Promise.all(BLOCKING_BOOKING_STATUSES.map((status) => (
           bookingsApi.list({
             date: currentDate,
             status,
             page: 0,
             size: 1,
           }, token, signal)
-        ))),
-      ]);
-      const pipelineAtAGlance = Object.fromEntries(
-        pipelineStages.map(([stage], index) => [
-          stage,
-          submissionTotal(countResponses[index], `stage=${stage}`),
-        ]),
-      );
-      const studentSubmissions = submissionTotal(countResponses[6], 'category=student');
-      const generalSubmissions = submissionTotal(countResponses[7], 'category=general');
+        ))).then((pages) => pages.reduce((total, page) => total + page.totalElements, 0)),
+        update: (current, bookingsToday) => ({ ...current, bookingsToday }),
+      });
+    }
+
+    const results = await Promise.allSettled(requests.map(async ({ load: loadRequest, update }) => {
+      const value = await loadRequest();
+      if (!signal.aborted) {
+        setOverview((current) => (current ? update(current, value) : current));
+      }
+    }));
+    if (signal.aborted) return;
+
+    const failures = results
+      .filter((result) => result.status === 'rejected')
+      .map((result) => result.reason)
+      .filter((reason) => !(reason instanceof DOMException && reason.name === 'AbortError'));
+    if (failures.some((reason) => reason instanceof ApiError && reason.status === 401)) {
+      onUnauthorized();
+    } else if (failures.length) {
+      const reason = failures[0];
+      setError(reason instanceof Error ? reason.message : 'Some dashboard details could not be loaded.');
+    }
+  }, [token, onUnauthorized]);
+
+  const load = useCallback(async (signal) => {
+    try {
+      const data = await backendApi.dashboard(token, signal);
+      if (signal.aborted) return;
+      const pipelineAtAGlance = data.pipelineAtAGlance ?? data.byStage ?? {};
+      setError('');
       setOverview({
         ...data,
         totalSubmissions: data.totalBriefs ?? data.totalSubmissions ?? 0,
         awaitingReviewCount: data.waitingForReview ?? data.awaitingReviewCount ?? data.awaitingActionCount ?? 0,
         improvementRequestedCount: data.needingImprovement ?? pipelineAtAGlance.IMPROVEMENT_REQUESTED,
         pipelineAtAGlance,
-        studentSubmissions,
-        generalSubmissions,
-        equipmentUnderRepair: equipment.filter((item) => (
-          ['FAULTY', 'UNDER_MAINTENANCE'].includes(item.state)
-        )).length,
-        bookingsToday: todayBookings.reduce((total, page) => total + page.totalElements, 0),
-        facilitiesFreeNow: facilities.filter((facility) => facility.status === 'AVAILABLE').length,
+      });
+      void loadDetails(data, signal).catch((reason) => {
+        if (signal.aborted || (reason instanceof DOMException && reason.name === 'AbortError')) return;
+        if (reason instanceof ApiError && reason.status === 401) onUnauthorized();
+        else setError(reason instanceof Error ? reason.message : 'Some dashboard details could not be loaded.');
       });
     } catch (reason) {
       if (reason instanceof ApiError && reason.status === 401) onUnauthorized();
       else if (!(reason instanceof DOMException && reason.name === 'AbortError')) {
         setError(reason instanceof Error ? reason.message : 'Could not load the dashboard.');
       }
-    } finally {
-      setLoading(false);
     }
-  }, [token, onUnauthorized]);
+  }, [loadDetails, token, onUnauthorized]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -208,13 +169,13 @@ export function LiveDashboard({
 
   const finance = overview?.finance;
   const needsAttention = overview?.needsAttention ?? [];
-  const metrics = overview ? [
-    { label: 'Total submissions', value: overview.totalSubmissions ?? 0, note: `${overview.studentSubmissions ?? 0} student · ${overview.generalSubmissions ?? 0} public`, variant: 'default', icon: Folder },
-    { label: 'Awaiting review', value: overview.awaitingReviewCount, note: 'Ready for review + in review', variant: 'default', icon: FileText },
-    { label: 'Improvement requested', value: overview.improvementRequestedCount, note: 'Constructive next steps open', variant: 'forest', icon: ClipboardCheck },
-    { label: 'Equipment under repair', value: overview.equipmentUnderRepair, note: 'Needs maintenance follow-up', variant: 'burgundy', icon: Wrench },
-    { label: 'Bookings today', value: overview.bookingsToday, note: `${overview.facilitiesFreeNow} facilities free now`, variant: 'default', icon: Calendar },
-  ] : [];
+  const metrics = [
+    { label: 'Total submissions', value: overview?.totalSubmissions ?? '—', note: `${overview?.studentSubmissions ?? '—'} student · ${overview?.generalSubmissions ?? '—'} public`, variant: 'default', icon: Folder },
+    { label: 'Awaiting review', value: overview?.awaitingReviewCount ?? '—', note: 'Ready for review + in review', variant: 'default', icon: FileText },
+    { label: 'Improvement requested', value: overview?.improvementRequestedCount ?? '—', note: 'Constructive next steps open', variant: 'forest', icon: ClipboardCheck },
+    { label: 'Equipment under repair', value: overview?.equipmentUnderRepair ?? '—', note: 'Needs maintenance follow-up', variant: 'burgundy', icon: Wrench },
+    { label: 'Bookings today', value: overview?.bookingsToday ?? '—', note: `${overview?.facilitiesFreeNow ?? '—'} facilities free now`, variant: 'default', icon: Calendar },
+  ];
 
   return (
     <div className="page-enter dashboard-page" style={{ maxWidth: '1440px', margin: '0 auto', paddingBottom: '32px' }}>
@@ -227,10 +188,7 @@ export function LiveDashboard({
         </div>
       </div>
       {error && <div className="api-error api-error-banner" role="alert"><CircleAlert size={17} />{error}</div>}
-      {loading && !overview ? (
-        <DashboardSkeleton />
-      ) : overview ? (
-        <>
+      <>
           <section className="overview-metric-grid" aria-label="Key Performance Indicators">
             {metrics.map((metric) => {
               const Icon = metric.icon;
@@ -261,7 +219,7 @@ export function LiveDashboard({
                     <span className="pipeline-stage-index">{String(index + 1).padStart(2, '0')}</span>
                     <span className="pipeline-stage-label">{label}</span>
                     <div className="pipeline-stage-value">
-                      <b>{String(pipelineAtAGlance[key] ?? 0)}</b>
+                      <b>{String(pipelineAtAGlance[key] ?? '—')}</b>
                       <span className="pipeline-stage-track"><i /></span>
                     </div>
                   </div>
@@ -269,8 +227,8 @@ export function LiveDashboard({
               </div>
               <div className="pipeline-panel-footer">
                 <div className="pipeline-legend" aria-label="Project types">
-                  <span><i className="pipeline-legend-blue" />{overview.studentSubmissions ?? 0} student projects</span>
-                  <span><i className="pipeline-legend-gold" />{overview.generalSubmissions ?? 0} general innovations</span>
+                  <span><i className="pipeline-legend-blue" />{overview?.studentSubmissions ?? '—'} student projects</span>
+                  <span><i className="pipeline-legend-gold" />{overview?.generalSubmissions ?? '—'} general innovations</span>
                 </div>
                 <Link to="/submissions" className="pipeline-configure-link">
                   Configure pathway <ArrowRight size={13} />
@@ -278,9 +236,9 @@ export function LiveDashboard({
               </div>
             </div>
             <div className="overview-panel-card">
-              <div style={{ marginBottom: '14px' }}><h2 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--dashboard-ink)', margin: '0 0 3px' }}>Needs attention</h2><p style={{ fontSize: '12px', color: 'var(--dashboard-muted)', margin: 0 }}>{needsAttention.length} {needsAttention.length === 1 ? 'item' : 'items'} with an open next step</p></div>
+              <div style={{ marginBottom: '14px' }}><h2 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--dashboard-ink)', margin: '0 0 3px' }}>Needs attention</h2><p style={{ fontSize: '12px', color: 'var(--dashboard-muted)', margin: 0 }}>{overview ? `${needsAttention.length} ${needsAttention.length === 1 ? 'item' : 'items'} with an open next step` : '— items with an open next step'}</p></div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                {needsAttention.length ? needsAttention.slice(0, 5).map((item, index) => (
+                {!overview ? <p style={{ fontSize: '12px', color: 'var(--dashboard-muted)', margin: '8px 10px' }}>—</p> : needsAttention.length ? needsAttention.slice(0, 5).map((item, index) => (
                   <Link to={item.id?.startsWith?.('na-') ? '/submissions' : item.id ? `/submissions/${item.id}` : '/submissions'} key={item.id} style={{ display: 'flex', alignItems: 'center', width: '100%', padding: '9px 10px', borderRadius: '10px', textDecoration: 'none', color: 'inherit' }}>
                     <span style={{ width: '26px', height: '26px', borderRadius: '50%', background: 'var(--dashboard-positive-bg)', color: 'var(--dashboard-positive)', fontSize: '11px', fontWeight: 700, display: 'grid', placeItems: 'center', flexShrink: 0, marginRight: '12px' }}>{String(index + 1).padStart(2, '0')}</span>
                     <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: 'block', fontSize: '13px', color: 'var(--dashboard-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.title}</b><small style={{ display: 'block', fontSize: '11px', color: 'var(--dashboard-muted)', marginTop: '2px' }}>{item.subtext || item.reason}</small></span>
@@ -325,8 +283,7 @@ export function LiveDashboard({
               ))}
             </div>
           </section>
-        </>
-      ) : null}
+      </>
     </div>
   );
 }

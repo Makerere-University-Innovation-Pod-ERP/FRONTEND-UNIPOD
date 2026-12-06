@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { backendApi } from '@/services/backend-api';
@@ -44,7 +44,7 @@ function renderDashboard(props = {}) {
 }
 
 describe('LiveDashboard', () => {
-  it('renders dashboard skeletons while the initial data is pending', async () => {
+  it('renders the full dashboard layout while the initial data is pending', async () => {
     let resolveDashboard;
     vi.spyOn(backendApi, 'dashboard').mockImplementation(() => new Promise((resolve) => {
       resolveDashboard = resolve;
@@ -54,8 +54,10 @@ describe('LiveDashboard', () => {
 
     const { container } = renderDashboard();
 
-    expect(screen.getByRole('status', { name: 'Loading dashboard' })).toBeInTheDocument();
-    expect(container.querySelectorAll('.animate-pulse').length).toBeGreaterThan(20);
+    expect(container.querySelectorAll('.overview-metric-card')).toHaveLength(5);
+    expect(screen.getByText('Pipeline at a glance')).toBeInTheDocument();
+    expect(screen.getByText('Needs attention')).toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Loading dashboard' })).not.toBeInTheDocument();
     expect(container.querySelector('.live-loading')).not.toBeInTheDocument();
 
     await act(async () => {
@@ -67,7 +69,57 @@ describe('LiveDashboard', () => {
       });
     });
 
-    expect(screen.queryByRole('status', { name: 'Loading dashboard' })).not.toBeInTheDocument();
+    expect(screen.getByText('Total submissions').closest('article').querySelector('strong'))
+      .toHaveTextContent('0');
+  });
+
+  it('shows overview data before secondary metrics finish loading', async () => {
+    let resolveEquipment;
+    let resolveFacilities;
+    vi.spyOn(backendApi, 'dashboard').mockResolvedValue({
+      totalBriefs: 12,
+      studentSubmissions: 8,
+      generalSubmissions: 4,
+      byStage: Object.fromEntries([
+        'SUBMITTED',
+        'IN_FACT_FINDING',
+        'READY_FOR_REVIEW',
+        'IN_REVIEW',
+        'IMPROVEMENT_REQUESTED',
+        'COMPLETED',
+      ].map((stage) => [stage, 0])),
+      needsAttention: [],
+    });
+    vi.spyOn(backendApi, 'submissions').mockResolvedValue({ items: [], totalElements: 0 });
+    vi.spyOn(equipmentApi, 'list').mockImplementation(() => new Promise((resolve) => {
+      resolveEquipment = resolve;
+    }));
+    vi.spyOn(bookingsApi, 'facilities').mockImplementation(() => new Promise((resolve) => {
+      resolveFacilities = resolve;
+    }));
+    vi.spyOn(bookingsApi, 'list').mockResolvedValue({
+      items: [],
+      totalElements: 0,
+      totalPages: 0,
+      page: 0,
+      size: 1,
+    });
+
+    const { container } = renderDashboard();
+
+    expect(await screen.findByText('Pipeline at a glance')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('Total submissions').closest('article').querySelector('strong'))
+        .toHaveTextContent('12');
+    });
+    expect(screen.getByText('Equipment under repair').closest('article').querySelector('strong'))
+      .toHaveTextContent('—');
+
+    await act(async () => {
+      resolveEquipment([]);
+      resolveFacilities([]);
+    });
+    expect(container.querySelectorAll('.overview-metric-card strong')[3]).toHaveTextContent('0');
   });
 
   it('renders zero pipeline counts when the overview omits the stage breakdown', async () => {
@@ -88,8 +140,10 @@ describe('LiveDashboard', () => {
     const { container } = renderDashboard();
 
     expect(await screen.findByText('Pipeline at a glance')).toBeInTheDocument();
-    expect([...container.querySelectorAll('.pipeline-tile b')].map((count) => count.textContent))
-      .toEqual(Array(6).fill('0'));
+    await waitFor(() => {
+      expect([...container.querySelectorAll('.pipeline-tile b')].map((count) => count.textContent))
+        .toEqual(Array(6).fill('0'));
+    });
   });
 
   it('renders pipeline and project type counts from filtered submissions', async () => {
@@ -132,8 +186,10 @@ describe('LiveDashboard', () => {
     const { container } = renderDashboard();
 
     expect(await screen.findByText('Pipeline at a glance')).toBeInTheDocument();
-    expect([...container.querySelectorAll('.pipeline-tile b')].map((count) => count.textContent))
-      .toEqual(['2', '1', '3', '1', '2', '1']);
+    await waitFor(() => {
+      expect([...container.querySelectorAll('.pipeline-tile b')].map((count) => count.textContent))
+        .toEqual(['2', '1', '3', '1', '2', '1']);
+    });
     expect(await screen.findByText('82 student projects')).toBeInTheDocument();
     expect(screen.getByText('171 general innovations')).toBeInTheDocument();
     expect([...container.querySelectorAll('.overview-metric-card strong')].map((value) => value.textContent))
