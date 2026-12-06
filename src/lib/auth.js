@@ -15,7 +15,6 @@ export function canCreateSubmission(roles) {
 
 export function getRoleLandingPath(roles) {
   if (roles.includes('ROLE_ADMINISTRATOR')) return '/';
-  if (roles.includes('ROLE_TELECOMS_DOMAIN_OWNER')) return '/telecoms/requests';
   if (roles.includes('ROLE_SUBMITTER')) return '/my-submissions';
   if (roles.includes('ROLE_RECEPTIONIST')) return '/reception/home';
   if (roles.includes('ROLE_REVIEWER')) return '/reviewer/workspace';
@@ -137,7 +136,6 @@ export function loadSession() {
 const DEPARTMENT_ROLE_MAP = {
   TEXTILE: 'ROLE_TEXTILE_DOMAIN_OWNER',
   CNC: 'ROLE_CNC_DOMAIN_OWNER',
-  TELECOMS: 'ROLE_TELECOMS_DOMAIN_OWNER',
   MULTIMEDIA: 'ROLE_MULTIMEDIA_OFFICER',
 };
 

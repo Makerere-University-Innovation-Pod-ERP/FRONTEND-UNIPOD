@@ -1,6 +1,5 @@
 /**
  * Multimedia equipment register and lending (Assignment 8). Mirrors the
- * Telecoms equipment/lending domain rules (src/lib/telecoms.js) for a
  * separate inventory of AV/recording gear.
  */
 

@@ -4,7 +4,6 @@ import { bookingsApi } from '@/services/bookings';
 import { ApiError } from '@/services/api-client';
 import { isCncFacility } from '@/services/cnc';
 import { equipmentApi } from '@/services/equipment';
-import { telecomsApi } from '@/services/telecoms';
 import { textileApi } from '@/services/textile';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -70,28 +69,16 @@ export function NotificationRecordRedirectPage({ token, onUnauthorized }) {
 async function resolveTarget(entityType, entityId, token, signal) {
   const kind = entityType?.toLowerCase();
   if (kind === 'equipment_item') {
-    const [multimedia, telecoms] = await accessibleResults([
-      equipmentApi.list(token, signal),
-      telecomsApi.equipment(token, signal),
-    ]);
+    const [multimedia] = await accessibleResults([equipmentApi.list(token, signal)]);
     if (multimedia?.some((item) => item.id === entityId)) {
       return `/multimedia/equipment?equipment=${encodeURIComponent(entityId)}`;
-    }
-    if (telecoms?.some((item) => item.id === entityId)) {
-      return `/telecoms/equipment?equipment=${encodeURIComponent(entityId)}`;
     }
   }
 
   if (kind === 'stock_item') {
-    const [textile, telecoms] = await accessibleResults([
-      textileApi.stock(token, signal).then((result) => result.items),
-      telecomsApi.stock(token, signal),
-    ]);
+    const [textile] = await accessibleResults([textileApi.stock(token, signal).then((result) => result.items)]);
     if (textile?.some((item) => item.id === entityId)) {
       return `/textile/stock/movements?item=${encodeURIComponent(entityId)}`;
-    }
-    if (telecoms?.some((item) => item.id === entityId)) {
-      return `/telecoms/stock/movements?item=${encodeURIComponent(entityId)}`;
     }
   }
 
