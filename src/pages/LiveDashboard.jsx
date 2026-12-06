@@ -10,6 +10,7 @@ import {
   Folder,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { Skeleton } from '@/components/ui/skeleton';
 import { accountFullName, useMe } from '@/hooks/useMe';
 import { ApiError, backendApi } from '@/services/backend-api';
 import { BLOCKING_BOOKING_STATUSES, bookingsApi } from '@/services/bookings';
@@ -46,6 +47,103 @@ function isUnauthorizedError(reason) {
   return reason instanceof ApiError && reason.status === 401;
 }
 
+function DashboardSkeleton() {
+  return (
+    <div role="status" aria-label="Loading dashboard" aria-busy="true">
+      <section className="overview-metric-grid" aria-hidden="true">
+        {Array.from({ length: 5 }, (_, index) => (
+          <article className="overview-metric-card card-default" key={index}>
+            <div className="flex items-start justify-between gap-2">
+              <Skeleton className="h-3 w-28" />
+              <Skeleton className="h-8 w-8 rounded-full" />
+            </div>
+            <Skeleton className="mt-4 h-9 w-16" />
+            <Skeleton className="mt-3 h-3 w-36 max-w-full" />
+          </article>
+        ))}
+      </section>
+      <section className="overview-middle-grid" aria-hidden="true">
+        <div className="overview-panel-card">
+          <div className="mb-[18px] flex justify-between gap-4">
+            <div className="space-y-2">
+              <Skeleton className="h-5 w-40" />
+              <Skeleton className="h-3 w-52 max-w-full" />
+            </div>
+            <Skeleton className="h-4 w-24 shrink-0" />
+          </div>
+          <div className="overview-pipeline-subgrid">
+            {Array.from({ length: 6 }, (_, index) => (
+              <div className="overview-subbox" key={index}>
+                <Skeleton className="h-3 w-20 max-w-full" />
+                <Skeleton className="mt-2 h-6 w-10" />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="overview-panel-card">
+          <div className="mb-4 space-y-2">
+            <Skeleton className="h-5 w-32" />
+            <Skeleton className="h-3 w-48 max-w-full" />
+          </div>
+          <div className="space-y-3">
+            {Array.from({ length: 5 }, (_, index) => (
+              <div className="flex items-center gap-3" key={index}>
+                <Skeleton className="h-7 w-7 shrink-0 rounded-full" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <Skeleton className="h-3 w-3/4" />
+                  <Skeleton className="h-3 w-1/2" />
+                </div>
+                <Skeleton className="h-4 w-4 shrink-0" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+      <section className="overview-bottom-grid" aria-hidden="true">
+        <div className="overview-panel-card">
+          <Skeleton className="mb-4 h-4 w-36" />
+          <Skeleton className="mb-5 h-8 w-32" />
+          <div className="flex h-12 items-end gap-1">
+            {[35, 55, 45, 75, 95, 70, 85].map((height, index) => (
+              <Skeleton className="flex-1 rounded" key={index} style={{ height: `${height}%` }} />
+            ))}
+          </div>
+          <Skeleton className="mt-4 h-3 w-56 max-w-full" />
+        </div>
+        <div className="overview-panel-card">
+          <Skeleton className="mb-4 h-4 w-36" />
+          <div className="space-y-4">
+            {Array.from({ length: 4 }, (_, index) => (
+              <div className="space-y-2" key={index}>
+                <div className="flex justify-between gap-3">
+                  <Skeleton className="h-3 w-32 max-w-full" />
+                  <Skeleton className="h-3 w-16 shrink-0" />
+                </div>
+                <Skeleton className="h-1 w-full rounded-full" />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="overview-panel-card">
+          <Skeleton className="mb-4 h-4 w-32" />
+          <div className="space-y-4">
+            {Array.from({ length: 3 }, (_, index) => (
+              <div className="flex gap-3" key={index}>
+                <Skeleton className="mt-1 h-2 w-2 shrink-0 rounded-full" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-3 w-full" />
+                  <Skeleton className="h-3 w-4/5" />
+                  <Skeleton className="h-3 w-24" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export function LiveDashboard({
   token,
   subject,
@@ -57,6 +155,7 @@ export function LiveDashboard({
   const [facilities, setFacilities] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
   const { data: me } = useMe(token);
   const pipelineAtAGlance = overview?.pipelineAtAGlance ?? overview?.byStage ?? {};
   const adminName = accountFullName(me)
@@ -85,8 +184,10 @@ export function LiveDashboard({
       else if (!isAbortError(reason)) {
         setError(reason instanceof Error ? reason.message : 'Could not load the dashboard.');
       }
+    } finally {
+      setLoading(false);
     }
-  }, [loadDetails, token, onUnauthorized]);
+  }, [token, onUnauthorized]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -175,7 +276,10 @@ export function LiveDashboard({
         </div>
       </div>
       {error && <div className="api-error api-error-banner" role="alert"><CircleAlert size={17} />{error}</div>}
-      <>
+      {loading && !overview ? (
+        <DashboardSkeleton />
+      ) : overview ? (
+        <>
           <section className="overview-metric-grid" aria-label="Key Performance Indicators">
             {metrics.map((metric) => {
               const Icon = metric.icon;
@@ -320,7 +424,8 @@ export function LiveDashboard({
               )}
             </div>
           </section>
-      </>
+        </>
+      ) : null}
     </div>
   );
 }
