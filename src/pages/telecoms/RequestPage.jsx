@@ -36,6 +36,9 @@ const REQUESTS_GUIDE_STEPS = [
 export function RequestsIndexPage({ token, onUnauthorized }) {
   const requestsQuery = useTelecomsRequests(token);
   const [filter, setFilter] = useState('');
+  const [guideSeen, setGuideSeen] = useState(
+    () => window.localStorage.getItem(REQUESTS_GUIDE_KEY) === 'true',
+  );
   const [guideOpen, setGuideOpen] = useState(
     () => window.localStorage.getItem(REQUESTS_GUIDE_KEY) !== 'true',
   );
@@ -56,7 +59,11 @@ export function RequestsIndexPage({ token, onUnauthorized }) {
     }
 
     if (typeof target.scrollIntoView === 'function') {
-      target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      target.scrollIntoView({
+        block: guideStep === 2 ? 'center' : 'nearest',
+        inline: 'nearest',
+        behavior: 'instant',
+      });
     }
     const updateSpotlight = () => {
       const bounds = target.getBoundingClientRect();
@@ -83,6 +90,7 @@ export function RequestsIndexPage({ token, onUnauthorized }) {
 
   const dismissGuide = () => {
     window.localStorage.setItem(REQUESTS_GUIDE_KEY, 'true');
+    setGuideSeen(true);
     setGuideOpen(false);
     setGuideStep(0);
   };
@@ -114,10 +122,16 @@ export function RequestsIndexPage({ token, onUnauthorized }) {
       >
         <button
           type="button"
-          className="btn telecoms-requests-page__guide-trigger"
-          onClick={() => setGuideOpen(true)}
+          aria-label="Quick guide"
+          title="Quick guide"
+          className={`btn telecoms-requests-page__guide-trigger${guideSeen ? ' telecoms-requests-page__guide-trigger--compact' : ''}`}
+          onClick={() => {
+            setGuideStep(0);
+            setGuideOpen(true);
+          }}
         >
-          <CircleHelp size={15} aria-hidden="true" />Quick guide
+          <CircleHelp size={15} aria-hidden="true" />
+          <span className="telecoms-requests-page__guide-label">Quick guide</span>
         </button>
         <Link id="telecoms-requests-board" className="btn btn-primary" to="/telecoms/board">View Request Board</Link>
       </PageHeading>

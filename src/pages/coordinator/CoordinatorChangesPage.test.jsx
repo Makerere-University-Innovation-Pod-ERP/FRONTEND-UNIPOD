@@ -20,6 +20,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CoordinatorChangesPage } from './CoordinatorChangesPage';
 import { coordinatorBriefs } from '@/mocks/fixtures/coordinator';
 
+const futureDueDate = new Date(Date.now() + 45 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
 // If the fake-timers test below fails before reaching its own
 // `vi.useRealTimers()` call, every test after it in this file would run
 // under frozen timers — breaking Testing Library's `findBy*` polling and
@@ -27,6 +29,10 @@ import { coordinatorBriefs } from '@/mocks/fixtures/coordinator';
 // how that one test ends.
 afterEach(() => {
   vi.useRealTimers();
+});
+
+beforeEach(() => {
+  window.localStorage.setItem('coordinator-changes-guide-dismissed', 'true');
 });
 
 function renderChanges(id = 'IH-26029') {
@@ -48,6 +54,7 @@ function renderChanges(id = 'IH-26029') {
 describe('CoordinatorChangesPage — recorded request', () => {
   it('shows the brief summary with applicant, version and status', async () => {
     renderChanges();
+    expect(screen.getByRole('region', { name: /improvement request/i })).toHaveClass('inbox-hero', 'coordinator-hero');
     expect(await screen.findByText('Maternal Health Follow-up Platform')).toBeInTheDocument();
     expect(screen.getByText('IH-26029 · STU-2026-002')).toBeInTheDocument();
     expect(screen.getByText('Brian Ssekandi')).toBeInTheDocument();
@@ -212,7 +219,7 @@ describe('CoordinatorChangesPage — writing a request', () => {
       screen.getByLabelText(/instructions to the applicant/i),
       'Please name the price source and say how often it is refreshed.',
     );
-    await user.type(screen.getByLabelText(/improved version due by/i), '2026-12-01');
+    await user.type(screen.getByLabelText(/improved version due by/i), futureDueDate);
     await user.click(screen.getByRole('button', { name: /save refinement request/i }));
     expect(await screen.findByText('What the applicant must change')).toBeInTheDocument();
     expect(screen.getByText(/name the price source and say how often/i)).toBeInTheDocument();

@@ -219,7 +219,7 @@ describe('Design check & quote', () => {
     renderAt('/cnc/review?job=cnc-1', [['/cnc/review', DesignCheckPage]]);
     const form = await screen.findByRole('form', { name: /design check for laser-cut display stand/i });
     await user.click(within(form).getByRole('button', { name: 'Choose CNC price' }));
-    await user.click(within(form).getByRole('option', { name: /laser cutting/i }));
+    await user.click(await screen.findByRole('option', { name: /laser cutting/i }));
     await user.click(within(form).getByRole('button', { name: /send quote/i }));
     expect(await within(form).findByRole('alert')).toHaveTextContent(/every design check/i);
 

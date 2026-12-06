@@ -111,4 +111,24 @@
 @media(max-width:980px){.inbox-layout{grid-template-columns:minmax(0,1fr) 250px}.inbox-hero{padding:30px}.inbox-float-card{right:-2px}}
 @media(max-width:760px){.inbox-hero{grid-template-columns:minmax(0,1fr) 170px;min-height:228px;padding:25px 22px}.inbox-hero-art{min-height:160px}.inbox-orbit{width:145px;height:145px}.inbox-hero-bell{width:73px;height:73px;border-radius:25px}.inbox-float-card{right:-11px;bottom:3px;padding:8px 10px}.inbox-spark-one{right:18%}.inbox-layout{grid-template-columns:1fr}.inbox-aside{grid-template-columns:1fr 1fr}.inbox-push-card{grid-row:span 2}}
 @media(max-width:560px){.inbox-hero{grid-template-columns:minmax(0,1fr);padding:24px 20px}.inbox-hero-copy{position:relative;z-index:1}.inbox-hero h1{font-size:37px}.inbox-hero-description{max-width:330px}.inbox-hero-art{position:absolute;right:-22px;bottom:-42px;width:155px;height:155px;min-height:0;opacity:.38}.inbox-orbit{width:145px;height:145px}.inbox-hero-bell{width:66px;height:66px}.inbox-float-card{display:none}.inbox-stats{grid-template-columns:1fr 1fr;gap:8px}.inbox-stat:last-child{grid-column:1/-1}.inbox-stat{min-height:63px;padding:10px}.inbox-feed{padding:17px 14px}.inbox-feed-heading{align-items:flex-start}.inbox-mark-all{padding:0 8px;font-size:8px}.inbox-controls{align-items:stretch;flex-direction:column}.inbox-search{width:100%}.inbox-item{grid-template-columns:34px minmax(0,1fr) auto;gap:9px;padding:13px 1px}.inbox-item-icon{width:33px;height:33px;border-radius:11px}.inbox-unread-label,.inbox-read-label{display:none}.inbox-item-action>button{width:27px;height:27px}.inbox-item-meta{gap:6px;flex-wrap:wrap}.inbox-item-meta time{font-size:8px}.inbox-aside{grid-template-columns:1fr}.inbox-push-card{grid-row:auto}}
+.live-page .student-submissions-search-submit{
+  min-width:78px;
+  min-height:42px;
+  padding:0 18px;
+  border:1px solid var(--forest);
+  border-radius:12px;
+  background:var(--forest);
+  color:#fff;
+  font-weight:750;
+  box-shadow:0 5px 15px color-mix(in srgb,var(--forest) 20%,transparent);
+}
+.live-page .student-submissions-search-submit:hover:not(:disabled){
+  border-color:var(--forest-dim);
+  background:var(--forest-dim);
+  color:#fff;
+}
+.live-page .student-submissions-search-submit:focus-visible{
+  outline:2px solid var(--forest);
+  outline-offset:3px;
+}
 @media(prefers-reduced-motion:reduce){.inbox-item,.inbox-loading span{animation:none}.inbox-push-button{transition:none}}

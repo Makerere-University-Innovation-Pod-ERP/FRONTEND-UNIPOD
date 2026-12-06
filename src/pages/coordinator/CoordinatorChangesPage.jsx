@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   CircleAlert,
   CircleDashed,
+  CircleHelp,
   CircleSlash,
   Clock,
   LoaderCircle,
@@ -19,6 +20,9 @@ import {
   Trash2,
   TriangleAlert,
 } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { PageGuide, usePageGuide } from '@/components/PageGuide';
+import { PageHeroBanner } from '@/components/PageHeroBanner';
 import { useChangesView, useSaveChangeRequest } from '@/hooks/useCoordinator';
 import { ApiError } from '@/services/api-client';
 import { formatDate, formatStage } from '@/lib/presentation';
@@ -50,6 +54,20 @@ const TONE_ICON = {
   none: CalendarClock,
 };
 
+const COORDINATOR_CHANGES_GUIDE_KEY = 'coordinator-changes-guide-dismissed';
+const COORDINATOR_CHANGES_GUIDE_STEPS = [
+  {
+    target: '#coordinator-changes-summary',
+    title: 'Review the brief',
+    description: 'Check the summary, current status, and the reviewer decisions before asking for changes.',
+  },
+  {
+    target: '#coordinator-changes-actions',
+    title: 'Write the improvement request',
+    description: 'List the specific changes, give the applicant guidance, and set the deadline for the improved version.',
+  },
+];
+
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
 const changeRequestSchema = z.object({
@@ -72,6 +90,11 @@ export function CoordinatorChangesPage({ token, onUnauthorized }) {
   const { id } = useParams();
   const query = useChangesView(token, id);
   const { data, isLoading, error } = query;
+  const guide = usePageGuide({
+    storageKey: COORDINATOR_CHANGES_GUIDE_KEY,
+    steps: COORDINATOR_CHANGES_GUIDE_STEPS,
+    ready: !isLoading && Boolean(data),
+  });
 
   const unauthorized = error instanceof ApiError && error.status === 401;
   const notFound = error instanceof ApiError && error.status === 404;
@@ -82,19 +105,51 @@ export function CoordinatorChangesPage({ token, onUnauthorized }) {
 
   return (
     <div className="live-page page-enter">
-      <div className="live-page-heading">
-        <div>
-          <p className="eyebrow">COORDINATOR · ASK FOR CHANGES</p>
-          <h1>Improvement request.</h1>
-          <p>What the applicant needs to change, and when the improved version is expected.</p>
-        </div>
-        <div className="heading-actions">
-          <Link className="btn btn-outline" to="/coordinator/improvements">
-            <ArrowLeft size={15} aria-hidden="true" />
-            Back to Ideas Being Improved
-          </Link>
-        </div>
-      </div>
+      <PageHeroBanner
+        id="coordinator-changes-title"
+        className="coordinator-hero"
+        eyebrow="COORDINATOR · ASK FOR CHANGES"
+        title={<>Improvement <em>request.</em></>}
+        description="What the applicant needs to change, and when the improved version is expected."
+        metaPrimary={data?.brief ? `v${data.brief.versions} · ${formatStage(data.brief.stage)}` : 'Change request'}
+        metaSecondary={data?.brief?.submitterName ? `Applicant: ${data.brief.submitterName}` : 'Specify required improvements & deadline'}
+        icon={CalendarClock}
+        statValue={data?.refinement?.changes?.length ?? data?.suggestedChanges?.length ?? '—'}
+        statLabel="requested changes"
+        actions={(
+          <>
+            <TooltipProvider delayDuration={0}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    ref={guide.triggerRef}
+                    type="button"
+                    aria-label="How to use this page"
+                    className={`btn btn-outline inbox-hero-guide-trigger${guide.dismissed ? ' is-compact' : ''}`}
+                    onClick={guide.openGuide}
+                  >
+                    <CircleHelp size={15} aria-hidden="true" />
+                    <span className="guide-trigger-label">How to use this page</span>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent
+                  className="page-guide-trigger-tooltip"
+                  side="bottom"
+                  align="start"
+                  sideOffset={8}
+                  collisionPadding={12}
+                >
+                  Open a guided walkthrough of reviewing a brief and writing its improvement request.
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+            <Link className="btn btn-outline" to="/coordinator/improvements">
+              <ArrowLeft size={15} aria-hidden="true" />
+              Back to Ideas Being Improved
+            </Link>
+          </>
+        )}
+      />
 
       {isLoading && (
         <LoadingSkeleton label="Loading the improvement request…" variant="detail" />
@@ -122,6 +177,7 @@ export function CoordinatorChangesPage({ token, onUnauthorized }) {
       )}
 
       {data && <ChangesView token={token} id={id} view={data} />}
+      <PageGuide guide={guide} steps={COORDINATOR_CHANGES_GUIDE_STEPS} label="Coordinator" titleId="coordinator-changes-tour" />
     </div>
   );
 }
@@ -132,7 +188,7 @@ function ChangesView({ token, id, view }) {
   return (
     <>
       {/* A — brief summary */}
-      <section className="live-panel">
+      <section id="coordinator-changes-summary" className="live-panel">
         <div className="coordinator-brief-header">
           <div>
             <p className="coordinator-brief-eyebrow">
@@ -229,7 +285,7 @@ function ChangesView({ token, id, view }) {
       )}
 
       {/* E — actions */}
-      <section className="live-panel">
+      <section id="coordinator-changes-actions" className="live-panel">
         <p className="form-section-title">Actions</p>
         <div className="coordinator-next-step-actions">
           <Link className="btn btn-outline" to="/coordinator/improvements">

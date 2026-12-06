@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { X, Calendar, MapPin, User, FileText, ArrowRight, Lock } from 'lucide-react';
 import { useMediaOverview, useUpdateMediaStatus } from '@/hooks/useMedia';
 import { nextMediaStep } from '@/lib/media';
+import { ErrorBanner, Loading } from './shared';
 
 const COLUMNS = [
   { key: 'REQUESTED', label: 'REQUESTED' },
@@ -65,13 +66,14 @@ const FALLBACK_REQUESTS = [
 ];
 
 export function MediaServicesPage({ token }) {
-  const { data: overview } = useMediaOverview(token);
+  const overviewQuery = useMediaOverview(token);
+  const overview = overviewQuery.data;
   const [searchParams] = useSearchParams();
   const updateStatus = useUpdateMediaStatus(token);
   const [selectedRequest, setSelectedRequest] = useState(null);
   const linkedRequestId = searchParams.get('request');
 
-  const allRequests = overview?.requests ?? FALLBACK_REQUESTS;
+  const allRequests = overview?.requests ?? [];
   useEffect(() => {
     if (!linkedRequestId || !overview) return;
     const request = overview.requests.find((item) => item.id === linkedRequestId);
@@ -102,32 +104,38 @@ export function MediaServicesPage({ token }) {
         </div>
       </div>
 
-      <section className="ops-board" aria-label="Media Services Kanban board">
-        {COLUMNS.map((column) => {
-          const items = allRequests.filter((item) => item.status === column.key);
-          return (
-            <div key={column.key} className="ops-column">
-              <div className="ops-column-head">
-                <b>{column.label}</b>
-                <span>{items.length}</span>
+      <ErrorBanner error={overviewQuery.error} fallback="Could not load media requests." />
+
+      {overviewQuery.isLoading ? (
+        <Loading label="Loading media requests…" variant="board" columns={COLUMNS.length} />
+      ) : (
+        <section className="ops-board" aria-label="Media Services Kanban board">
+          {COLUMNS.map((column) => {
+            const items = allRequests.filter((item) => item.status === column.key);
+            return (
+              <div key={column.key} className="ops-column">
+                <div className="ops-column-head">
+                  <b>{column.label}</b>
+                  <span>{items.length}</span>
+                </div>
+                {items.length === 0 && <p className="ops-column-empty">Nothing here.</p>}
+                {items.map((item) => (
+                  <article
+                    key={item.id}
+                    data-testid={`media-card-${item.id}`}
+                    onClick={() => setSelectedRequest(item)}
+                    className="ops-card"
+                  >
+                    <h2>{item.title}</h2>
+                    <p>{item.studio && item.studio.trim() ? item.studio : '—'}</p>
+                    <p>{item.assignee}</p>
+                  </article>
+                ))}
               </div>
-              {items.length === 0 && <p className="ops-column-empty">Nothing here.</p>}
-              {items.map((item) => (
-                <article
-                  key={item.id}
-                  data-testid={`media-card-${item.id}`}
-                  onClick={() => setSelectedRequest(item)}
-                  className="ops-card"
-                >
-                  <h2>{item.title}</h2>
-                  <p>{item.studio && item.studio.trim() ? item.studio : '—'}</p>
-                  <p>{item.assignee}</p>
-                </article>
-              ))}
-            </div>
-          );
-        })}
-      </section>
+            );
+          })}
+        </section>
+      )}
 
       {selectedRequest && (
         <div role="dialog" aria-modal="true" className="ops-modal-overlay" onClick={() => setSelectedRequest(null)}>

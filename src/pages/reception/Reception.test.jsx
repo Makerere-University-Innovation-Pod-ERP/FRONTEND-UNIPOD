@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -7,8 +7,14 @@ import { makeMockToken } from '@/mocks/jwt';
 import { ReceptionHomePage } from './ReceptionHomePage';
 import { BriefCheckPage } from './BriefCheckPage';
 import { MissingDocumentsPage } from './MissingDocumentsPage';
+import { ReceptionQueuePage } from '@/pages/ReceptionQueuePage';
 
 const token = makeMockToken(['ROLE_RECEPTIONIST'], 'Reception Desk');
+const GUIDE_DISMISSED_KEY = 'reception-home-guide-dismissed';
+
+beforeEach(() => {
+  window.localStorage.setItem(GUIDE_DISMISSED_KEY, 'true');
+});
 
 /** Shows one Reception screen at the given address, with fresh data loading. */
 function renderAt(path) {
@@ -17,6 +23,7 @@ function renderAt(path) {
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
+          <Route path="/reception" element={<ReceptionQueuePage token={token} onUnauthorized={vi.fn()} />} />
           <Route path="/reception/home" element={<ReceptionHomePage token={token} onUnauthorized={vi.fn()} />} />
           <Route path="/reception/briefs/:id" element={<BriefCheckPage token={token} onUnauthorized={vi.fn()} />} />
           <Route path="/reception/missing-documents" element={<MissingDocumentsPage token={token} onUnauthorized={vi.fn()} />} />
@@ -31,6 +38,7 @@ describe('Reception home', () => {
     const user = userEvent.setup();
     renderAt('/reception/home');
     const counters = await screen.findByRole('region', { name: 'Reception work queue' });
+    expect(screen.getByRole('region', { name: 'Reception home' })).toHaveClass('inbox-hero', 'reception-hero');
     expect(within(counters).getByText('Waiting')).toBeInTheDocument();
     expect(within(counters).getByText('Missing documents')).toBeInTheDocument();
     expect(within(counters).getByText('Updated recently')).toBeInTheDocument();
@@ -39,6 +47,21 @@ describe('Reception home', () => {
     await user.type(screen.getByRole('searchbox', { name: 'Search new briefs' }), 'podcast');
     expect(await screen.findByText('Podcast Series on Local Startups')).toBeInTheDocument();
     await vi.waitFor(() => expect(screen.queryByText('Solar Dryer for Fruit Vendors')).not.toBeInTheDocument());
+  });
+
+  it('walks through the page guide once and remembers it was dismissed', async () => {
+    const user = userEvent.setup();
+    window.localStorage.removeItem(GUIDE_DISMISSED_KEY);
+    renderAt('/reception/home');
+
+    expect(await screen.findByRole('heading', { name: 'Register a walk-in' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByRole('heading', { name: 'Follow up on missing documents' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Skip guide' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(window.localStorage.getItem(GUIDE_DISMISSED_KEY)).toBe('true');
+    expect(screen.getByRole('button', { name: 'How to use this page' })).toHaveClass('is-compact');
   });
 });
 
@@ -82,6 +105,15 @@ describe('Brief check and forward', () => {
 describe('Missing documents list', () => {
   it('lists briefs waiting on the submitter', async () => {
     renderAt('/reception/missing-documents');
+    expect(screen.getByRole('region', { name: 'Missing documents' })).toHaveClass('inbox-hero', 'reception-hero');
     expect(await screen.findByText('Low-cost Signal Booster')).toBeInTheDocument();
+  });
+});
+
+describe('Reception queue', () => {
+  it('renders the green reception hero banner', async () => {
+    renderAt('/reception');
+    expect(screen.getByRole('region', { name: 'Reception queue' })).toHaveClass('inbox-hero', 'reception-hero');
+    expect(await screen.findByText('Drafts awaiting review')).toBeInTheDocument();
   });
 });

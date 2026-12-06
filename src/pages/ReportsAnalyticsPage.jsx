@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CircleAlert, Download } from 'lucide-react';
+import { BarChart3, CircleAlert, CircleCheck, Download, PieChart, Wallet } from 'lucide-react';
 import { backendApi, ApiError } from '@/services/backend-api';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
 import './reports-analytics.css';
@@ -147,7 +147,10 @@ export function ReportsAnalyticsPage({ token, onUnauthorized }) {
 
       <div className="reports-grid">
         <section className="reports-card reports-stages" aria-labelledby="reports-stages-title">
-          <h2 id="reports-stages-title">Submissions by stage</h2>
+          <div className="reports-card-heading">
+            <span className="reports-card-icon" aria-hidden="true"><BarChart3 size={18} /></span>
+            <h2 id="reports-stages-title">Submissions by stage</h2>
+          </div>
           {stageRows.length ? (
             <div className="reports-stage-list">
               {stageRows.map(([label, count]) => (
@@ -175,7 +178,10 @@ export function ReportsAnalyticsPage({ token, onUnauthorized }) {
         </section>
 
         <section className="reports-card reports-split" aria-labelledby="reports-split-title">
-          <h2 id="reports-split-title">Student vs. public split</h2>
+          <div className="reports-card-heading">
+            <span className="reports-card-icon" aria-hidden="true"><PieChart size={18} /></span>
+            <h2 id="reports-split-title">Student vs. public split</h2>
+          </div>
           <div className="reports-split-content">
             <div
               className="reports-donut"
@@ -200,15 +206,22 @@ export function ReportsAnalyticsPage({ token, onUnauthorized }) {
         </section>
 
         <section className="reports-card reports-completion" aria-labelledby="reports-completion-title">
-          <h2 id="reports-completion-title">Completion rate</h2>
+          <div className="reports-card-heading">
+            <span className="reports-card-icon" aria-hidden="true"><CircleCheck size={18} /></span>
+            <h2 id="reports-completion-title">Completion rate</h2>
+          </div>
           <strong>{completionRate}%</strong>
           <p>{completed} of {total} submissions completed</p>
         </section>
 
         <section className="reports-card reports-income" aria-labelledby="reports-income-title">
-          <h2 id="reports-income-title">Income trend</h2>
+          <div className="reports-card-heading">
+            <span className="reports-card-icon" aria-hidden="true"><Wallet size={18} /></span>
+            <h2 id="reports-income-title">Income trend</h2>
+          </div>
           <div className="reports-income-empty">
-            Payment trend data isn’t available in the dashboard feed yet.
+            <span className="reports-income-icon" aria-hidden="true"><Wallet size={18} /></span>
+            <span>Payment trend data isn’t available in the dashboard feed yet.</span>
           </div>
           <p>Verified payment history will appear here when connected.</p>
         </section>

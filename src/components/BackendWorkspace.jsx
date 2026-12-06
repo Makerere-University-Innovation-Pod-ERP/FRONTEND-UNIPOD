@@ -24,6 +24,7 @@ import {
   isCncDomainOwner,
 } from '@/lib/permissions';
 import { useTheme } from '@/hooks/useTheme';
+import { accountFullName, useMe } from '@/hooks/useMe';
 import { Toaster } from '@/components/ui/sonner';
 import {
   notificationKeys,
@@ -164,8 +165,10 @@ export function BackendWorkspace({
   const notificationMenuRef = useRef(null);
   const [hoverTooltip, setHoverTooltip] = useState(null);
   const { theme, toggleTheme } = useTheme();
+  const { data: me } = useMe(session.accessToken);
 
-  const name = session.email || session.subject;
+  const name = accountFullName(me)
+    || (session.subject && !session.subject.includes('@') ? session.subject : 'Signed-in user');
   const role = session.roles[0] ? displayRole(session.roles[0]) : 'Authenticated user';
   const isAdministrator = session.roles.includes('ROLE_ADMINISTRATOR');
   const isSubmitter = session.roles.includes('ROLE_SUBMITTER');

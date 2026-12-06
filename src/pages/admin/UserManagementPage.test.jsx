@@ -13,6 +13,7 @@ const initialUsers = [
   { id: 'staff-1', fullName: 'Martha Akello', email: 'martha.akello@unipod.test', role: 'RECEPTIONIST', departmentId: 'dept-1', active: true, version: 1 },
   { id: 'staff-2', fullName: 'Grace Namuli', email: 'grace.namuli@unipod.test', role: 'REVIEWER', departmentId: 'dept-inactive', active: true, version: 1 },
 ];
+const GUIDE_DISMISSED_KEY = 'user-management-guide-dismissed';
 
 let lastCreateBody;
 let lastUpdateBody;
@@ -92,6 +93,7 @@ async function selectFilter(user, label, option) {
 
 beforeEach(() => {
   toast.dismiss();
+  window.localStorage.setItem(GUIDE_DISMISSED_KEY, 'true');
   useAdminHandlers();
 });
 
@@ -107,6 +109,45 @@ describe('UserManagementPage', () => {
 
     expect(screen.getByRole('row', { name: /grace\.namuli@unipod\.test/i })).toBeInTheDocument();
     expect(screen.queryByRole('row', { name: /martha\.akello@unipod\.test/i })).not.toBeInTheDocument();
+  });
+
+  it('shows a first-visit walkthrough that can be finished and reopened', async () => {
+    const user = userEvent.setup();
+    window.localStorage.removeItem(GUIDE_DISMISSED_KEY);
+    renderPage();
+
+    expect(await screen.findByRole('heading', { name: 'Create a staff account' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('heading', { name: 'Switch account categories' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('heading', { name: 'Create a staff account' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('heading', { name: 'Find a staff member' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('heading', { name: 'Manage roles and access' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Finish' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(window.localStorage.getItem(GUIDE_DISMISSED_KEY)).toBe('true');
+    const guideTrigger = screen.getByRole('button', { name: 'How to use this page' });
+    expect(guideTrigger).toHaveClass('is-compact');
+    await user.hover(guideTrigger);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Open a guided walkthrough of account creation, categories, search, and access controls.',
+    );
+    await user.unhover(guideTrigger);
+    await user.click(guideTrigger);
+    expect(await screen.findByRole('heading', { name: 'Create a staff account' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Close user management guide' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'How to use this page' })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'How to use this page' }));
+    expect(await screen.findByRole('heading', { name: 'Create a staff account' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'How to use this page' })).toHaveFocus();
   });
 
   it('updates staff role and department assignments', async () => {
@@ -144,9 +185,30 @@ describe('UserManagementPage', () => {
 
     expect(await screen.findByText('Account deactivated')).toBeInTheDocument();
     expect(screen.getByText('martha.akello@unipod.test is now deactivated.', { selector: 'p' })).toBeInTheDocument();
-    expect(within(row).getByText('Deactivated')).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /martha\.akello@unipod\.test/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Deactivated/ }));
+    const deactivatedRow = await screen.findByRole('row', { name: /martha\.akello@unipod\.test/i });
+    expect(within(deactivatedRow).getByText('Deactivated')).toBeInTheDocument();
     expect(lastStatusBody).toEqual({ active: false, version: 1 });
     expect(lastStatusBody).not.toHaveProperty('departmentId');
+  });
+
+  it('keeps deactivated accounts out of the active list and groups them separately', async () => {
+    useAdminHandlers([
+      { ...initialUsers[1], active: true },
+      { ...initialUsers[2], active: false },
+    ]);
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(await screen.findByRole('row', { name: /martha\.akello@unipod\.test/i })).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /grace\.namuli@unipod\.test/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Active\s+1/ })).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(screen.getByRole('button', { name: /Deactivated\s+1/ }));
+
+    expect(await screen.findByRole('row', { name: /grace\.namuli@unipod\.test/i })).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /martha\.akello@unipod\.test/i })).not.toBeInTheDocument();
   });
 
   it('keeps the account active when deactivation is cancelled', async () => {
@@ -167,6 +229,7 @@ describe('UserManagementPage', () => {
     const user = userEvent.setup();
     renderPage();
 
+    await user.click(screen.getByRole('button', { name: /Deactivated/ }));
     const row = await screen.findByRole('row', { name: /martha\.akello@unipod\.test/i });
     await user.hover(within(row).getByText('Deactivated'));
 
@@ -180,6 +243,7 @@ describe('UserManagementPage', () => {
     const user = userEvent.setup();
     renderPage();
 
+    await user.click(screen.getByRole('button', { name: /Deactivated/ }));
     const row = await screen.findByRole('row', { name: /martha\.akello@unipod\.test/i });
     await user.hover(within(row).getByText('martha.akello@unipod.test', { selector: 'small' }));
 
@@ -193,11 +257,15 @@ describe('UserManagementPage', () => {
     const user = userEvent.setup();
     renderPage();
 
+    await user.click(screen.getByRole('button', { name: /Deactivated/ }));
     const row = await screen.findByRole('row', { name: /martha\.akello@unipod\.test/i });
     await user.click(within(row).getByRole('button', { name: 'Reactivate' }));
 
     expect(await screen.findByText('Account reactivated')).toBeInTheDocument();
-    expect(within(row).getByText('Active')).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /martha\.akello@unipod\.test/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Active/ }));
+    const reactivatedRow = await screen.findByRole('row', { name: /martha\.akello@unipod\.test/i });
+    expect(within(reactivatedRow).getByText('Active')).toBeInTheDocument();
     expect(lastStatusBody).toEqual({ active: true, version: 1 });
   });
 

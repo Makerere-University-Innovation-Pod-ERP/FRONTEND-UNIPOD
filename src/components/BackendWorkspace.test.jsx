@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BackendWorkspace } from './BackendWorkspace';
+import { backendApi } from '@/services/backend-api';
 import { submissions } from '@/mocks/fixtures/submissions';
 import { resetNotificationMocks } from '@/mocks/handlers';
 
@@ -169,7 +170,10 @@ describe('BackendWorkspace', () => {
     expect(within(navigation).getByRole('link', { name: 'Bookings' })).toHaveClass('active');
   });
 
-  it('keeps My Submissions first and shows the full email address', () => {
+  it('keeps My Submissions first and shows the full name instead of the email address', async () => {
+    vi.spyOn(backendApi, 'me').mockResolvedValue({
+      profile: { fullName: 'Alvin David' },
+    });
     renderShell({
       ...session,
       subject: 'alvin69david',
@@ -179,7 +183,8 @@ describe('BackendWorkspace', () => {
 
     const navigation = screen.getByRole('navigation', { name: 'Main navigation' });
     expect(navigation.querySelector('a')).toHaveTextContent('My Submissions');
-    expect(screen.getByText('alvin69david@gmail.com')).toBeInTheDocument();
+    expect(await screen.findByText('Alvin David')).toBeInTheDocument();
+    expect(screen.queryByText('alvin69david@gmail.com')).not.toBeInTheDocument();
   });
 
   it('keeps the mobile menu toggle beside the brand and opens the sidebar', async () => {

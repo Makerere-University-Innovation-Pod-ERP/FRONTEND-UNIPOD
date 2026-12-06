@@ -186,6 +186,7 @@ describe('NewSubmissionPage wizard', () => {
     const preferredDate = new Date();
     preferredDate.setDate(preferredDate.getDate() + 1);
     const preferredAt = `${preferredDate.getFullYear()}-${String(preferredDate.getMonth() + 1).padStart(2, '0')}-${String(preferredDate.getDate()).padStart(2, '0')}T10:30`;
+    const preferredMonth = preferredDate.toLocaleString('en-US', { month: 'long' });
     const created = {
       id: 'service-request-1',
       title: 'Prototype a solar dryer',
@@ -213,7 +214,7 @@ describe('NewSubmissionPage wizard', () => {
     await user.click(screen.getByRole('button', { name: 'Preferred date' }));
     const dateCalendar = within(await screen.findByRole('dialog'));
     await user.click(dateCalendar.getByRole('button', {
-      name: new RegExp(`${preferredDate.toLocaleString('en-US', { month: 'long' })} ${preferredDate.getDate()}(?:st|nd|rd|th), ${preferredDate.getFullYear()}`),
+      name: new RegExp(`${preferredMonth} ${preferredDate.getDate()}(?:st|nd|rd|th), ${preferredDate.getFullYear()}`),
     }));
     fireEvent.change(screen.getByLabelText('Preferred time'), { target: { value: '10:30' } });
     await user.type(screen.getByLabelText(/phone number/i), '+256 700 123456');

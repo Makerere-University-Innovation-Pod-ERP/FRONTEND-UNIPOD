@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CircleAlert, RefreshCw } from 'lucide-react';
+import { Activity, ArrowUpRight, CircleAlert, Clock3, Inbox, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ApiError, backendApi } from '@/services/backend-api';
 import { formatDate } from '@/lib/presentation';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
+import { ReceptionHero } from '@/pages/reception/shared';
+import './ReceptionQueuePage.css';
 
 export function ReceptionQueuePage({
   token,
@@ -35,34 +37,62 @@ export function ReceptionQueuePage({
   }, [load]);
 
   return (
-    <div className="live-page page-enter">
-      <div className="live-page-heading">
-        <div><p className="eyebrow">WORKSPACE · INTAKE</p><h1>Reception queue</h1><p>Draft submissions awaiting intake review.</p></div>
-        <button className="btn btn-outline" disabled={loading} onClick={() => { setLoading(true); void load(); }}>
-          <RefreshCw size={15} className={loading ? 'spin' : ''} />Refresh
-        </button>
-      </div>
-      {queue && <section className="live-metrics" aria-label="Reception queue summary">
-        <Metric label="In queue" value={queue.inQueueCount} />
-        <Metric label="Awaiting action" value={queue.awaitingActionCount} />
-        <Metric label="Recently updated" value={queue.recentlyUpdatedCount} />
+    <div className="live-page page-enter reception-queue-page">
+      <ReceptionHero
+        id="reception-queue-title"
+        eyebrow="WORKSPACE · INTAKE"
+        title={<>Reception <em>queue</em></>}
+        description="Draft submissions awaiting intake review."
+        metaPrimary={queue ? `${queue.totalElements} draft submissions` : 'Intake queue'}
+        metaSecondary="Review and open incoming case drafts"
+        icon={Inbox}
+        statValue={queue?.totalElements ?? '—'}
+        statLabel="drafts in queue"
+        actions={(
+          <button className="btn btn-outline reception-queue-refresh" type="button" disabled={loading} onClick={() => { setLoading(true); void load(); }}>
+            <RefreshCw size={15} className={loading ? 'spin' : ''} />Refresh
+          </button>
+        )}
+      />
+      {queue && <section className="live-metrics reception-queue-metrics" aria-label="Reception queue summary">
+        <Metric label="In queue" value={queue.inQueueCount} icon={Inbox} tone="green" />
+        <Metric label="Awaiting action" value={queue.awaitingActionCount} icon={Clock3} tone="gold" />
+        <Metric label="Recently updated" value={queue.recentlyUpdatedCount} icon={Activity} tone="red" />
       </section>}
       {error && <div className="api-error api-error-banner" role="alert"><CircleAlert size={17} />{error}</div>}
-      <section className="live-panel">
+      <section className="live-panel reception-queue-panel">
         {loading && !queue
           ? <LoadingSkeleton label="Loading reception queue…" variant="table" />
           : queue?.items.length
-            ? <div className="live-table-wrap"><table className="live-table">
+            ? <>
+              <div className="reception-queue-panel-heading">
+                <div className="reception-queue-panel-title">
+                  <span className="reception-queue-panel-icon" aria-hidden="true"><Inbox size={17} /></span>
+                  <div>
+                    <h2>Drafts awaiting review</h2>
+                    <p>Open a submission to review its intake details.</p>
+                  </div>
+                </div>
+                <span className="reception-queue-count">{queue.totalElements} total</span>
+              </div>
+              <div className="live-table-wrap reception-queue-table-wrap"><table className="live-table reception-queue-table">
               <thead><tr><th>Draft</th><th>Type</th><th>Stage</th><th>Submitted</th><th /></tr></thead>
               <tbody>{queue.items.map((item) => <tr key={item.id}>
                 <td><Link className="case-title" to={`/submissions/${item.id}`}><b>{item.title}</b><small>{item.code || 'Draft · no reference yet'}</small></Link></td>
-                <td>{item.category === 'student' ? 'Student project' : 'General innovation'}</td>
-                <td>{item.stage}</td>
-                <td>{formatDate(item.createdAt)}</td>
-                <td><Link className="btn btn-outline" to={`/submissions/${item.id}`}>Open draft</Link></td>
+                <td><span className="reception-queue-type">{item.category === 'student' ? 'Student project' : 'General innovation'}</span></td>
+                <td><span className="reception-queue-stage">{humanizeStage(item.stage)}</span></td>
+                <td><span className="reception-queue-date">{formatDate(item.createdAt)}</span></td>
+                <td><Link className="btn reception-queue-open" to={`/submissions/${item.id}`}>Open draft<ArrowUpRight size={14} /></Link></td>
               </tr>)}</tbody>
             </table></div>
-            : queue ? <p className="live-empty">There are no drafts in the reception queue.</p> : null}
+            </>
+            : queue ? (
+              <div className="reception-queue-empty">
+                <span aria-hidden="true"><Inbox size={22} /></span>
+                <h2>The queue is clear</h2>
+                <p>There are no draft submissions waiting for intake review.</p>
+              </div>
+            ) : null}
         {queue && <div className="pagination">
           <span>{queue.totalElements} drafts</span>
           <div>
@@ -76,6 +106,21 @@ export function ReceptionQueuePage({
   );
 }
 
-function Metric({ label, value }) {
-  return <article className="live-metric"><p>{label}</p><strong>{value}</strong></article>;
+function humanizeStage(value) {
+  return String(value ?? 'Unknown')
+    .replaceAll('_', ' ')
+    .toLowerCase()
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function Metric({ label, value, icon: Icon, tone }) {
+  return (
+    <article className={`live-metric reception-queue-metric reception-queue-metric--${tone}`}>
+      <div className="reception-queue-metric-top">
+        <p>{label}</p>
+        <span aria-hidden="true"><Icon size={16} /></span>
+      </div>
+      <strong>{value}</strong>
+    </article>
+  );
 }

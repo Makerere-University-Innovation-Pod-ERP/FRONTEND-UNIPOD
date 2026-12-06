@@ -1,8 +1,8 @@
 import { useDeferredValue, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Search } from 'lucide-react';
+import { ArrowLeft, FileWarning, Search } from 'lucide-react';
 import { useMissingDocuments } from '@/hooks/useReception';
-import { BriefTable, ErrorBanner, Loading } from './shared';
+import { BriefTable, ErrorBanner, Loading, ReceptionHero } from './shared';
 import { useSignOutOn401 } from './helpers';
 
 /** Briefs where reception has asked the submitter for missing information. */
@@ -14,14 +14,20 @@ export function MissingDocumentsPage({ token, onUnauthorized }) {
 
   return (
     <div className="live-page page-enter">
-      <div className="live-page-heading">
-        <div>
-          <p className="eyebrow">RECEPTION · MISSING DOCUMENTS</p>
-          <h1>Missing documents</h1>
-          <p>Briefs waiting for the submitter to send missing information.</p>
-        </div>
-        <Link className="btn btn-outline" to="/reception/home"><ArrowLeft size={15} />Reception home</Link>
-      </div>
+      <ReceptionHero
+        id="missing-documents-title"
+        eyebrow="RECEPTION · MISSING DOCUMENTS"
+        title={<>Missing <em>documents</em></>}
+        description="Briefs waiting for the submitter to send missing information."
+        metaPrimary={data ? `${data.length} awaiting documents` : 'Follow-up queue'}
+        metaSecondary="Track open document requests sent to submitters"
+        icon={FileWarning}
+        statValue={data?.length ?? '—'}
+        statLabel="briefs waiting"
+        actions={(
+          <Link className="btn btn-outline" to="/reception/home"><ArrowLeft size={15} />Reception home</Link>
+        )}
+      />
 
       <ErrorBanner error={error} fallback="Could not load the missing documents list." onRetry={() => void refetch()} />
 

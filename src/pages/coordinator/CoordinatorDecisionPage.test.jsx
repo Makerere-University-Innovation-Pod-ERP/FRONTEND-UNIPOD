@@ -7,7 +7,7 @@
  * breakage pre-dates this branch and fixing it needs a dependency change,
  * which is out of scope. Treat every assertion below as unconfirmed.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -31,8 +31,13 @@ function renderDecision(path = '/coordinator/briefs/IH-26024/decision') {
 }
 
 describe('CoordinatorDecisionPage', () => {
+  beforeEach(() => {
+    window.localStorage.setItem('coordinator-decision-guide-dismissed', 'true');
+  });
+
   it('summarises every reviewer choice and their written comment', async () => {
     renderDecision();
+    expect(screen.getByRole('region', { name: /record the decision/i })).toHaveClass('inbox-hero', 'coordinator-hero');
     expect(await screen.findByText('Amina Ssemanda')).toBeInTheDocument();
     expect(screen.getByText('Daniel Kato')).toBeInTheDocument();
     expect(screen.getByText('Recommended')).toBeInTheDocument();

@@ -10,6 +10,8 @@ import {
   useTrainingDepartments,
   useTrainingOverview,
 } from '@/hooks/useTraining';
+import { useRules } from '@/hooks/useRules';
+import { allMustAcceptAccepted, computeAcceptedRulesVersion, RulesAcceptance } from '@/components/RulesAcceptance';
 import { ErrorBanner, Loading } from './shared';
 
 const NEW_SESSION_DEFAULTS = {
@@ -52,6 +54,8 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
   const [createError, setCreateError] = useState('');
   const [newParticipant, setNewParticipant] = useState(NEW_PARTICIPANT_DEFAULTS);
   const [rosterError, setRosterError] = useState('');
+  const [acceptedRuleIds, setAcceptedRuleIds] = useState([]);
+  const rulesQuery = useRules(token);
 
   const safety = variant === 'safety';
   const canManage = roles.some((role) => TRAINING_MANAGER_ROLES.includes(role));
@@ -65,6 +69,12 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
   const totalSeats = sessions.reduce((total, session) => total + session.capacity, 0);
   const upcomingCount = sessions.filter((session) => session.status === 'UPCOMING' || session.status === 'IN_PROGRESS').length;
   const selectedSession = sessions.find((session) => session.id === selectedSessionId) ?? null;
+  const applicableRules = (rulesQuery.data ?? []).filter((rule) => (
+    rule.published
+    && (rule.scope === 'GENERAL' || (rule.scope === 'SECTOR' && rule.scopeId === selectedSession?.departmentId))
+  ));
+  const requiredRules = applicableRules.filter((rule) => rule.mustAccept);
+  const rulesAccepted = requiredRules.length === 0 || allMustAcceptAccepted(requiredRules, acceptedRuleIds);
 
   function setSessionField(field) {
     return (event) => {
@@ -77,6 +87,7 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
     setSelectedSessionId(session.id);
     setNewParticipant(NEW_PARTICIPANT_DEFAULTS);
     setRosterError('');
+    setAcceptedRuleIds([]);
   }
 
   async function submitNewSession(event) {
@@ -131,7 +142,16 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
       setRosterError('Name, registration number and department are required to sign someone up.');
       return;
     }
+    if (rulesQuery.isError) {
+      setRosterError('Could not load the department rules. Try again before registering.');
+      return;
+    }
+    if (!rulesAccepted) {
+      setRosterError('Accept the required department rules before registering.');
+      return;
+    }
     await runRosterAction(async () => {
+      const acceptedRulesVersion = await computeAcceptedRulesVersion(requiredRules);
       await registerMutation.mutateAsync({
         sessionId: selectedSession.id,
         participant: {
@@ -139,9 +159,11 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
           regNumber: newParticipant.regNumber.trim(),
           department: newParticipant.department.trim(),
           ...(newParticipant.contactEmail.trim() ? { contactEmail: newParticipant.contactEmail.trim() } : {}),
+          ...(acceptedRulesVersion ? { acceptedRulesVersion } : {}),
         },
       });
       setNewParticipant(NEW_PARTICIPANT_DEFAULTS);
+      setAcceptedRuleIds([]);
     });
   }
 
@@ -426,9 +448,17 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
                 <label className="tx-label" htmlFor="participant-email">Email (optional)</label>
                 <input id="participant-email" type="email" value={newParticipant.contactEmail} onChange={(event) => setNewParticipant((prev) => ({ ...prev, contactEmail: event.target.value }))} />
               </div>
+              {(rulesQuery.isLoading || rulesQuery.isError || applicableRules.length > 0) && (
+                <div className="tx-field form-field">
+                  <span className="tx-label">Department rules</span>
+                  {rulesQuery.isLoading && <p className="field-note">Loading rules…</p>}
+                  {rulesQuery.isError && <p className="tx-field-error" role="alert">Could not load the department rules. Try again before registering.</p>}
+                  {rulesQuery.isSuccess && <RulesAcceptance rules={applicableRules} value={acceptedRuleIds} onChange={setAcceptedRuleIds} />}
+                </div>
+              )}
               <div className="ops-modal-actions">
                 <button type="button" className="btn btn-outline" onClick={() => setSelectedSessionId(null)}>Done</button>
-                <button type="submit" className="btn btn-primary" disabled={sessionFull || registerMutation.isPending}>
+                <button type="submit" className="btn btn-primary" disabled={sessionFull || registerMutation.isPending || rulesQuery.isLoading || rulesQuery.isError || !rulesAccepted}>
                   {registerMutation.isPending ? 'Signing up…' : 'Sign up'}
                 </button>
               </div>

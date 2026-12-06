@@ -30,3 +30,24 @@ export function useMarkEquipmentWorking(token) {
     },
   });
 }
+
+export function useEquipmentFaults(token, equipmentId) {
+  return useQuery({
+    queryKey: [...EQUIPMENT_KEY, 'faults', equipmentId],
+    queryFn: ({ signal }) => equipmentApi.listFaults(equipmentId, token, signal),
+    enabled: Boolean(token && equipmentId),
+  });
+}
+
+export function useUpdateEquipmentRepair(token) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ faultId, body }) => equipmentApi.updateRepair(faultId, body, token),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: EQUIPMENT_KEY });
+      if (variables.equipmentId) {
+        queryClient.invalidateQueries({ queryKey: [...EQUIPMENT_KEY, 'faults', variables.equipmentId] });
+      }
+    },
+  });
+}
