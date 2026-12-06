@@ -38,7 +38,7 @@ export function BriefSubmittedPage({ isSubmitter = false }) {
     : [
       { label: 'Brief submitted', Icon: Check },
       { label: 'Reception check', Icon: ClipboardCheck },
-      { label: 'Fact-finding', Icon: FileSearch },
+      { label: 'Sent to a department', Icon: FileSearch },
     ];
 
   async function copyReference() {
@@ -105,7 +105,7 @@ export function BriefSubmittedPage({ isSubmitter = false }) {
           <span className="brief-done-label">What happens next</span>
           <p>{isServiceRequest
             ? 'The service team will review your request and contact you about availability and next steps. You can follow updates from your Service Requests page.'
-            : "Reception will check your brief for completeness, then it moves into fact-finding. You'll see status updates on your brief's page as it progresses — no action is needed from you right now."}</p>
+            : "Reception will check your brief for completeness, then forward it to the right department for review. You'll see status updates on your brief's page as it progresses — no action is needed from you right now."}</p>
         </div>
 
         <div className="brief-done-actions">

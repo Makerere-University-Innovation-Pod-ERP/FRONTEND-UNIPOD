@@ -9,19 +9,58 @@ import './DocumentPreviewDialog.css';
 const TEXT_PREVIEW_LIMIT = 200_000;
 const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif'];
 const TEXT_EXTENSIONS = ['txt', 'csv', 'md', 'json', 'log', 'xml'];
+const MIME_TYPES_BY_EXTENSION = {
+  avif: 'image/avif',
+  bmp: 'image/bmp',
+  csv: 'text/csv',
+  gif: 'image/gif',
+  jpeg: 'image/jpeg',
+  jpg: 'image/jpeg',
+  json: 'application/json',
+  log: 'text/plain',
+  md: 'text/markdown',
+  pdf: 'application/pdf',
+  png: 'image/png',
+  svg: 'image/svg+xml',
+  txt: 'text/plain',
+  webp: 'image/webp',
+  xml: 'application/xml',
+};
 
 function extensionOf(name) {
   const match = /\.([a-z0-9]+)$/i.exec(name ?? '');
   return match ? match[1].toLowerCase() : '';
 }
 
+function normalizedMimeType(value) {
+  return (value ?? '').split(';', 1)[0].trim().toLowerCase();
+}
+
+function resolveMimeType(blob, document) {
+  const responseType = normalizedMimeType(blob.type);
+  if (responseType && responseType !== 'application/octet-stream') return responseType;
+
+  const storedType = normalizedMimeType(document.contentType);
+  if (storedType && storedType !== 'application/octet-stream') return storedType;
+
+  const extension = extensionOf(document.originalFilename) || extensionOf(document.name);
+  return MIME_TYPES_BY_EXTENSION[extension] || responseType || storedType;
+}
+
 /** Decide how to render a file from its MIME type, falling back to the file name. */
 function previewKind(mimeType, name) {
-  const type = (mimeType ?? '').toLowerCase();
+  const type = normalizedMimeType(mimeType);
+  if (type && type !== 'application/octet-stream') {
+    if (type === 'application/pdf') return 'pdf';
+    if (type.startsWith('image/')) return 'image';
+    if (type.startsWith('text/') || type === 'application/json') return 'text';
+    return 'other';
+  }
+
   const extension = extensionOf(name);
-  if (type === 'application/pdf' || extension === 'pdf') return 'pdf';
-  if (type.startsWith('image/') || IMAGE_EXTENSIONS.includes(extension)) return 'image';
-  if (type.startsWith('text/') || type === 'application/json' || TEXT_EXTENSIONS.includes(extension)) return 'text';
+  if (extension === 'pdf') return 'pdf';
+  if (IMAGE_EXTENSIONS.includes(extension)) return 'image';
+  if (TEXT_EXTENSIONS.includes(extension)) return 'text';
   return 'other';
 }
 
@@ -83,8 +122,13 @@ function PreviewBody({ token, briefId, document, onUnauthorized }) {
     backendApi.downloadDocument(token, briefId, document.id)
       .then(async (blob) => {
         if (cancelled) return;
-        const kind = previewKind(blob.type, document.name);
-        objectUrl = URL.createObjectURL(blob);
+        const mimeType = resolveMimeType(blob, document);
+        const previewBlob = mimeType && mimeType !== blob.type
+          ? blob.slice(0, blob.size, mimeType)
+          : blob;
+        const fileName = document.originalFilename || document.name;
+        const kind = previewKind(mimeType || blob.type, fileName);
+        objectUrl = URL.createObjectURL(previewBlob);
         const text = kind === 'text' ? (await readBlobText(blob, TEXT_PREVIEW_LIMIT)) : null;
         if (cancelled) return;
         setState({
@@ -148,7 +192,7 @@ function PreviewBody({ token, briefId, document, onUnauthorized }) {
             </a>
           )}
           {ready && (
-            <a className="doc-preview-tool" href={state.url} download={document?.name} aria-label={`Download ${document?.name ?? 'document'}`} title="Download">
+            <a className="doc-preview-tool" href={state.url} download={document?.originalFilename || document?.name} aria-label={`Download ${document?.name ?? 'document'}`} title="Download">
               <Download size={16} />
             </a>
           )}
@@ -210,7 +254,7 @@ function PreviewBody({ token, briefId, document, onUnauthorized }) {
             </span>
             <h3>No inline preview for this file type</h3>
             <p>Download the file to open it in the right app.</p>
-            <a className="btn btn-primary doc-preview-download" href={state.url} download={document?.name}>
+            <a className="btn btn-primary doc-preview-download" href={state.url} download={document?.originalFilename || document?.name}>
               <Download size={15} aria-hidden="true" />Download file
             </a>
           </div>

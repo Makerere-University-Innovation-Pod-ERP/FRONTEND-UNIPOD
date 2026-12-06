@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
   ArrowDown,
+  ArrowLeft,
   ArrowUp,
   ArrowUpRight,
   CheckCircle2,
@@ -13,6 +14,7 @@ import {
   CircleHelp,
   CircleSlash,
   Clock,
+  Eye,
   LoaderCircle,
   RotateCw,
   UserPlus,
@@ -38,9 +40,12 @@ import './CoordinatorBriefPage.css';
 
 const QUEUE_FILTERS = [
   { id: 'all', label: 'All', stages: null },
-  { id: 'awaiting', label: 'Awaiting assessment', stages: ['IN_FACT_FINDING', 'READY_FOR_REVIEW', 'IMPROVEMENT_REQUESTED'] },
+  { id: 'awaiting', label: 'Awaiting assessment', stages: ['FORWARDED', 'READY_FOR_REVIEW', 'IMPROVEMENT_REQUESTED'] },
   { id: 'in-progress', label: 'In progress', stages: ['IN_REVIEW'] },
 ];
+
+const matchesFilter = (brief, filter) => !filter.stages || filter.stages.includes(brief.stage);
+const countFor = (briefs, filter) => (briefs ?? []).filter((brief) => matchesFilter(brief, filter)).length;
 
 const COORDINATOR_BRIEF_GUIDE_KEY = 'coordinator-brief-guide-dismissed';
 const COORDINATOR_BRIEF_GUIDE_STEPS = [
@@ -55,9 +60,9 @@ const COORDINATOR_BRIEF_GUIDE_STEPS = [
     description: 'Choose a case from the queue to see its reviewers, review progress, and the next allowed step.',
   },
   {
-    target: '#coordinator-brief-panel',
+    target: '.coordinator-view-button',
     title: 'Work the brief',
-    description: 'Assign reviewers, receive an improved version, or record the coordinator decision when the brief is ready.',
+    description: 'View a brief to assign reviewers, receive an improved version, or record the coordinator decision when it is ready.',
   },
 ];
 
@@ -127,7 +132,7 @@ export function CoordinatorBriefPage({ token, onUnauthorized }) {
   const guide = usePageGuide({
     storageKey: COORDINATOR_BRIEF_GUIDE_KEY,
     steps: COORDINATOR_BRIEF_GUIDE_STEPS,
-    ready: !briefsQuery.isLoading,
+    ready: !routeId && !briefsQuery.isLoading,
   });
 
   const unauthorized =
@@ -139,9 +144,27 @@ export function CoordinatorBriefPage({ token, onUnauthorized }) {
   }, [unauthorized, onUnauthorized]);
 
   const activeFilter = QUEUE_FILTERS.find((item) => item.id === filterId) ?? QUEUE_FILTERS[0];
-  const visibleBriefs = (briefsQuery.data ?? []).filter(
-    (brief) => !activeFilter.stages || activeFilter.stages.includes(brief.stage),
-  );
+  const visibleBriefs = (briefsQuery.data ?? []).filter((brief) => matchesFilter(brief, activeFilter));
+
+  if (routeId) {
+    return (
+      <div className="live-page page-enter coordinator-brief-page is-detail">
+        <Link to="/coordinator" className="coordinator-back-link">
+          <ArrowLeft size={15} aria-hidden="true" />
+          Back to briefs
+        </Link>
+        <div id="coordinator-brief-panel">
+          <BriefPanel
+            key={routeId}
+            token={token}
+            id={routeId}
+            query={briefQuery}
+            unauthorized={unauthorized}
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="live-page page-enter coordinator-brief-page">
@@ -204,67 +227,97 @@ export function CoordinatorBriefPage({ token, onUnauthorized }) {
       )}
 
       {briefsQuery.isLoading ? (
-        <LoadingSkeleton label="Loading coordinator briefs…" variant="queue-detail" />
+        <LoadingSkeleton label="Loading coordinator briefs…" variant="table" />
       ) : (
-        <div className="queue-grid">
-          <section aria-label="Case queue">
-            <div id="coordinator-filters" className="coordinator-queue-filters" role="group" aria-label="Filter by stage">
-              {QUEUE_FILTERS.map((filter) => (
-                <button
-                  key={filter.id}
-                  type="button"
-                  className="coordinator-filter"
-                  aria-pressed={filter.id === filterId}
-                  onClick={() => setFilterId(filter.id)}
-                >
-                  {filter.label}
-                </button>
-              ))}
-            </div>
-            {visibleBriefs.length ? (
-              <nav id="coordinator-queue" className="queue-list" aria-label="Briefs waiting on the coordinator">
-                {visibleBriefs.map((brief) => (
-                  <Link
-                    key={brief.id}
-                    to={`/coordinator/briefs/${brief.id}`}
-                    className={`queue-row coordinator-queue-row ${brief.id === routeId ? 'active' : ''}`}
-                    aria-current={brief.id === routeId ? 'page' : undefined}
-                  >
-                    <b>{brief.title}</b>
-                    <small>
-                      {brief.code || 'Uncoded'} · {formatDate(brief.updatedAt)} ·{' '}
-                      {formatStage(brief.stage)}
-                    </small>
-                    <small className="queue-reason">{brief.pendingAction}</small>
-                  </Link>
-                ))}
-              </nav>
-            ) : (
-              <p className="live-empty">
-                {briefsQuery.data?.length
-                  ? 'No briefs match this filter.'
-                  : 'No briefs are waiting on you.'}
-              </p>
-            )}
-          </section>
-
-          <div id="coordinator-brief-panel">
-            {routeId ? (
-              <BriefPanel
-                token={token}
-                id={routeId}
-                query={briefQuery}
-                unauthorized={unauthorized}
-              />
-            ) : (
-              <section className="live-panel">
-                <p className="live-empty">Select a brief to open it.</p>
-              </section>
-            )}
+        <section className="coordinator-table-card" aria-label="Case queue">
+          <div id="coordinator-filters" className="coordinator-queue-filters" role="group" aria-label="Filter by stage">
+            {QUEUE_FILTERS.map((filter) => (
+              <button
+                key={filter.id}
+                type="button"
+                className="coordinator-filter"
+                aria-pressed={filter.id === filterId}
+                onClick={() => setFilterId(filter.id)}
+              >
+                {filter.label}
+                <span className="coordinator-filter-count" aria-hidden="true">
+                  {countFor(briefsQuery.data, filter)}
+                </span>
+              </button>
+            ))}
           </div>
-        </div>
+          {visibleBriefs.length ? (
+            <BriefTable briefs={visibleBriefs} />
+          ) : (
+            <p className="live-empty">
+              {briefsQuery.data?.length
+                ? 'No briefs match this filter.'
+                : 'No briefs are waiting on you.'}
+            </p>
+          )}
+        </section>
       )}
       <PageGuide guide={guide} steps={COORDINATOR_BRIEF_GUIDE_STEPS} label="Coordinator" titleId="coordinator-brief-tour" />
+    </div>
+  );
+}
+
+/**
+ * The whole row opens the brief for pointer users; the View link is the single
+ * keyboard and screen-reader target, so each row is announced once.
+ */
+function BriefTable({ briefs }) {
+  const navigate = useNavigate();
+
+  const openRow = (event, id) => {
+    // The link handles its own clicks; selecting text must not navigate.
+    if (event.target.closest('a') || window.getSelection()?.toString()) return;
+    navigate(`/coordinator/briefs/${id}`);
+  };
+
+  return (
+    <div id="coordinator-queue" className="coordinator-table-scroll">
+      <table className="coordinator-table" aria-label="Briefs waiting on the coordinator">
+        <thead>
+          <tr>
+            <th scope="col">Brief</th>
+            <th scope="col">Stage</th>
+            <th scope="col">Next action</th>
+            <th scope="col">Updated</th>
+            <th scope="col"><span className="coordinator-visually-hidden">Open</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {briefs.map((brief) => (
+            <tr key={brief.id} onClick={(event) => openRow(event, brief.id)}>
+              <td className="coordinator-cell-brief">
+                <b>{brief.title}</b>
+                <small>
+                  {brief.code || 'Uncoded'} ·{' '}
+                  {brief.category === 'student' ? 'Student project' : 'General innovation'}
+                </small>
+              </td>
+              <td data-label="Stage">
+                <span className="coordinator-stage" data-stage={brief.stage}>
+                  {formatStage(brief.stage)}
+                </span>
+              </td>
+              <td data-label="Next action">{brief.pendingAction}</td>
+              <td data-label="Updated" className="coordinator-cell-date">{formatDate(brief.updatedAt)}</td>
+              <td className="coordinator-cell-action">
+                <Link
+                  className="coordinator-view-button"
+                  to={`/coordinator/briefs/${brief.id}`}
+                  aria-label={`View ${brief.title}`}
+                >
+                  <Eye size={14} aria-hidden="true" />
+                  View
+                </Link>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -314,7 +367,7 @@ function BriefPanel({ token, id, query, unauthorized }) {
             {brief.id} · {brief.category === 'student' ? 'Student project' : 'General innovation'} ·{' '}
             {brief.code || 'Uncoded'}
           </p>
-          <h2>{brief.title}</h2>
+          <h1>{brief.title}</h1>
         </div>
         <span className="stage-pill">{formatStage(brief.stage)}</span>
       </div>

@@ -53,7 +53,7 @@ describe('FinanceOverviewPage', () => {
     // Card 2
     expect(screen.getByText('AWAITING REVIEW')).toBeInTheDocument();
     expect(screen.getByText('3')).toBeInTheDocument();
-    expect(screen.getByText('Fact-finding + forwarded')).toBeInTheDocument();
+    expect(screen.getByText('Forwarded to departments')).toBeInTheDocument();
 
     // Card 3
     expect(screen.getAllByText('REFINEMENT REQUESTED').length).toBe(2);
@@ -75,7 +75,7 @@ describe('FinanceOverviewPage', () => {
     expect(await screen.findByText('Pipeline at a glance')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /open reports/i })).toBeInTheDocument();
     expect(screen.getByText('SUBMITTED')).toBeInTheDocument();
-    expect(screen.getByText('FACT-FINDING')).toBeInTheDocument();
+    expect(screen.getByText('FORWARDED')).toBeInTheDocument();
     expect(screen.getByText('UNDER REVIEW')).toBeInTheDocument();
     // Also rendered by the metric card above (Card 3) — same label text, two places on the page.
     expect(screen.getAllByText('REFINEMENT REQUESTED').length).toBe(2);

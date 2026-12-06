@@ -157,7 +157,7 @@ function BriefDetails({ token, brief, onUnauthorized }) {
 function OpenRequestNotice({ request }) {
   return (
     <section className="live-panel brief-check-card brief-check-full brief-check-notice" aria-label="Open request to the submitter">
-      <p className="brief-check-notice-title"><TriangleAlert size={15} /> <b>Waiting on the submitter</b> — due {formatDate(request.dueDate)}</p>
+      <p className="brief-check-notice-title"><TriangleAlert size={15} /> <b>Waiting on the submitter</b> {request.dueDate ? `— due ${formatDate(request.dueDate)}` : '— no due date set'}</p>
       <ul className="brief-check-notice-items">{request.items.map((item) => <li key={item}>{item}</li>)}</ul>
       {request.note && <p className="brief-check-notice-note">{request.note}</p>}
       <small>Asked by {request.requestedBy} on {formatDate(request.requestedAt)}</small>

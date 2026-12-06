@@ -18,7 +18,7 @@ const dashboardOverview = {
   completedThisMonth: 3,
   pipeline: {
     INTAKE: 3,
-    FACT_FINDING: 2,
+    FORWARDED: 2,
     UNDER_REVIEW: 4,
     REFINEMENT_REQUESTED: 2,
     FURTHER_HANDLING: 1,

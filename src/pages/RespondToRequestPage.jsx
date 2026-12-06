@@ -18,10 +18,10 @@ export function RespondToRequestPage({ token, onUnauthorized }) {
 
   const load = useCallback(async (signal) => {
     try {
-      const [current, requestView] = await Promise.all([
-        backendApi.caseFile(token, id, signal),
-        backendApi.myImprovement(token, id, signal),
-      ]);
+      const current = await backendApi.caseFile(token, id, signal);
+      const requestView = current.submission.stage === 'IMPROVEMENT_REQUESTED'
+        ? await backendApi.myImprovement(token, id, signal)
+        : null;
       setLoadedCase({ id, caseFile: current, improvement: requestView, error: '' });
       setTitle(current.submission.title);
       setPurpose(current.submission.purpose);
@@ -48,6 +48,7 @@ export function RespondToRequestPage({ token, onUnauthorized }) {
   const currentLoad = loadedCase?.id === id ? loadedCase : null;
   const caseFile = currentLoad?.caseFile ?? null;
   const improvement = currentLoad?.improvement ?? null;
+  const awaitingInformation = caseFile?.submission.stage === 'AWAITING_INFORMATION';
   const error = actionError?.id === id
     ? actionError.message
     : currentLoad?.error ?? '';
@@ -63,12 +64,16 @@ export function RespondToRequestPage({ token, onUnauthorized }) {
     setBusy(true);
     setActionError(null);
     try {
-      await backendApi.submitImprovedVersion(token, id, {
-        title: title.trim(),
-        purpose: purpose.trim(),
-        problemAddressed: problemAddressed.trim(),
-        note: responseNote.trim(),
-      });
+      if (awaitingInformation) {
+        await backendApi.replySubmission(token, id, { note: responseNote.trim() });
+      } else {
+        await backendApi.submitImprovedVersion(token, id, {
+          title: title.trim(),
+          purpose: purpose.trim(),
+          problemAddressed: problemAddressed.trim(),
+          note: responseNote.trim(),
+        });
+      }
       navigate(`/submissions/${id}`);
     } catch (thrown) {
       if (thrown instanceof ApiError && thrown.status === 401) onUnauthorized();
@@ -96,26 +101,42 @@ export function RespondToRequestPage({ token, onUnauthorized }) {
   return (
     <div className="live-page page-enter">
       <Link to={`/submissions/${id}`} className="back-link"><ArrowLeft size={15} />Back to my brief</Link>
-      <div className="live-page-heading compact-heading"><div><p className="eyebrow">RESPOND TO A REQUEST</p><h1>Update your brief.</h1><p>Make the requested changes, then submit — this returns your brief to review.</p></div></div>
+      <div className="live-page-heading compact-heading"><div>
+        <p className="eyebrow">{awaitingInformation ? 'INFORMATION REQUEST' : 'IMPROVEMENT REQUEST'}</p>
+        <h1>{awaitingInformation ? 'Send the missing information.' : 'Update your brief.'}</h1>
+        <p>{awaitingInformation
+          ? 'Reply to the receiving team so your brief can continue through review.'
+          : 'Make the requested changes, then submit — this returns your brief to review.'}</p>
+      </div></div>
       {error && <div className="api-error api-error-banner" role="alert"><CircleAlert size={17} />{error}</div>}
       <form className="live-panel create-form" onSubmit={submit}>
-        <div className="form-grid">
-          <div>
-            <p className="form-section-title" style={{ marginBottom: 10 }}>BEFORE</p>
-            <div className="case-fields">
-              <div className="case-field"><span>Title</span><p>{snapshot?.title ?? caseFile.submission.title}</p></div>
-              <div className="case-field"><span>Purpose</span><p>{snapshot?.purpose ?? caseFile.submission.purpose}</p></div>
-              <div className="case-field"><span>Problem addressed</span><p>{snapshot?.problemAddressed ?? caseFile.submission.problemAddressed}</p></div>
+        {awaitingInformation ? (
+          <div className="requirement-block" style={{ marginBottom: 16 }}>
+            <p className="form-section-title" style={{ marginBottom: 8 }}>WHAT WAS REQUESTED</p>
+            <p className="case-field">
+              {caseFile.submission.informationRequestedNote
+                || 'The receiving team has asked for additional information or a missing document.'}
+            </p>
+          </div>
+        ) : (
+          <div className="form-grid">
+            <div>
+              <p className="form-section-title" style={{ marginBottom: 10 }}>BEFORE</p>
+              <div className="case-fields">
+                <div className="case-field"><span>Title</span><p>{snapshot?.title ?? caseFile.submission.title}</p></div>
+                <div className="case-field"><span>Purpose</span><p>{snapshot?.purpose ?? caseFile.submission.purpose}</p></div>
+                <div className="case-field"><span>Problem addressed</span><p>{snapshot?.problemAddressed ?? caseFile.submission.problemAddressed}</p></div>
+              </div>
+            </div>
+            <div>
+              <p className="form-section-title" style={{ marginBottom: 10 }}>AFTER <span>Edit as needed</span></p>
+              <label className="form-field">Title<input required maxLength={240} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+              <label className="form-field">Purpose<textarea required maxLength={5000} rows={3} value={purpose} onChange={(event) => setPurpose(event.target.value)} /></label>
+              <label className="form-field">Problem addressed<textarea required maxLength={5000} rows={3} value={problemAddressed} onChange={(event) => setProblemAddressed(event.target.value)} /></label>
             </div>
           </div>
-          <div>
-            <p className="form-section-title" style={{ marginBottom: 10 }}>AFTER <span>Edit as needed</span></p>
-            <label className="form-field">Title<input required maxLength={240} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-            <label className="form-field">Purpose<textarea required maxLength={5000} rows={3} value={purpose} onChange={(event) => setPurpose(event.target.value)} /></label>
-            <label className="form-field">Problem addressed<textarea required maxLength={5000} rows={3} value={problemAddressed} onChange={(event) => setProblemAddressed(event.target.value)} /></label>
-          </div>
-        </div>
-        {improvement?.openRequest ? (
+        )}
+        {!awaitingInformation && improvement?.openRequest ? (
           <div className="requirement-block" style={{ marginBottom: 16 }}>
             <p className="form-section-title" style={{ marginBottom: 8 }}>WHAT WAS REQUESTED</p>
             <div className="case-fields">
@@ -130,19 +151,27 @@ export function RespondToRequestPage({ token, onUnauthorized }) {
               </ul>
             ) : null}
           </div>
-        ) : (
+        ) : !awaitingInformation ? (
           <p className="live-note" style={{ marginBottom: 16 }} role="note">
             No improvement request is open on this brief right now.
           </p>
-        )}
-        <label className="form-field">What did you change? <span className="field-note">Required</span>
-          <textarea rows={3} maxLength={2000} value={responseNote} onChange={(event) => { setResponseNote(event.target.value); setNoteError(''); }} placeholder="Summarize how you addressed the reviewer's request" />
+        ) : null}
+        <label className="form-field">{awaitingInformation ? 'Your reply' : 'What did you change?'} <span className="field-note">Required</span>
+          <textarea
+            rows={3}
+            maxLength={2000}
+            value={responseNote}
+            onChange={(event) => { setResponseNote(event.target.value); setNoteError(''); }}
+            placeholder={awaitingInformation
+              ? 'Share the missing details or explain how you addressed the request.'
+              : "Summarize how you addressed the reviewer's request"}
+          />
         </label>
         {noteError && <p className="api-error" role="alert">{noteError}</p>}
         <div className="form-actions">
-          <button className="btn btn-primary" type="submit" disabled={busy || !improvement?.openRequest}>
+          <button className="btn btn-primary" type="submit" disabled={busy || (!awaitingInformation && !improvement?.openRequest)}>
             {busy ? <LoaderCircle size={15} className="spin" /> : <Send size={15} />}
-            Submit response
+            {awaitingInformation ? 'Send reply to reception' : 'Submit response'}
           </button>
         </div>
       </form>

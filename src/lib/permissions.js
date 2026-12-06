@@ -1,4 +1,3 @@
-export const ROLE_FACT_FINDING_OFFICER = 'ROLE_FACT_FINDING_OFFICER';
 export const ROLE_REVIEWER = 'ROLE_REVIEWER';
 export const ROLE_INNOVATION_COORDINATOR = 'ROLE_INNOVATION_COORDINATOR';
 export const ROLE_TEXTILE_DOMAIN_OWNER = 'ROLE_TEXTILE_DOMAIN_OWNER';
@@ -7,10 +6,6 @@ export const ROLE_RECEPTIONIST = 'ROLE_RECEPTIONIST';
 export const ROLE_FINANCE_OFFICER = 'ROLE_FINANCE_OFFICER';
 export const ROLE_MULTIMEDIA_OFFICER = 'ROLE_MULTIMEDIA_OFFICER';
 export const ROLE_CNC_DOMAIN_OWNER = 'ROLE_CNC_DOMAIN_OWNER';
-
-export function isFactFindingOfficer(roles) {
-  return roles.includes(ROLE_FACT_FINDING_OFFICER);
-}
 
 export function isReviewer(roles) {
   return roles.includes(ROLE_REVIEWER);

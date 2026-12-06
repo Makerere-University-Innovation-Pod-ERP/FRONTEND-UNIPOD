@@ -363,10 +363,15 @@ function notificationMeta(type = '') {
   if (normalized.includes('INVOICE') || normalized.includes('PAYMENT')) {
     return { icon: CircleDollarSign, label: 'Finance', tone: 'sage' };
   }
+  if (normalized.startsWith('BRIEF_')) return { icon: FileText, label: 'Casework', tone: 'blue' };
   if (normalized.includes('REVIEW') || normalized.includes('ASSIGNED')) {
     return { icon: ClipboardList, label: 'Review', tone: 'violet' };
   }
-  if (normalized.includes('DOCUMENT') || normalized.includes('SUBMISSION') || normalized.includes('VERSION')) {
+  if (
+    normalized.includes('DOCUMENT')
+    || normalized.includes('SUBMISSION')
+    || normalized.includes('VERSION')
+  ) {
     return { icon: FileText, label: 'Casework', tone: 'blue' };
   }
   return { icon: BellRing, label: 'Update', tone: 'sage' };

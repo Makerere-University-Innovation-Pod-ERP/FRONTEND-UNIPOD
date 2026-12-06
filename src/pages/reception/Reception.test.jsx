@@ -52,6 +52,14 @@ describe('Reception home', () => {
     await vi.waitFor(() => expect(screen.queryByText('Solar Dryer for Fruit Vendors')).not.toBeInTheDocument());
   });
 
+  it('opens a brief when its table row is clicked, or from its View link', async () => {
+    const user = userEvent.setup();
+    renderAt('/reception/home');
+    expect(await screen.findByRole('link', { name: 'View Solar Dryer for Fruit Vendors' })).toBeInTheDocument();
+    await user.click(screen.getByText('Solar Dryer for Fruit Vendors').closest('tr').cells[2]);
+    expect(await screen.findByRole('button', { name: 'Forward' })).toBeInTheDocument();
+  });
+
   it('walks through the page guide once and remembers it was dismissed', async () => {
     const user = userEvent.setup();
     window.localStorage.removeItem(GUIDE_DISMISSED_KEY);
@@ -114,6 +122,42 @@ describe('Brief check and forward', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Close preview' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:preview');
+    vi.unstubAllGlobals();
+  });
+
+  it('uses document metadata to preview PDFs and images from generic downloads', async () => {
+    const user = userEvent.setup();
+    const previewBlobs = [];
+    const createObjectURL = vi.fn((blob) => {
+      previewBlobs.push(blob);
+      return `blob:preview-${previewBlobs.length}`;
+    });
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL }));
+    server.use(
+      http.get(`${API_BASE_URL}/submissions/:id/documents/:documentId/file`, () =>
+        new HttpResponse(new Blob(['file bytes']), {
+          headers: { 'Content-Type': 'application/octet-stream' },
+        })),
+    );
+    renderAt('/reception/briefs/IH-26101');
+
+    await user.click(await screen.findByRole('button', { name: 'Preview Project brief' }));
+    const pdfDialog = await screen.findByRole('dialog', { name: 'Project brief' });
+    expect(await within(pdfDialog).findByText('PDF document')).toBeInTheDocument();
+    expect(pdfDialog.querySelector('iframe')).toHaveAttribute('src', 'blob:preview-1');
+    expect(previewBlobs[0].type).toBe('application/pdf');
+    await user.click(within(pdfDialog).getByRole('button', { name: 'Close preview' }));
+
+    await user.click(await screen.findByRole('button', { name: 'Preview Supporting photos' }));
+    const imageDialog = await screen.findByRole('dialog', { name: 'Supporting photos' });
+    expect(await within(imageDialog).findByText('Image')).toBeInTheDocument();
+    expect(imageDialog.querySelector('img')).toHaveAttribute('src', 'blob:preview-2');
+    expect(previewBlobs[1].type).toBe('image/png');
+
+    await user.click(within(imageDialog).getByRole('button', { name: 'Close preview' }));
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:preview-1');
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:preview-2');
     vi.unstubAllGlobals();
   });
 

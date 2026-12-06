@@ -197,7 +197,7 @@ export function LiveDashboard({
 
   const pipelineStages = [
     ['INTAKE', 'Intake'],
-    ['FACT_FINDING', 'Fact-finding'],
+    ['FORWARDED', 'Forwarded to department'],
     ['UNDER_REVIEW', 'Under review'],
     ['REFINEMENT_REQUESTED', 'Refinement requested'],
     ['FURTHER_HANDLING', 'Further handling'],

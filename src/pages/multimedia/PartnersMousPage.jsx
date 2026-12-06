@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertTriangle, Building2, Calendar as CalendarIcon, CheckCircle2, CircleHelp, FileText, Handshake, Mail, Plus, RefreshCw, Search, Sparkles, Trash2, User, X } from 'lucide-react';
+import { AlertTriangle, Building2, Calendar as CalendarIcon, CheckCircle2, CircleHelp, Eye, FileText, Handshake, Mail, Plus, RefreshCw, Search, Sparkles, Trash2, User, X } from 'lucide-react';
 import { Calendar as DateCalendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -315,303 +315,73 @@ export function PartnersMousPage({ token, roles = [] }) {
       )}
       {overview && !isError && (
         <>
-      {/* 2 KPI Metric Cards */}
-      <section
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-          gap: '16px',
-          marginBottom: '26px',
-        }}
-        id="partners-kpi-metrics"
-        aria-label="Partners KPI metrics"
-      >
-        {/* Card 1: PARTNERS */}
-        <article
-          style={{
-            background: 'var(--surface)',
-            borderRadius: '16px',
-            border: '1px solid var(--border)',
-            padding: '22px 24px',
-            boxShadow: '0 1px 3px rgba(0, 0, 0, 0.02)',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              marginBottom: '16px',
-            }}
-          >
-            <span
-              style={{
-                fontSize: '10px',
-                fontWeight: 700,
-                letterSpacing: '0.1em',
-                color: 'var(--muted)',
-                textTransform: 'uppercase',
-              }}
-            >
-              PARTNERS
-            </span>
-            <div
-              style={{
-                width: 28,
-                height: 28,
-                borderRadius: '50%',
-                background: 'var(--green-bg)',
-                color: 'var(--green)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}
-            >
-              <Handshake size={15} />
-            </div>
-          </div>
-          <strong
-            style={{
-              fontFamily: 'var(--font-serif)',
-              fontSize: '36px',
-              fontWeight: 500,
-              color: 'var(--ink)',
-              display: 'block',
-              lineHeight: 1,
-            }}
-          >
-            {overview.totalPartners}
-          </strong>
+      <section className="partners-stats" id="partners-kpi-metrics" aria-label="Partners KPI metrics">
+        <article className="partners-stat">
+          <span className="partners-stat__icon" aria-hidden="true"><Handshake size={21} /></span>
+          <p>PARTNERS</p>
+          <strong>{overview.totalPartners}</strong>
+          <small>Organisations on record</small>
         </article>
-
-        {/* Card 2: RENEWAL DUE (Dark rich mahogany #4d2317) */}
-        <article
-          style={{
-            background: '#4d2317',
-            borderRadius: '16px',
-            border: '1px solid #431f15',
-            padding: '22px 24px',
-            boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              marginBottom: '16px',
-            }}
-          >
-            <span
-              style={{
-                fontSize: '10px',
-                fontWeight: 700,
-                letterSpacing: '0.1em',
-                color: '#c99b8f',
-                textTransform: 'uppercase',
-              }}
-            >
-              RENEWAL DUE
-            </span>
-            <div
-              style={{
-                width: 28,
-                height: 28,
-                borderRadius: '50%',
-                background: 'rgba(255, 255, 255, 0.12)',
-                color: '#e89e90',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}
-            >
-              <AlertTriangle size={15} />
-            </div>
-          </div>
-          <strong
-            style={{
-              fontFamily: 'var(--font-serif)',
-              fontSize: '36px',
-              fontWeight: 500,
-              color: '#ffffff',
-              display: 'block',
-              lineHeight: 1,
-            }}
-          >
-            {overview.renewalDueCount}
-          </strong>
+        <article className="partners-stat is-warning">
+          <span className="partners-stat__icon" aria-hidden="true"><AlertTriangle size={21} /></span>
+          <p>RENEWAL DUE</p>
+          <strong>{overview.renewalDueCount}</strong>
+          <small>MOUs that need renewing</small>
         </article>
       </section>
 
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '12px',
-          marginBottom: '16px',
-        }}
-      >
-        <div
-          id="partners-search"
-          className="live-search partners-search"
-          style={{
-            height: '44px',
-            flex: '1 1 280px',
-            maxWidth: '480px',
-            minWidth: 0,
-            padding: '0 14px',
-            borderRadius: '12px',
-            borderColor: 'var(--border)',
-            background: 'var(--surface)',
-            boxShadow: '0 1px 3px rgba(0, 0, 0, 0.02)',
-          }}
-        >
-          <Search size={16} aria-hidden="true" />
-          <input
-            type="search"
-            aria-label="Search partners"
-            placeholder="Search partners, contacts, type, or status"
-            value={searchTerm}
-            onChange={(event) => setSearchTerm(event.target.value)}
-          />
-          {searchTerm && (
-            <button
-              type="button"
-              className="partners-search-clear"
-              aria-label="Clear partner search"
-              onClick={() => setSearchTerm('')}
-              style={{
-                display: 'grid',
-                placeItems: 'center',
-                width: '28px',
-                height: '28px',
-                flexShrink: 0,
-                border: 0,
-                borderRadius: '50%',
-                background: 'transparent',
-                color: 'var(--muted)',
-                cursor: 'pointer',
-              }}
-            >
-              <X size={15} />
-            </button>
-          )}
+      <section id="partners-directory" className="partners-directory">
+        <div className="partners-toolbar">
+          <div id="partners-search" className="partners-searchbar">
+            <Search size={17} aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Search partners"
+              placeholder="Search partners, contacts, type, or status"
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+            />
+            {searchTerm && (
+              <button type="button" aria-label="Clear partner search" onClick={() => setSearchTerm('')}>
+                <X size={15} />
+              </button>
+            )}
+          </div>
+          <span role="status" className="partners-count">
+            {filteredPartners.length === overview.partners.length
+              ? `${overview.partners.length} ${overview.partners.length === 1 ? 'partner' : 'partners'}`
+              : `${filteredPartners.length} of ${overview.partners.length} partners`}
+          </span>
         </div>
-        <span
-          role="status"
-          style={{ color: 'var(--muted)', fontSize: '11px', fontWeight: 600 }}
-        >
-          {filteredPartners.length === overview.partners.length
-            ? `${overview.partners.length} ${overview.partners.length === 1 ? 'partner' : 'partners'}`
-            : `${filteredPartners.length} of ${overview.partners.length} partners`}
-        </span>
-      </div>
 
-      {/* Partners & MOUs Data Table Container */}
-      <section
-        id="partners-directory"
-        style={{
-          background: 'var(--surface)',
-          borderRadius: '16px',
-          border: '1px solid var(--border)',
-          boxShadow: '0 1px 3px rgba(0, 0, 0, 0.02)',
-          overflow: 'hidden',
-        }}
-      >
-        <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-          <table
-            style={{
-              width: '100%',
-              minWidth: '640px',
-              borderCollapse: 'collapse',
-              textAlign: 'left',
-            }}
-          >
+        <div className="partners-table-scroll">
+          <table className="partners-table">
             <thead>
-              <tr style={{ borderBottom: '1px solid var(--border-soft)' }}>
-                <th
-                  style={{
-                    fontSize: '10px',
-                    fontWeight: 700,
-                    letterSpacing: '0.08em',
-                    color: 'var(--muted)',
-                    textTransform: 'uppercase',
-                    padding: '16px 24px',
-                    width: '35%',
-                  }}
-                >
-                  PARTNER
-                </th>
-                <th
-                  style={{
-                    fontSize: '10px',
-                    fontWeight: 700,
-                    letterSpacing: '0.08em',
-                    color: 'var(--muted)',
-                    textTransform: 'uppercase',
-                    padding: '16px 24px',
-                    width: '25%',
-                  }}
-                >
-                  TYPE
-                </th>
-                <th
-                  style={{
-                    fontSize: '10px',
-                    fontWeight: 700,
-                    letterSpacing: '0.08em',
-                    color: 'var(--muted)',
-                    textTransform: 'uppercase',
-                    padding: '16px 24px',
-                    width: '20%',
-                  }}
-                >
-                  RENEWAL
-                </th>
-                <th
-                  style={{
-                    fontSize: '10px',
-                    fontWeight: 700,
-                    letterSpacing: '0.08em',
-                    color: 'var(--muted)',
-                    textTransform: 'uppercase',
-                    padding: '16px 24px',
-                    width: '20%',
-                  }}
-                >
-                  STATUS
-                </th>
+              <tr>
+                <th scope="col">PARTNER</th>
+                <th scope="col">TYPE</th>
+                <th scope="col">RENEWAL</th>
+                <th scope="col">STATUS</th>
+                <th scope="col"><span className="sr-only">Action</span></th>
               </tr>
             </thead>
             <tbody>
               {filteredPartners.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan={4}
-                    style={{
-                      padding: '32px 24px',
-                      color: 'var(--muted)',
-                      fontSize: '12px',
-                      textAlign: 'center',
-                    }}
-                  >
+                  <td colSpan={5} className="partners-table__empty">
                     {normalizedSearch
                       ? `No partners match “${searchTerm.trim()}”.`
                       : 'No partners are recorded yet.'}
                   </td>
                 </tr>
-              ) : filteredPartners.map((partner, index) => {
-                const statusStyle = getStatusStyle(partner.status);
-                const isLast = index === filteredPartners.length - 1;
+              ) : filteredPartners.map((partner) => {
+                const status = normalizePartnerStatus(partner.status);
 
                 return (
                   <tr
                     key={partner.id}
                     data-testid={`partner-row-${partner.id}`}
+                    className="partners-table__row"
                     onClick={() => {
                       setSelectedPartner(partner);
                       setRenewalFormDate('');
@@ -621,75 +391,25 @@ export function PartnersMousPage({ token, roles = [] }) {
                       renewMutation.reset();
                       deletePartnerMutation.reset();
                     }}
-                    style={{
-                      borderBottom: isLast ? 'none' : '1px solid var(--border-soft)',
-                      cursor: 'pointer',
-                      transition: 'background-color 0.12s ease',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.backgroundColor = 'var(--surface-raised)';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.backgroundColor = 'transparent';
-                    }}
                   >
-                    <td
-                      style={{
-                        padding: '16px 24px',
-                        fontSize: '13px',
-                        fontWeight: 600,
-                        color: 'var(--ink)',
-                      }}
-                    >
-                      {partner.name}
-                    </td>
-                    <td
-                      style={{
-                        padding: '16px 24px',
-                        fontSize: '12px',
-                        color: 'var(--muted)',
-                      }}
-                    >
-                      {partner.type}
-                    </td>
-                    <td
-                      style={{
-                        padding: '16px 24px',
-                        fontSize: '12px',
-                        color: 'var(--muted)',
-                      }}
-                    >
-                      {partner.renewalDate ?? '—'}
-                    </td>
-                    <td
-                      style={{
-                        padding: '16px 24px',
-                      }}
-                    >
-                      <span
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          background: statusStyle.bg,
-                          color: statusStyle.color,
-                          borderRadius: '9999px',
-                          padding: '4px 10px',
-                          fontSize: '11px',
-                          fontWeight: 600,
-                        }}
-                      >
-                        <span
-                          style={{
-                            width: 6,
-                            height: 6,
-                            borderRadius: '50%',
-                            background: statusStyle.dotColor,
-                            display: 'inline-block',
-                          }}
-                        />
-                        {normalizePartnerStatus(partner.status)}
+                    <td>
+                      <span className="partners-name">
+                        <i aria-hidden="true">{partner.name.trim().charAt(0).toUpperCase()}</i>
+                        <b>{partner.name}</b>
                       </span>
+                    </td>
+                    <td data-label="Type"><span className="partners-type">{partner.type}</span></td>
+                    <td data-label="Renewal">{partner.renewalDate ?? '—'}</td>
+                    <td data-label="Status">
+                      <span className="partners-status" data-status={status.toLowerCase().replace(/[^a-z]+/g, '-')}>
+                        {status}
+                      </span>
+                    </td>
+                    <td className="partners-table__action">
+                      {/* The click bubbles to the row, which opens the details. */}
+                      <button type="button" className="partners-view" aria-label={`View ${partner.name}`}>
+                        <Eye size={14} aria-hidden="true" />View
+                      </button>
                     </td>
                   </tr>
                 );

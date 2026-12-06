@@ -12,9 +12,8 @@
  * names throughout, which fixes two real bugs the old model carried:
  *
  *  - The old COORDINATOR_OUTCOMES sent "Confirmed as project" to `FORWARDED`
- *    — but `src/services/fact-finding.js` already uses `FORWARDED` to mean
- *    "reception just forwarded this, fact-finding hasn't started" (an
- *    EARLIER, unrelated point in the pipeline). The same stage string meant
+ *    — but `FORWARDED` means "reception just forwarded this to a
+ *    department" (an EARLIER, unrelated point in the pipeline). The same stage string meant
  *    two different things in two files. The backend has a real, distinct
  *    `CONFIRMED_AS_PROJECT` stage for the coordinator's outcome, so that
  *    collision is now resolved by using it instead.
@@ -98,13 +97,14 @@ export const COORDINATOR_TRANSITIONS = {
   DRAFT: [],
   SUBMITTED: [],
   AWAITING_INFORMATION: [],
-  FORWARDED: [],
-  IN_FACT_FINDING: ['READY_FOR_REVIEW'],
+  // Reception forwards a brief straight to a department; there is no
+  // fact-finding step. IN_FACT_FINDING only remains for older briefs.
+  FORWARDED: ['READY_FOR_REVIEW', 'IN_REVIEW'],
+  IN_FACT_FINDING: ['READY_FOR_REVIEW', 'IN_REVIEW'],
   READY_FOR_REVIEW: ['IN_REVIEW'],
   IN_REVIEW: ['CONFIRMED_AS_PROJECT', 'IMPROVEMENT_REQUESTED', 'CLOSED'],
   IMPROVEMENT_REQUESTED: ['RESUBMITTED'],
-  // Resubmissions go back to the coordinator, not through fact-finding
-  // again: the backend only allows RESUBMITTED -> IN_REVIEW or
+  // Resubmissions go back to the coordinator: the backend only allows RESUBMITTED -> IN_REVIEW or
   // IMPROVEMENT_REQUESTED.
   RESUBMITTED: ['IN_REVIEW', 'IMPROVEMENT_REQUESTED'],
   CONFIRMED_AS_PROJECT: [],
@@ -211,13 +211,9 @@ export function coordinatorNextStep(stage, panel) {
     case 'DRAFT':
     case 'SUBMITTED':
     case 'AWAITING_INFORMATION':
-    case 'FORWARDED':
       return { kind: 'none', note: "This brief hasn't reached the coordinator yet." };
+    case 'FORWARDED':
     case 'IN_FACT_FINDING':
-      return {
-        kind: 'none',
-        note: 'Fact-finding is checking this brief for completeness and relevance.',
-      };
     case 'READY_FOR_REVIEW':
       return {
         kind: 'assign',

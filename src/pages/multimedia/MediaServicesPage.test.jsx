@@ -227,7 +227,9 @@ describe('MediaServicesPage', () => {
     await user.click(advance);
 
     const dialog = screen.getByRole('dialog');
-    await waitFor(() => expect(within(dialog).getByText(/in production/i)).toBeInTheDocument());
+    await waitFor(() => expect(
+      within(dialog).getByText('In production').closest('li'),
+    ).toHaveAttribute('aria-current', 'step'));
   });
 
   it('shows a loading state instead of silently rendering fake data', () => {
@@ -246,6 +248,28 @@ describe('MediaServicesPage', () => {
 
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(screen.queryByText(/Podcast.*Innovation Spotlight Ep\.12/)).not.toBeInTheDocument();
+  });
+
+  it('assigns a studio, person and date to an open request', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(mediaApi, 'getStudios').mockResolvedValue([{ id: 'studio-a', name: 'Multimedia Studio A' }]);
+    const save = vi.spyOn(mediaApi, 'updateRequestDetails').mockResolvedValue({
+      ...requests[0], studio: 'Multimedia Studio A', assignee: 'Daniel Kato',
+    });
+    renderPage();
+
+    await user.click(await screen.findByTestId('media-card-media-req-1'));
+    await user.click(screen.getByRole('button', { name: /assign studio/i }));
+    await screen.findByRole('option', { name: 'Multimedia Studio A' });
+    await user.selectOptions(screen.getByLabelText('Studio'), 'studio-a');
+    await user.clear(screen.getByLabelText('Assigned to'));
+    await user.type(screen.getByLabelText('Assigned to'), 'Daniel Kato');
+    await user.click(screen.getByRole('button', { name: 'Save assignment' }));
+
+    await waitFor(() => expect(save).toHaveBeenCalledWith(
+      'media-req-1', { assignee: 'Daniel Kato', studioId: 'studio-a' }, 'mock-token',
+    ));
+    expect(within(screen.getByRole('dialog')).getByText('Multimedia Studio A')).toBeInTheDocument();
   });
 
   it('lets staff issue a configured zero-rate quote and schedule the explicitly free request', async () => {

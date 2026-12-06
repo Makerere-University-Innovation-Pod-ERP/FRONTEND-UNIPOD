@@ -623,6 +623,112 @@
   line-height: 1.55;
 }
 
+.submitter-brief-page .submitter-information-reply {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 18px;
+  border-color: color-mix(in srgb, var(--mak-gold-700) 30%, var(--border-soft));
+  background:
+    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--mak-gold-tint) 58%, transparent), transparent 48%),
+    var(--surface);
+}
+
+.submitter-brief-page .submitter-information-reply .live-panel-heading {
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.submitter-brief-page .submitter-information-reply .live-panel-heading h2 {
+  margin-top: 7px;
+}
+
+.submitter-information-reply-status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border: 1px solid color-mix(in srgb, var(--mak-gold-700) 26%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--mak-gold-tint) 70%, var(--surface));
+  color: var(--mak-black-800);
+  font-size: 9px;
+  font-weight: 750;
+}
+
+.submitter-information-request {
+  padding: 14px 16px;
+  border-left: 3px solid var(--mak-gold-700);
+  border-radius: 0 12px 12px 0;
+  background: color-mix(in srgb, var(--mak-gold-tint) 48%, var(--surface));
+}
+
+.submitter-information-request-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--mak-silver-700);
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: .12em;
+}
+
+.submitter-information-request p {
+  margin: 0;
+  color: var(--mak-black-900);
+  font-size: 12px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.submitter-information-reply .form-field {
+  margin: 0;
+}
+
+.submitter-information-reply .form-field textarea {
+  min-height: 108px;
+  padding: 12px 14px;
+  border: 1px solid var(--sb-field-border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.6;
+  resize: vertical;
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+
+.submitter-information-reply .form-field textarea:focus {
+  border-color: var(--sb-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sb-accent) 15%, transparent);
+  outline: none;
+}
+
+.submitter-information-reply-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.submitter-information-reply-actions .btn:disabled {
+  cursor: progress;
+  opacity: .7;
+  transform: none;
+}
+
+.submitter-information-reply-success {
+  margin: 0;
+  padding: 13px 15px;
+  border: 1px solid color-mix(in srgb, var(--mak-green-600) 23%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--mak-green-tint) 72%, var(--surface));
+  color: var(--mak-green-600);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.55;
+}
+
 /* empty / note states */
 .submitter-brief-page .live-panel .live-empty,
 .submitter-brief-page .live-panel > .live-note {
@@ -737,6 +843,14 @@
 
   .submitter-brief-page .detail-heading-actions {
     justify-content: flex-start;
+  }
+
+  .submitter-brief-page .submitter-information-reply-status {
+    font-size: 8px;
+  }
+
+  .submitter-brief-page .submitter-information-reply-actions .btn {
+    width: 100%;
   }
 
   .submitter-brief-page .live-panel,

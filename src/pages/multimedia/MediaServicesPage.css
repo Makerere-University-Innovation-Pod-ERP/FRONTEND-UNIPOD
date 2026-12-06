@@ -534,3 +534,393 @@
     transition: none;
   }
 }
+
+/* ── Request dialog ── */
+.media-services-page .media-modal-overlay {
+  background: rgb(12 28 20 / .6);
+  backdrop-filter: blur(6px);
+}
+
+.media-services-page .media-request-dialog {
+  display: flex;
+  flex-direction: column;
+  max-width: 640px;
+  max-height: min(92vh, 820px);
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow: 0 30px 70px -20px rgb(0 0 0 / .45);
+  animation: media-dialog-in .28s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+@keyframes media-dialog-in {
+  from { opacity: 0; transform: translateY(14px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+
+.media-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 22px 24px;
+  background: linear-gradient(135deg, var(--forest), var(--forest-dim));
+  color: #fff;
+}
+
+.media-dialog-head > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.media-dialog-head__icon {
+  display: grid;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border-radius: 14px;
+  background: rgb(255 255 255 / .15);
+}
+
+.media-dialog-eyebrow {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .14em;
+  opacity: .8;
+}
+
+.media-dialog-head h3 {
+  margin: 6px 0 0;
+  color: #fff;
+  font: 650 22px/1.25 var(--font-serif);
+  overflow-wrap: anywhere;
+}
+
+.media-dialog-close {
+  display: grid;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / .14);
+  color: #fff;
+  cursor: pointer;
+}
+
+.media-dialog-close:hover {
+  background: rgb(255 255 255 / .28);
+}
+
+.media-dialog-close:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+.media-dialog-body {
+  display: grid;
+  gap: 16px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 22px 24px;
+}
+
+.media-dialog-stages {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.media-dialog-stages li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.media-dialog-stages li:not(:first-child)::before {
+  position: absolute;
+  top: 14px;
+  right: calc(50% + 20px);
+  left: calc(-50% + 20px);
+  height: 2px;
+  background: var(--border);
+  content: '';
+}
+
+.media-dialog-stages li.is-done::before,
+.media-dialog-stages li.is-current::before {
+  background: var(--forest);
+}
+
+.media-dialog-stages i {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  font-style: normal;
+}
+
+.media-dialog-stages .is-done i {
+  border-color: var(--forest);
+  background: var(--forest);
+  color: var(--surface);
+}
+
+.media-dialog-stages .is-current {
+  color: var(--ink);
+}
+
+.media-dialog-stages .is-current i {
+  border-color: var(--forest);
+  color: var(--forest);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--forest) 18%, transparent);
+}
+
+.media-dialog-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.media-dialog-fact {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 12px;
+  align-content: center;
+  padding: 13px 14px;
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-raised) 55%, var(--surface));
+}
+
+.media-dialog-fact > span {
+  display: grid;
+  grid-row: 1 / span 2;
+  align-self: center;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--forest) 11%, var(--surface));
+  color: var(--forest);
+}
+
+.media-dialog-fact dt {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.media-dialog-fact dd {
+  margin: 4px 0 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.media-dialog-brief h4,
+.media-dialog-quote label {
+  margin: 0 0 8px;
+  color: var(--ink-soft);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.media-dialog-brief p {
+  margin: 0;
+  padding: 13px 16px;
+  border-left: 3px solid var(--forest);
+  border-radius: 0 12px 12px 0;
+  background: color-mix(in srgb, var(--surface-raised) 55%, var(--surface));
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.media-dialog-quote {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1.5px dashed color-mix(in srgb, var(--forest) 40%, var(--border));
+  border-radius: 14px;
+}
+
+.media-dialog-quote select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.media-dialog-quote select:focus {
+  border-color: var(--forest);
+  outline: none;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--forest) 18%, transparent);
+}
+
+.media-dialog-quote .btn {
+  justify-self: start;
+}
+
+.media-dialog-blocked,
+.media-dialog-error {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: var(--amber-bg);
+  color: var(--amber);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.media-dialog-error {
+  background: var(--rose-bg);
+  color: var(--rose);
+}
+
+.media-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--border-soft);
+  background: color-mix(in srgb, var(--surface-raised) 55%, var(--surface));
+}
+
+.media-request-dialog .btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 12px;
+  font-size: 12px;
+}
+
+.media-dialog-actions .media-dialog-cancel {
+  margin-right: auto;
+  color: var(--rose);
+}
+
+@media (max-width: 560px) {
+  .media-dialog-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .media-dialog-head,
+  .media-dialog-body,
+  .media-dialog-actions {
+    padding-inline: 16px;
+  }
+
+  .media-dialog-actions .btn {
+    flex: 1 1 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .media-services-page .media-request-dialog {
+    animation: none;
+  }
+}
+
+/* Clearly visible borders for the rate field and the outline buttons, in both themes. */
+.media-services-page .media-request-dialog .media-dialog-quote select {
+  border: 1.5px solid color-mix(in srgb, var(--ink) 45%, var(--surface));
+}
+
+.media-services-page .media-request-dialog .media-dialog-quote select:focus {
+  border-color: var(--forest);
+}
+
+.media-services-page .media-request-dialog .btn-outline {
+  border: 1.5px solid color-mix(in srgb, var(--ink) 45%, var(--surface));
+}
+
+.media-services-page .media-request-dialog .btn-outline:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.media-services-page .media-request-dialog .media-dialog-cancel {
+  border-color: var(--rose);
+}
+
+/* ── Assignment form ── */
+.media-services-page .media-dialog-assign-open {
+  justify-self: start;
+}
+
+.media-dialog-assign {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px;
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+}
+
+.media-dialog-assign label {
+  display: grid;
+  gap: 6px;
+  color: var(--ink-soft);
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.media-dialog-assign input,
+.media-dialog-assign select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 45%, var(--surface));
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.media-dialog-assign input:focus,
+.media-dialog-assign select:focus {
+  border-color: var(--forest);
+  outline: 3px solid color-mix(in srgb, var(--forest) 25%, transparent);
+}
+
+.media-dialog-assign > p,
+.media-dialog-assign > div {
+  grid-column: 1 / -1;
+}
+
+.media-dialog-assign > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+@media (max-width: 560px) {
+  .media-dialog-assign {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
