@@ -86,6 +86,20 @@ describe('Sign up', () => {
     expect(screen.getByText('Enter your course.')).toBeInTheDocument();
   });
 
+  it('requires an organisation MoU reference before account creation', async () => {
+    const user = userEvent.setup();
+    renderSignUp();
+    await user.click(screen.getByLabelText(/Organisation/, { selector: 'input[type="radio"]' }));
+    await fillProfile(user, 'org.mou@example.com', 'organisation');
+    await continueToStepTwo(user);
+    await user.type(screen.getByLabelText('Organisation name'), 'Example Organisation');
+    await fillPasswordFields(user);
+    await user.click(screen.getByLabelText(/accept the UniPod general rules/));
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+    expect(await screen.findByText('Enter your UniPod MoU reference.')).toBeInTheDocument();
+  });
+
   it('toggles password and confirmation visibility independently', async () => {
     const user = userEvent.setup();
     renderSignUp();

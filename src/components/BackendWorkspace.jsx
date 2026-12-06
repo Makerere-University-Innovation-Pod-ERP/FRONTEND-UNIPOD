@@ -5,7 +5,7 @@ import {
   History, List, LogOut, ChevronLeft, ChevronRight, Moon, Plus, Receipt, Search, Settings2, ShieldCheck, Sun, TriangleAlert, Upload, Users, Video,
   Workflow, X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { stageCount, TEXTILE_MODE_PIPELINE_LINKS, TEXTILE_MODE_WORKSPACE_LINKS } from '@/lib/textile-nav';
@@ -29,6 +29,7 @@ import {
   notificationKeys,
   useUnreadNotificationCount,
 } from '@/hooks/useNotifications';
+import { NotificationDropdown } from '@/components/NotificationDropdown';
 import { useSubmitterCapabilities } from '@/hooks/useSubmitter';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
 
@@ -160,6 +161,8 @@ export function BackendWorkspace({
   const [searchResults, setSearchResults] = useState([]);
   const [searchError, setSearchError] = useState('');
   const [searchLoading, setSearchLoading] = useState(false);
+  const [notificationOpen, setNotificationOpen] = useState(false);
+  const notificationMenuRef = useRef(null);
   const [hoverTooltip, setHoverTooltip] = useState(null);
   const { theme, toggleTheme } = useTheme();
   const { data: me } = useMe(session.accessToken);
@@ -440,6 +443,22 @@ export function BackendWorkspace({
   const unreadCount = unreadCountQuery.data ?? 0;
 
   useEffect(() => {
+    if (!notificationOpen) return undefined;
+    const handlePointerDown = (event) => {
+      if (!notificationMenuRef.current?.contains(event.target)) setNotificationOpen(false);
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') setNotificationOpen(false);
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [notificationOpen]);
+
+  useEffect(() => {
     if (!('serviceWorker' in navigator)) return undefined;
     const handlePushMessage = (event) => {
       const notification = event.data?.notification;
@@ -660,19 +679,36 @@ export function BackendWorkspace({
             >
               <ShieldCheck size={15} /> Secure session
             </span>
-            <button
-              className="top-circle-btn notification-btn"
-              onClick={() => { navigate('/notifications'); setHoverTooltip(null); }}
-              aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
-              {...tooltipEvents((event) => showActionTooltip(event, 'Notifications', 'View recent updates and alerts.'))}
-            >
-              <Bell size={15} />
-              {unreadCount > 0 && (
-                <span className="notification-count" aria-hidden="true">
-                  {unreadCount > 99 ? '99+' : unreadCount}
-                </span>
+            <div className="notification-menu" ref={notificationMenuRef}>
+              <button
+                className="top-circle-btn notification-btn"
+                onClick={() => {
+                  setNotificationOpen((open) => !open);
+                  setHoverTooltip(null);
+                }}
+                aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
+                aria-haspopup="dialog"
+                aria-expanded={notificationOpen}
+                aria-controls="notification-dropdown"
+                {...tooltipEvents((event) => showActionTooltip(event, 'Notifications', 'View recent updates and alerts.'))}
+              >
+                <Bell size={15} />
+                {unreadCount > 0 && (
+                  <span className="notification-count" aria-hidden="true">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
+              </button>
+              {notificationOpen && (
+                <NotificationDropdown
+                  token={session.accessToken}
+                  roles={session.roles}
+                  unreadCount={unreadCount}
+                  onUnauthorized={onLogout}
+                  onClose={() => setNotificationOpen(false)}
+                />
               )}
-            </button>
+            </div>
             <button
               className="top-circle-btn"
               onClick={toggleTheme}
