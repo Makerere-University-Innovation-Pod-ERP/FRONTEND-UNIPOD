@@ -354,26 +354,31 @@ export function LiveDashboard({
             </div>
           </section>
           <section className="overview-bottom-grid" aria-label="Financials, facilities, and activity">
-            <div className="overview-panel-card">
-              <h2 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--dashboard-ink)', margin: '0 0 18px' }}>Confirmed income (12 weeks)</h2>
-              <div style={{ fontFamily: 'var(--mak-font-display)', fontSize: '26px', fontWeight: 700, color: 'var(--dashboard-ink)', marginBottom: '18px' }}>
+            <div className="overview-panel-card overview-income-card">
+              <div className="overview-income-heading">
+                <h2>Confirmed income</h2>
+                <span>12 weeks</span>
+              </div>
+              <div className="overview-income-total">
                 {income ? formatUgx(income.totalUgx) : 'Unavailable'}
               </div>
-              <div style={{ display: 'flex', alignItems: 'flex-end', gap: '5px', height: '48px' }}>
+              <div
+                className="overview-income-chart"
+                role="img"
+                aria-label={income
+                  ? `Confirmed income for the last ${income.weeks} weeks: ${formatUgx(income.totalUgx)}`
+                  : 'Income trend is unavailable.'}
+              >
                 {incomeSeries.map((week) => (
                   <div
                     key={week.weekStart}
                     title={`Week of ${week.weekStart}: ${formatUgx(week.incomeUgx)}`}
-                    style={{
-                      flex: 1,
-                      height: `${Math.max(2, (week.incomeUgx / maxIncome) * 100)}%`,
-                      background: week.incomeUgx ? 'var(--dashboard-positive)' : 'var(--dashboard-border)',
-                      borderRadius: '4px',
-                    }}
+                    className={`overview-income-bar${week.incomeUgx ? ' is-positive' : ''}`}
+                    style={{ height: `${Math.max(2, (week.incomeUgx / maxIncome) * 100)}%` }}
                   />
                 ))}
               </div>
-              <p style={{ fontSize: '12px', color: 'var(--dashboard-muted)', margin: '14px 0 0' }}>
+              <p className="overview-income-caption">
                 {income ? `${income.weeks} weeks of verified payments` : 'Income trend is unavailable.'}
               </p>
             </div>

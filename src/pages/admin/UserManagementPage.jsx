@@ -431,8 +431,6 @@ export function UserManagementPage({ token, onUnauthorized }) {
       {notice && <p className="management-notice" role="status">{notice}</p>}
 
       <section className="live-panel management-panel">
-        <div className="live-panel-heading"><div><p className="eyebrow">STAFF DIRECTORY</p><h2>{userStatus === 'active' ? 'Active staff accounts' : 'Deactivated accounts'}</h2></div></div>
-        <p className="management-help">Change a staff member’s role or department, or deactivate/reactivate their account. Deactivation preserves account history.</p>
         <div className="management-directory-toolbar">
           <div id="user-management-account-categories" className="management-account-categories" role="group" aria-label="Account category">
             <button

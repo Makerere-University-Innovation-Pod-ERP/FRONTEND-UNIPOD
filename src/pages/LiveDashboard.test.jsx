@@ -209,6 +209,9 @@ describe('LiveDashboard', () => {
 
     expect(screen.getByText('UGX 250,000')).toBeInTheDocument();
     expect(screen.getByText('12 weeks of verified payments')).toBeInTheDocument();
+    expect(screen.getByRole('img', {
+      name: 'Confirmed income for the last 12 weeks: UGX 250,000',
+    }).querySelectorAll('.overview-income-bar')).toHaveLength(12);
 
     expect(screen.getByText('Multimedia Studio A')).toBeInTheDocument();
     expect(screen.getByText('1 booking')).toBeInTheDocument();

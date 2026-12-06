@@ -46,6 +46,23 @@ describe('BackendWorkspace', () => {
     expect(screen.queryByText('Role-based prototype · sample data')).not.toBeInTheDocument();
   });
 
+  it('shows Telecoms Operations navigation to Telecoms domain owners', () => {
+    renderShell({ ...session, roles: ['ROLE_TELECOMS_DOMAIN_OWNER'] }, '/telecoms/requests');
+
+    const navigation = screen.getByRole('navigation', { name: 'Main navigation' });
+    expect(within(navigation).getByRole('link', { name: 'All Requests' }))
+      .toHaveAttribute('href', '/telecoms/requests');
+    expect(screen.getByText('Telecoms Lab Workspace')).toBeInTheDocument();
+  });
+
+  it('shows Department Management navigation to administrators', () => {
+    renderShell({ ...session, roles: ['ROLE_ADMINISTRATOR'] }, '/department-management');
+
+    const navigation = screen.getByRole('navigation', { name: 'Main navigation' });
+    expect(within(navigation).getByRole('link', { name: 'Department Management' }))
+      .toHaveAttribute('href', '/department-management');
+  });
+
   it('toggles the sidebar collapsed state', async () => {
     const user = userEvent.setup();
     const { container } = renderShell();

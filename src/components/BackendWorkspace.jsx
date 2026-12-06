@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  ArrowLeftRight, Bell, Boxes, CalendarDays, ChevronDown,
+  ArrowLeftRight, Bell, Boxes, Building2, CalendarDays, ChevronDown,
   ClipboardList, Cog, FileText, GraduationCap, Grid2x2, Handshake, LayoutDashboard, LayoutGrid, Lightbulb,
   History, List, LogOut, ChevronLeft, ChevronRight, Moon, Plus, Receipt, Search, Settings2, ShieldCheck, Sun, TriangleAlert, Upload, Users, Video,
   Workflow, X,
@@ -18,6 +18,7 @@ import {
   isReceptionist,
   isInnovationCoordinator,
   isReviewer,
+  isTelecomsDomainOwner,
   isTextileDomainOwner,
   isCncDomainOwner,
 } from '@/lib/permissions';
@@ -70,6 +71,9 @@ function isActiveLink(href, location) {
   if (location === href) return true;
   if (href === '/overview' && location === '/') return true;
   if (href === '/textile/orders' && location.startsWith('/textile/orders/') && location !== '/textile/orders/new') return true;
+  if (href === '/telecoms/requests' && location.startsWith('/telecoms/requests/') && location !== '/telecoms/requests/new') return true;
+  if (href === '/telecoms/equipment') return location === '/telecoms/equipment';
+  if (href === '/telecoms/stock') return location === '/telecoms/stock';
   if (href === '/multimedia/equipment') return location === '/multimedia/equipment';
   if (href === '/cnc/machines') return location === '/cnc/machines';
   if (href === '/cnc/board' && location.startsWith('/cnc/jobs/') && location !== '/cnc/jobs/new') return true;
@@ -83,7 +87,8 @@ const NAV_DESCRIPTIONS = {
   'All Submissions': 'Review submissions received across the workspace.',
   'Student Projects': 'Browse and review student project submissions.',
   'General Innovations': 'Browse and review general innovation submissions.',
-  Settings: 'Manage workspace accounts, roles, and configuration.',
+  'Department Management': 'View, add, and update departments.',
+  Settings: 'Manage system roles, permissions, and sector routing.',
   'Department Rules': 'Review the rules used by departments.',
   'My Submissions': 'Track your submissions and their progress.',
   'Service Requests': 'Review requests and responses for your submissions.',
@@ -130,6 +135,7 @@ const NAV_DESCRIPTIONS = {
   'Lab Booking': 'Reserve a telecoms lab session.',
   'Bootcamps & Training': 'Browse telecoms bootcamps and training sessions.',
   'Equipment Lending': 'Manage equipment loans and returns.',
+  'Stock Inventory': 'View telecoms stock levels.',
   'Price Lists & Invoices': 'Manage service prices and customer invoices.',
   'Partners & MOUs': 'Manage partner records and agreements.',
 };
@@ -205,6 +211,9 @@ export function BackendWorkspace({
   const reviewBadge = stageCounts.IN_REVIEW ?? 1;
 
   const textileLinks = buildTextileNavigation(session.roles);
+  const telecomsLinks = buildTelecomsNavigation(session.roles);
+
+  const isTelecoms = isTelecomsDomainOwner(session.roles);
   const canReview = isReviewer(session.roles);
   const isFinance = isFinanceOfficer(session.roles);
   const isMultimedia = isMultimediaOfficer(session.roles);
@@ -257,6 +266,7 @@ export function BackendWorkspace({
         { label: 'Student Projects', href: '/submissions/student', icon: GraduationCap },
         { label: 'General Innovations', href: '/submissions/general', icon: Lightbulb },
         { label: 'User Management', href: '/user-management', icon: Users },
+        { label: 'Department Management', href: '/department-management', icon: Building2 },
         { label: 'Settings', href: '/management', icon: Settings2 },
         { label: 'Audit Log', href: '/audit-log', icon: History },
         { label: 'Department Rules', href: '/rules/manager', icon: FileText },
@@ -308,6 +318,10 @@ export function BackendWorkspace({
         { label: 'Stock List', href: '/cnc/stock', icon: Boxes },
       ],
     }] : []),
+    ...(telecomsLinks.length > 0 ? [{
+      heading: 'TELECOMS OPERATIONS',
+      items: telecomsLinks,
+    }] : []),
     ...(isFinance ? [{
       heading: 'FINANCE & PARTNERS',
       items: [
@@ -317,7 +331,9 @@ export function BackendWorkspace({
     }] : []),
   ];
 
-  const navGroups = standardNavGroups.filter((group) => group.items.length > 0);
+  const navGroups = isTelecoms
+    ? telecomsNavGroups
+    : standardNavGroups.filter((group) => group.items.length > 0);
 
   const textileNavSections = [
     { heading: 'WORKSPACE', links: TEXTILE_MODE_WORKSPACE_LINKS },
@@ -439,17 +455,22 @@ export function BackendWorkspace({
   }, [queryClient, session.accessToken]);
 
   return (
-    <div className={`live-shell bottom-nav-shell ${textileOnly || location.startsWith('/textile') ? 'textile-theme' : ''} ${collapsed ? 'sidebar-collapsed' : ''} ${mobileOpen ? 'mobile-nav-open' : ''}`}>
+    <div className={`live-shell bottom-nav-shell ${isTelecoms ? 'telecoms-theme' : textileOnly || location.startsWith('/textile') ? 'textile-theme' : ''} ${collapsed ? 'sidebar-collapsed' : ''} ${mobileOpen ? 'mobile-nav-open' : ''}`}>
       <aside className={`live-sidebar ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
         <div className="live-brand">
           <Link
-            to={textileOnly ? '/textile/board' : '/'}
+            to={isTelecoms ? '/telecoms/requests' : textileOnly ? '/textile/board' : '/'}
             className="live-brand-link"
             onClick={() => { setMobileOpen(false); setHoverTooltip(null); }}
             aria-label="MUTIC ERP home"
             {...tooltipEvents((event) => showSidebarTooltip(event, 'MUTIC ERP'))}
           >
-            {textileOnly ? (
+            {isTelecoms ? (
+              <>
+                <img className="brand-logo" src="/makerere-logo.png" alt="Makerere University crest" />
+                <span><b>MUTIC ERP</b><small>RF & IoT Operations</small></span>
+              </>
+            ) : textileOnly ? (
               <>
                 <span className="tx-brand-mark" aria-hidden="true"><Grid2x2 size={18} strokeWidth={2.4} /></span>
                 <span><b>MUTIC ERP</b><small>Textile Operations</small></span>
@@ -571,6 +592,12 @@ export function BackendWorkspace({
         </nav>
         )}
 
+        {!collapsed && isTelecoms && (
+          <div className="live-sidebar-notice">
+            <div><span className="dot" /><span>Telecoms Lab Workspace</span></div>
+            <small>Domain 6 · RF & IoT Systems</small>
+          </div>
+        )}
 
         <div className="live-profile">
           <span className="avatar">
@@ -603,7 +630,7 @@ export function BackendWorkspace({
       <div className="live-main">
         <header className="live-topbar">
           <div className="live-breadcrumb">
-            <span>Workspace</span>
+            <span>{isTelecoms ? 'Telecoms Operations' : 'Workspace'}</span>
             <i style={{ fontStyle: 'normal', margin: '0 8px', color: '#64748b' }}>›</i>
             <b>{allNavItems.find((item) => isActiveLink(item.href, location))?.label ?? (location === '/notifications' ? 'Notifications' : location.includes('/telecoms/requests/new') ? 'New request' : location.includes('/telecoms/requests') ? 'Requests' : location.includes('/telecoms/review') ? 'Review & Quote' : location.includes('/telecoms/board') ? 'Request Board' : location.includes('/telecoms/lab-booking') ? 'Lab Booking' : location.includes('/telecoms/equipment/lending') ? 'Equipment Lending' : location.includes('/telecoms/equipment') ? 'Equipment Register' : location.includes('/telecoms/bootcamps') ? 'Bootcamp Sessions' : location.includes('/telecoms/stock/movements') ? 'Add / Use Stock' : location.includes('/telecoms/stock') ? 'Stock Inventory' : location.includes('/overview') || location === '/' ? 'Overview' : location.includes('/training') ? 'Training & Mentorship' : location.includes('/media') ? 'Media Services' : location.includes('/partners') ? 'Partners & MOUs' : location.includes('/new') ? (isSubmitter ? 'Submit an idea' : 'Register submission') : location.includes('/submissions/') ? 'Case file' : 'Innovation Hub')}</b>
           </div>
@@ -614,12 +641,21 @@ export function BackendWorkspace({
               aria-label="Search cases (Ctrl+K)"
               {...tooltipEvents((event) => showActionTooltip(
                 event,
-                'Search submissions',
-                'Find submissions by title or details.',
+                isTelecoms ? 'Search requests and equipment' : 'Search submissions',
+                isTelecoms ? 'Find a request or equipment record.' : 'Find submissions by title or details.',
               ))}
             >
-              <Search size={14} /><span>Search submissions…</span><kbd>⌘K</kbd>
+              <Search size={14} /><span>{isTelecoms ? 'Search requests & equipment…' : 'Search submissions…'}</span><kbd>⌘K</kbd>
             </button>
+            {isTelecomsDomainOwner(session.roles) ? (
+              <Link
+                to="/telecoms/requests/new"
+                className="btn btn-primary topbar-action-btn"
+                {...tooltipEvents((event) => showActionTooltip(event, 'New request', 'Start a telecoms service request.'))}
+              >
+                <span>New request</span> <Plus size={15} />
+              </Link>
+            ) : null}
             <span
               className="live-secure"
               {...tooltipEvents((event) => showActionTooltip(event, 'Secure session', 'Your account is authenticated to this workspace.'))}
@@ -651,7 +687,7 @@ export function BackendWorkspace({
             >
               {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
             </button>
-            {mayCreateSubmission && (
+            {mayCreateSubmission && !isTelecoms && (
               <Link
                 to="/submissions/new"
                 className="top-register"

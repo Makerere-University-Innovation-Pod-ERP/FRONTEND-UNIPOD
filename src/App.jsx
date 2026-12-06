@@ -18,6 +18,7 @@ import {
   isReceptionist,
   isInnovationCoordinator,
   isReviewer,
+  isTelecomsDomainOwner,
   isTextileDomainOwner,
   isCncDomainOwner,
 } from '@/lib/permissions';
@@ -30,6 +31,7 @@ import { LiveDashboard } from '@/pages/LiveDashboard';
 import { LiveSubmissions } from '@/pages/LiveSubmissions';
 import { ReceptionQueuePage } from '@/pages/ReceptionQueuePage';
 import { AdminManagementPage } from '@/pages/admin/AdminManagementPage';
+import { DepartmentManagementPage } from '@/pages/admin/DepartmentManagementPage';
 import { UserManagementPage } from '@/pages/admin/UserManagementPage';
 import { AuditLogPage } from '@/pages/admin/AuditLogPage';
 import { RulesManagerPage } from '@/pages/RulesManagerPage';
@@ -75,6 +77,16 @@ import { StockMovementPage } from '@/pages/textile/StockMovementPage';
 import { MachineListPage } from '@/pages/textile/MachineListPage';
 import { ReportFaultPage } from '@/pages/textile/ReportFaultPage';
 import { WorkshopBookingPage } from '@/pages/textile/WorkshopBookingPage';
+import { NewRequestPage } from '@/pages/telecoms/NewRequestPage';
+import { RequestReviewPage } from '@/pages/telecoms/RequestReviewPage';
+import { RequestBoardPage } from '@/pages/telecoms/RequestBoardPage';
+import { RequestPage, RequestsIndexPage } from '@/pages/telecoms/RequestPage';
+import { LabBookingPage } from '@/pages/telecoms/LabBookingPage';
+import { EquipmentListPage } from '@/pages/telecoms/EquipmentListPage';
+import { EquipmentLendingPage } from '@/pages/telecoms/EquipmentLendingPage';
+import { BootcampSessionsPage } from '@/pages/telecoms/BootcampSessionsPage';
+import { StockListPage as TelecomsStockListPage } from '@/pages/telecoms/StockListPage';
+import { StockMovementPage as TelecomsStockMovementPage } from '@/pages/telecoms/StockMovementPage';
 import { NewJobPage as CncNewJobPage } from '@/pages/cnc/NewJobPage';
 import { DesignCheckPage as CncDesignCheckPage } from '@/pages/cnc/DesignCheckPage';
 import { JobBoardPage as CncJobBoardPage } from '@/pages/cnc/JobBoardPage';
@@ -199,6 +211,10 @@ function AuthenticatedApp({
   const submitter = (Page) => (session.roles.includes('ROLE_SUBMITTER')
     ? <Page token={session.accessToken} onUnauthorized={onLogout} />
     : <AccessRestricted label="This page is for submitter accounts." />);
+  const canTelecoms = isTelecomsDomainOwner(session.roles) || isAdministrator;
+  const telecomsEquipment = (Page) => (canTelecoms || canManageEquipment
+    ? <Page token={session.accessToken} onUnauthorized={onLogout} />
+    : <AccessRestricted label="Equipment management access is required." />);
   const multimediaEquipment = (Page) => (canMultimedia || canManageEquipment
     ? <Page token={session.accessToken} roles={session.roles} onUnauthorized={onLogout} />
     : <AccessRestricted label="Equipment management access is required." />);
@@ -211,12 +227,48 @@ function AuthenticatedApp({
   const mediaPage = (Page) => (canReadMedia
     ? <Page token={session.accessToken} onUnauthorized={onLogout} />
     : <AccessRestricted label="Your account cannot access media operations." />);
+  const telecoms = (Page) => (canTelecoms
+    ? <Page token={session.accessToken} onUnauthorized={onLogout} />
+    : <AccessRestricted label="Telecoms Operations is only available to the Telecoms domain owner." />);
+
+  const isTelecoms = isTelecomsDomainOwner(session.roles);
 
   return (
     <BrowserRouter>
       <BackendWorkspace session={session} health={health} onLogout={onLogout} textileOnly={TEXTILE_ONLY}>
         <Routes>
-          {TEXTILE_ONLY ? null : <>
+          {isTelecoms ? (
+            <>
+              {/* Telecoms Operations (Domain 6: Assignment 11) - Only Telecoms screens */}
+              <Route path="/" element={<Navigate to="/telecoms/requests" replace />} />
+              <Route path="/overview" element={<Navigate to="/telecoms/requests" replace />} />
+              <Route path="/telecoms" element={<Navigate to="/telecoms/requests" replace />} />
+              <Route path="/telecoms/requests/new" element={telecoms(NewRequestPage)} />
+              <Route path="/telecoms/review" element={telecoms(RequestReviewPage)} />
+              <Route path="/telecoms/board" element={telecoms(RequestBoardPage)} />
+              <Route
+                path="/submissions/:id"
+                element={
+                  canTelecoms
+                    ? <SubmissionDetailPage session={session} onUnauthorized={onLogout} />
+                    : <AccessRestricted label="Telecoms case access is required." />
+                }
+              />
+              <Route path="/telecoms/requests" element={telecoms(RequestsIndexPage)} />
+              <Route path="/telecoms/requests/:id" element={telecoms(RequestPage)} />
+              <Route path="/telecoms/lab-booking" element={telecoms(LabBookingPage)} />
+              <Route path="/telecoms/equipment" element={telecoms(EquipmentListPage)} />
+              <Route path="/telecoms/equipment/lending" element={telecoms(EquipmentLendingPage)} />
+              <Route path="/telecoms/bootcamps" element={telecoms(BootcampSessionsPage)} />
+              <Route path="/telecoms/stock" element={telecoms(TelecomsStockListPage)} />
+              <Route path="/telecoms/stock/movements" element={telecoms(TelecomsStockMovementPage)} />
+              <Route path="/notifications/open/:entityType/:entityId" element={<NotificationRecordRedirectPage token={session.accessToken} onUnauthorized={onLogout} />} />
+              <Route path="/notifications" element={<NotificationsPage token={session.accessToken} roles={session.roles} onUnauthorized={onLogout} browserPush={browserPush} />} />
+              <Route path="*" element={<Navigate to="/telecoms/requests" replace />} />
+            </>
+          ) : (
+            <>
+              {TEXTILE_ONLY ? null : <>
           <Route path="/overview" element={<Navigate to="/" replace />} />
           <Route path="/" element={
             getRoleLandingPath(session.roles) === '/'
@@ -259,6 +311,7 @@ function AuthenticatedApp({
           <Route path="/my-submissions/bookings" element={submitter(SubmitterBookingsPage)} />
           <Route path="/reception" element={session.roles.some((role) => SUBMISSION_INTAKE_ROLES.includes(role)) ? <ReceptionQueuePage token={session.accessToken} onUnauthorized={onLogout} /> : <AccessRestricted label="Your account cannot view the reception queue." />} />
           <Route path="/management" element={session.roles.includes('ROLE_ADMINISTRATOR') ? <AdminManagementPage token={session.accessToken} onUnauthorized={onLogout} /> : <AccessRestricted label="Administrator access is required." />} />
+          <Route path="/department-management" element={session.roles.includes('ROLE_ADMINISTRATOR') ? <DepartmentManagementPage token={session.accessToken} onUnauthorized={onLogout} /> : <AccessRestricted label="Administrator access is required." />} />
           <Route path="/user-management" element={session.roles.includes('ROLE_ADMINISTRATOR') ? <UserManagementPage token={session.accessToken} onUnauthorized={onLogout} /> : <AccessRestricted label="Administrator access is required." />} />
           <Route path="/audit-log" element={session.roles.includes('ROLE_ADMINISTRATOR') ? <AuditLogPage token={session.accessToken} onUnauthorized={onLogout} /> : <AccessRestricted label="Administrator access is required." />} />
           <Route path="/rules/manager" element={isAdministrator ? <RulesManagerPage token={session.accessToken} /> : <AccessRestricted label="The department rules manager is only available to administrators." />} />
@@ -306,6 +359,18 @@ function AuthenticatedApp({
           <Route path="/textile/machines" element={textileEquipment(MachineListPage)} />
           <Route path="/textile/machines/report" element={textileEquipment(ReportFaultPage)} />
           <Route path="/textile/bookings" element={textile(WorkshopBookingPage)} />
+          {/* Telecoms Operations (Domain 6: Assignment 11) */}
+          <Route path="/telecoms/requests/new" element={telecoms(NewRequestPage)} />
+          <Route path="/telecoms/review" element={telecoms(RequestReviewPage)} />
+          <Route path="/telecoms/board" element={telecoms(RequestBoardPage)} />
+          <Route path="/telecoms/requests" element={telecoms(RequestsIndexPage)} />
+          <Route path="/telecoms/requests/:id" element={telecoms(RequestPage)} />
+          <Route path="/telecoms/lab-booking" element={telecoms(LabBookingPage)} />
+          <Route path="/telecoms/equipment" element={telecomsEquipment(EquipmentListPage)} />
+          <Route path="/telecoms/equipment/lending" element={telecomsEquipment(EquipmentLendingPage)} />
+          <Route path="/telecoms/bootcamps" element={telecoms(BootcampSessionsPage)} />
+          <Route path="/telecoms/stock" element={telecomsEquipment(TelecomsStockListPage)} />
+          <Route path="/telecoms/stock/movements" element={telecomsEquipment(TelecomsStockMovementPage)} />
           <Route path="/notifications/open/:entityType/:entityId" element={<NotificationRecordRedirectPage token={session.accessToken} onUnauthorized={onLogout} />} />
           <Route path="/notifications" element={<NotificationsPage token={session.accessToken} roles={session.roles} onUnauthorized={onLogout} browserPush={browserPush} />} />
           {TEXTILE_ONLY && [...TEXTILE_MODE_WORKSPACE_LINKS, ...TEXTILE_MODE_PIPELINE_LINKS].map(({ href, label }) => (
@@ -313,7 +378,8 @@ function AuthenticatedApp({
           ))}
           {TEXTILE_ONLY && <Route path="*" element={<Navigate to={TEXTILE_HOME} replace />} />}
           {!TEXTILE_ONLY && <Route path="*" element={<div className="live-panel not-found-live"><p className="eyebrow">404 · NOT FOUND</p><h1>This page isn't in the workspace.</h1><a className="btn btn-primary" href="/">Return to overview</a></div>} />}
-
+            </>
+          )}
         </Routes>
       </BackendWorkspace>
     </BrowserRouter>

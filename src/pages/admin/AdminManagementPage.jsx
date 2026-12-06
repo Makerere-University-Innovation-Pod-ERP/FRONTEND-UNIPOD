@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   ArrowRight,
-  Building2,
   CircleAlert,
   CircleHelp,
   LoaderCircle,
@@ -23,16 +22,6 @@ import './AdminManagementPage.css';
 const ADMIN_MANAGEMENT_GUIDE_KEY = 'admin-management-guide-dismissed';
 const ADMIN_MANAGEMENT_GUIDE_STEPS = [
   {
-    target: '#admin-management-departments',
-    title: 'Manage departments',
-    description: 'Add a department directly, or choose Edit existing to load and update one.',
-  },
-  {
-    target: '#admin-management-assignment-areas',
-    title: 'Review assignment areas',
-    description: 'This section shows active sectors available for staff assignments and case forwarding.',
-  },
-  {
     target: '#admin-management-role-permissions',
     title: 'Control role permissions',
     description: 'Adjust permissions for configurable roles and save changes to update access across the platform.',
@@ -48,16 +37,10 @@ export function AdminManagementPage({
   token,
   onUnauthorized,
 }) {
-  const [departments, setDepartments] = useState([]);
   const [roles, setRoles] = useState([]);
   const [permissions, setPermissions] = useState([]);
   const [roleDrafts, setRoleDrafts] = useState({});
   const [loadingAdmin, setLoadingAdmin] = useState(true);
-  const [departmentMode, setDepartmentMode] = useState('create');
-  const [departmentId, setDepartmentId] = useState('');
-  const [departmentName, setDepartmentName] = useState('');
-  const [departmentNotificationEmail, setDepartmentNotificationEmail] = useState('');
-  const [departmentActive, setDepartmentActive] = useState(true);
   const [sectors, setSectors] = useState([]);
   const [selectedId, setSelectedId] = useState('');
   const [members, setMembers] = useState([]);
@@ -81,22 +64,18 @@ export function AdminManagementPage({
   const [notice, setNotice] = useState('');
 
   const selectedSector = sectors.find((sector) => sector.id === selectedId) ?? null;
-  const selectedDepartment = departments.find((department) => department.id === departmentId) ?? null;
-  const activeSectors = sectors.filter((sector) => sector.active);
   const loadAdminData = useCallback(async () => {
     try {
-      const [currentDepartments, currentRoles, currentPermissions] = await Promise.all([
-        backendApi.adminDepartments(token),
+      const [currentRoles, currentPermissions] = await Promise.all([
         backendApi.adminPermissionRoles(token),
         backendApi.adminPermissions(token),
       ]);
-      setDepartments(currentDepartments);
       setRoles(currentRoles);
       setPermissions(currentPermissions);
       setRoleDrafts(Object.fromEntries(currentRoles.map((item) => [item.id, [...item.permissions]])));
     } catch (reason) {
       if (reason instanceof ApiError && reason.status === 401) onUnauthorized();
-      else setError(reason instanceof Error ? reason.message : 'Could not load user and access settings.');
+      else setError(reason instanceof Error ? reason.message : 'Could not load roles and permissions.');
     } finally {
       setLoadingAdmin(false);
     }
@@ -221,76 +200,6 @@ export function AdminManagementPage({
     }
   }
 
-  function selectDepartment(id) {
-    setDepartmentId(id);
-    const department = departments.find((item) => item.id === id);
-    setDepartmentName(department?.name ?? '');
-    setDepartmentNotificationEmail(department?.notificationEmail ?? '');
-    setDepartmentActive(department?.active ?? true);
-    setError('');
-    setNotice('');
-  }
-
-  function startNewDepartment() {
-    setDepartmentMode('create');
-    setDepartmentId('');
-    setDepartmentName('');
-    setDepartmentNotificationEmail('');
-    setDepartmentActive(true);
-    setError('');
-    setNotice('');
-  }
-
-  function startEditingDepartment() {
-    setDepartmentMode('edit');
-    setDepartmentId('');
-    setDepartmentName('');
-    setDepartmentNotificationEmail('');
-    setDepartmentActive(true);
-    setError('');
-    setNotice('');
-  }
-
-  async function saveDepartment(event) {
-    event.preventDefault();
-    const isEditing = departmentMode === 'edit';
-    if (isEditing && !selectedDepartment) {
-      setError('Choose a department before saving changes.');
-      return;
-    }
-    setBusy(true);
-    setError('');
-    setNotice('');
-    try {
-      const body = {
-        name: departmentName.trim(),
-        notificationEmail: departmentNotificationEmail.trim(),
-        active: departmentActive,
-        ...(isEditing ? { version: selectedDepartment.version } : {}),
-      };
-      const updated = isEditing
-        ? await backendApi.updateDepartment(token, selectedDepartment.id, body)
-        : await backendApi.createDepartment(token, body);
-      setDepartments((current) => isEditing
-        ? current.map((item) => item.id === updated.id ? updated : item)
-        : [...current, updated].sort((a, b) => a.name.localeCompare(b.name)));
-      if (isEditing) {
-        setDepartmentId(updated.id);
-        setNotice('Department settings saved.');
-      } else {
-        setDepartmentId('');
-        setDepartmentName('');
-        setDepartmentNotificationEmail('');
-        setDepartmentActive(true);
-        setNotice('Department created.');
-      }
-    } catch (reason) {
-      reportFailure(reason, 'Could not save the department.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function selectSector(id) {
     setSelectedId(id);
     setError('');
@@ -388,9 +297,9 @@ export function AdminManagementPage({
   }
 
   return (
-    <div className="live-page page-enter management-page">
+    <div className="live-page page-enter management-page admin-management-settings-page">
       <div className="live-page-heading">
-        <div><p className="eyebrow">ADMINISTRATION · SYSTEM CONFIGURATION</p><h1>Settings</h1><p>Manage departments, system roles and permissions, and submission sectors.</p></div>
+        <div><h1>Settings</h1><p>Manage system roles, permissions, and submission sectors.</p></div>
         <div className="management-page__heading-actions">
           <TooltipProvider delayDuration={0}>
             <Tooltip>
@@ -413,7 +322,7 @@ export function AdminManagementPage({
                 sideOffset={8}
                 collisionPadding={12}
               >
-                Open a guided walkthrough of departments, assignment areas, role permissions, and sector routing.
+                Open a guided walkthrough of role permissions and sector routing.
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
@@ -429,76 +338,6 @@ export function AdminManagementPage({
       </div>
       {error && <div className="api-error api-error-banner" role="alert"><CircleAlert size={17} />{error}</div>}
       {notice && <p className="management-notice" role="status">{notice}</p>}
-
-      <section id="admin-management-departments" className="live-panel management-panel">
-        <div className="live-panel-heading management-department-heading">
-          <div className="management-panel-title">
-            <span className="management-panel-icon"><Building2 size={19} /></span>
-            <div><p className="eyebrow">ORGANIZATION</p><h2>Manage departments</h2></div>
-          </div>
-          <div className="management-department-actions" role="group" aria-label="Department actions">
-            <button
-              className={`btn ${departmentMode === 'create' ? 'btn-primary' : 'btn-outline'}`}
-              type="button"
-              aria-pressed={departmentMode === 'create'}
-              disabled={busy}
-              onClick={startNewDepartment}
-            >
-              <Plus size={14} />Add department
-            </button>
-            <button
-              className={`btn ${departmentMode === 'edit' ? 'btn-primary' : 'btn-outline'}`}
-              type="button"
-              aria-pressed={departmentMode === 'edit'}
-              disabled={busy || loadingAdmin || departments.length === 0}
-              onClick={startEditingDepartment}
-            >
-              <Building2 size={14} />Edit existing
-            </button>
-          </div>
-        </div>
-        <p className="management-help">
-          {departmentMode === 'create'
-            ? 'Create a new department without changing existing departments.'
-            : 'Choose a department to load its settings. Deactivation preserves staff and historical records.'}
-        </p>
-        {departmentMode === 'edit' && (
-          <label className="form-field management-department-select">
-            Choose a department to edit
-            <select value={departmentId} onChange={(event) => selectDepartment(event.target.value)}>
-              <option value="">Select a department…</option>
-              {departments.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}{item.active ? '' : ' (inactive)'}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {departmentMode === 'edit' && !selectedDepartment && (
-          <p className="management-department-prompt">
-            Select a department above to load its current settings.
-          </p>
-        )}
-        {(departmentMode === 'create' || selectedDepartment) && (
-          <form className="management-form" onSubmit={saveDepartment}>
-            <label className="form-field">Department name<input required maxLength={120} placeholder="e.g. Community Health" value={departmentName} onChange={(event) => setDepartmentName(event.target.value)} /></label>
-            <label className="form-field">Department notification email<input required type="email" maxLength={320} placeholder="department@unipod.mak.ac.ug" value={departmentNotificationEmail} onChange={(event) => setDepartmentNotificationEmail(event.target.value)} /></label>
-            <label className="management-checkbox"><input type="checkbox" checked={departmentActive} onChange={(event) => setDepartmentActive(event.target.checked)} />Active and available for staff assignments</label>
-            <div className="form-actions"><button className="btn btn-primary" type="submit" disabled={busy}>{busy ? <LoaderCircle size={15} className="spin" /> : <Save size={15} />}{departmentMode === 'edit' ? 'Save changes' : 'Create department'}</button></div>
-          </form>
-        )}
-      </section>
-
-      <section id="admin-management-assignment-areas" className="live-panel management-panel">
-        <div className="live-panel-heading"><div><p className="eyebrow">ORGANIZATION</p><h2>Staff assignment areas</h2></div></div>
-        <p className="management-help">Assign one or more active sectors to staff in the directory. Create or update assignment areas in Sector Routing below.</p>
-        {loadingAdmin || loadingSectors
-          ? <div className="live-loading"><LoaderCircle className="spin" size={18} />Loading assignment areas…</div>
-          : activeSectors.length
-            ? <div className="management-assignment-areas">{activeSectors.map((sector) => <span key={sector.id}>{sector.name}</span>)}</div>
-            : <p className="live-empty">No active assignment areas are available.</p>}
-      </section>
 
       <section id="admin-management-role-permissions" className="live-panel management-panel">
         <div className="live-panel-heading"><div><p className="eyebrow">ACCESS CONTROL</p><h2>System roles and permissions</h2></div></div>
