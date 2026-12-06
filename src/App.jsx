@@ -217,36 +217,6 @@ function AuthenticatedApp({
     <BrowserRouter>
       <BackendWorkspace session={session} health={health} onLogout={onLogout} textileOnly={TEXTILE_ONLY}>
         <Routes>
-          {isTelecoms ? (
-            <>
-              {/* Telecoms Operations (Domain 6: Assignment 11) - Only Telecoms screens */}
-              <Route path="/" element={<Navigate to="/telecoms/requests" replace />} />
-              <Route path="/overview" element={<Navigate to="/telecoms/requests" replace />} />
-              <Route path="/telecoms" element={<Navigate to="/telecoms/requests" replace />} />
-              <Route path="/telecoms/requests/new" element={telecoms(NewRequestPage)} />
-              <Route path="/telecoms/review" element={telecoms(RequestReviewPage)} />
-              <Route path="/telecoms/board" element={telecoms(RequestBoardPage)} />
-              <Route
-                path="/submissions/:id"
-                element={
-                  canTelecoms
-                    ? <SubmissionDetailPage session={session} onUnauthorized={onLogout} />
-                    : <AccessRestricted label="Telecoms case access is required." />
-                }
-              />
-              <Route path="/telecoms/requests" element={telecoms(RequestsIndexPage)} />
-              <Route path="/telecoms/requests/:id" element={telecoms(RequestPage)} />
-              <Route path="/telecoms/lab-booking" element={telecoms(LabBookingPage)} />
-              <Route path="/telecoms/equipment" element={telecoms(EquipmentListPage)} />
-              <Route path="/telecoms/equipment/lending" element={telecoms(EquipmentLendingPage)} />
-              <Route path="/telecoms/bootcamps" element={telecoms(BootcampSessionsPage)} />
-              <Route path="/telecoms/stock" element={telecoms(TelecomsStockListPage)} />
-              <Route path="/telecoms/stock/movements" element={telecoms(TelecomsStockMovementPage)} />
-              <Route path="/notifications/open/:entityType/:entityId" element={<NotificationRecordRedirectPage token={session.accessToken} onUnauthorized={onLogout} />} />
-              <Route path="/notifications" element={<NotificationsPage token={session.accessToken} roles={session.roles} onUnauthorized={onLogout} browserPush={browserPush} />} />
-              <Route path="*" element={<Navigate to="/telecoms/requests" replace />} />
-            </>
-          ) : (
             <>
               {TEXTILE_ONLY ? null : <>
           <Route path="/overview" element={<Navigate to="/" replace />} />
