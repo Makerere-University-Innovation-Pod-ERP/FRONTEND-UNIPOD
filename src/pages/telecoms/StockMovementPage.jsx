@@ -56,14 +56,15 @@ export function StockMovementPage({ token, onUnauthorized }) {
     event.preventDefault();
     setSavedNotice('');
     if (evaluation.error) return;
+    const payload = {
+      itemId,
+      type,
+      quantity: numericQuantity,
+      ...(type === MOVEMENT_TYPES.USED_ON_REQUEST && requestId ? { requestId } : {}),
+      ...(note.trim() ? { note: note.trim() } : {}),
+    };
     recordMutation
-      .mutateAsync({
-        itemId,
-        type,
-        quantity: numericQuantity,
-        requestId: type === MOVEMENT_TYPES.USED_ON_REQUEST ? requestId : null,
-        note: note.trim(),
-      })
+      .mutateAsync(payload)
       .then((res) => {
         setSavedNotice(`Stock updated: ${res.item.name} new balance is ${res.item.quantity} ${res.item.unit}.`);
         reset();

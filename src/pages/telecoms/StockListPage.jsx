@@ -1,18 +1,57 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, AlertTriangle, ListChecks, LoaderCircle, Pencil, Plus } from 'lucide-react';
+import { Activity, AlertTriangle, ListChecks, LoaderCircle, Pencil, Plus, X } from 'lucide-react';
 import { isLowStock, MOVEMENT_TYPE_LABELS, movementDelta } from '@/lib/telecoms';
-import { useTelecomsStock, useTelecomsStockMovements, useUpdateTelecomsStockMinimum } from '@/hooks/useTelecoms';
+import {
+  useRegisterTelecomsStockItem,
+  useTelecomsStock,
+  useTelecomsStockMovements,
+  useUpdateTelecomsStockMinimum,
+} from '@/hooks/useTelecoms';
 import { ErrorBanner, Loading, PageHeading, StatusDot } from './shared';
 import { formatDateTime, useUnauthorizedRedirect } from './helpers';
+
+const EMPTY_STOCK_FORM = {
+  name: '',
+  unit: 'pcs',
+  quantity: '0',
+  minimum: '5',
+  location: '',
+  sku: '',
+};
 
 export function StockListPage({ token, onUnauthorized }) {
   const stock = useTelecomsStock(token);
   const movements = useTelecomsStockMovements(token);
-  useUnauthorizedRedirect(onUnauthorized, stock.error, movements.error);
+  const registerStockItem = useRegisterTelecomsStockItem(token);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [addForm, setAddForm] = useState(EMPTY_STOCK_FORM);
+  const [notice, setNotice] = useState('');
+  useUnauthorizedRedirect(onUnauthorized, stock.error, movements.error, registerStockItem.error);
 
   const items = stock.data ?? [];
   const lowCount = items.filter(isLowStock).length;
+
+  const onAddStockItem = async (event) => {
+    event.preventDefault();
+    if (!addForm.name.trim() || !addForm.unit.trim()) return;
+    const body = {
+      name: addForm.name.trim(),
+      unit: addForm.unit.trim(),
+      quantity: Math.max(0, Number(addForm.quantity) || 0),
+      minimum: Math.max(0, Number(addForm.minimum) || 0),
+      ...(addForm.location.trim() ? { location: addForm.location.trim() } : {}),
+      ...(addForm.sku.trim() ? { sku: addForm.sku.trim() } : {}),
+    };
+    try {
+      const created = await registerStockItem.mutateAsync(body);
+      setNotice(`Registered stock item "${created.name}" (${created.quantity} ${created.unit}).`);
+      setAddForm(EMPTY_STOCK_FORM);
+      setShowAddForm(false);
+    } catch {
+      // Error rendered below
+    }
+  };
 
   return (
     <div className="live-page page-enter">
@@ -21,12 +60,107 @@ export function StockListPage({ token, onUnauthorized }) {
         title="Telecoms Parts & Supplies"
         intro="RF connectors, coaxial cables, microcontrollers, capacitors, soldering flux and test leads."
       >
-        <Link className="btn btn-primary" to="/telecoms/stock/movements">
-          <Plus size={15} />Add or use stock
-        </Link>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => setShowAddForm((prev) => !prev)}
+          >
+            {showAddForm ? <X size={15} /> : <Plus size={15} />}
+            {showAddForm ? 'Close' : 'Register Stock Item'}
+          </button>
+          <Link className="btn btn-primary" to="/telecoms/stock/movements">
+            <Plus size={15} />Add or use stock
+          </Link>
+        </div>
       </PageHeading>
 
-      <ErrorBanner error={stock.error} fallback="Could not load telecoms inventory." />
+      <ErrorBanner error={stock.error || registerStockItem.error} fallback="Could not complete telecoms stock action." />
+
+      {notice && <p className="tx-success">{notice}</p>}
+
+      {showAddForm && (
+        <section className="live-panel" style={{ marginBottom: 18 }}>
+          <h3 className="tx-panel-title">Register New Stock Item</h3>
+          <form className="tx-form" onSubmit={onAddStockItem}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px' }}>
+              <div className="form-field">
+                <label htmlFor="tl-stk-name">Item Name *</label>
+                <input
+                  id="tl-stk-name"
+                  type="text"
+                  required
+                  placeholder="e.g. SMA Female Bulkhead Connector"
+                  value={addForm.name}
+                  onChange={(e) => setAddForm((p) => ({ ...p, name: e.target.value }))}
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor="tl-stk-unit">Unit *</label>
+                <input
+                  id="tl-stk-unit"
+                  type="text"
+                  required
+                  placeholder="e.g. pcs, meters, reels"
+                  value={addForm.unit}
+                  onChange={(e) => setAddForm((p) => ({ ...p, unit: e.target.value }))}
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor="tl-stk-qty">Opening Quantity</label>
+                <input
+                  id="tl-stk-qty"
+                  type="number"
+                  min="0"
+                  value={addForm.quantity}
+                  onChange={(e) => setAddForm((p) => ({ ...p, quantity: e.target.value }))}
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor="tl-stk-min">Minimum Threshold</label>
+                <input
+                  id="tl-stk-min"
+                  type="number"
+                  min="0"
+                  value={addForm.minimum}
+                  onChange={(e) => setAddForm((p) => ({ ...p, minimum: e.target.value }))}
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor="tl-stk-loc">Storage Location</label>
+                <input
+                  id="tl-stk-loc"
+                  type="text"
+                  placeholder="e.g. Cabinet B-04"
+                  value={addForm.location}
+                  onChange={(e) => setAddForm((p) => ({ ...p, location: e.target.value }))}
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor="tl-stk-sku">SKU (Optional)</label>
+                <input
+                  id="tl-stk-sku"
+                  type="text"
+                  placeholder="e.g. TL-SMA-F-50"
+                  value={addForm.sku}
+                  onChange={(e) => setAddForm((p) => ({ ...p, sku: e.target.value }))}
+                />
+              </div>
+            </div>
+            <div className="tx-actions">
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={registerStockItem.isPending || !addForm.name.trim() || !addForm.unit.trim()}
+              >
+                {registerStockItem.isPending ? <LoaderCircle className="spin" size={14} /> : <Plus size={14} />}
+                Save Stock Item
+              </button>
+              <button type="button" className="btn" onClick={() => setShowAddForm(false)}>Cancel</button>
+            </div>
+          </form>
+        </section>
+      )}
 
       {stock.isLoading ? (
         <Loading label="Loading stock items…" />

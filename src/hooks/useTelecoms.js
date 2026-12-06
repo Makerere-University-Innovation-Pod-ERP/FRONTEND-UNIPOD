@@ -102,6 +102,14 @@ export function useCreateTelecomsRequest(token) {
   return useRequestMutation(token, (payload) => telecomsApi.createRequest(token, payload));
 }
 
+export function useUpdateTelecomsRequestDraft(token, id) {
+  return useRequestMutation(token, (payload) => telecomsApi.updateDraft(token, id, payload));
+}
+
+export function useSubmitTelecomsRequestDraft(token, id) {
+  return useRequestMutation(token, () => telecomsApi.submitDraft(token, id));
+}
+
 export function useSendTelecomsQuote(token, id) {
   return useRequestMutation(token, (body) => telecomsApi.sendQuote(token, id, body));
 }
@@ -126,6 +134,16 @@ export function useMarkTelecomsDone(token, id) {
   return useRequestMutation(token, () => telecomsApi.markDone(token, id));
 }
 
+export function useRegisterTelecomsStockItem(token) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body) => telecomsApi.registerStockItem(token, body),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: telecomsKeys.stock(token) });
+    },
+  });
+}
+
 export function useRecordTelecomsMovement(token) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -143,6 +161,26 @@ export function useUpdateTelecomsStockMinimum(token, itemId) {
     mutationFn: (minimum) => telecomsApi.updateMinimum(token, itemId, minimum),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: telecomsKeys.stock(token) });
+    },
+  });
+}
+
+export function useRegisterTelecomsEquipment(token) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body) => telecomsApi.registerEquipment(token, body),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: telecomsKeys.equipment(token) });
+    },
+  });
+}
+
+export function useMarkTelecomsEquipmentWorking(token) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id) => telecomsApi.markEquipmentWorking(token, id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: telecomsKeys.equipment(token) });
     },
   });
 }
@@ -223,7 +261,8 @@ export function useCreateBootcampSession(token) {
 export function useEnrollBootcamp(token) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ sessionId, participant }) => telecomsApi.enrollBootcamp(token, sessionId, participant),
+    mutationFn: ({ sessionId, participant, acceptedRulesVersion }) =>
+      telecomsApi.enrollBootcamp(token, sessionId, participant, acceptedRulesVersion),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: telecomsKeys.bootcamps(token) });
     },

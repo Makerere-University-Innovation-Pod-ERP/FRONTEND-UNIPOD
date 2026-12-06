@@ -7,6 +7,10 @@ export const backendApi = {
     request('/actuator/health', { signal }),
   login: (email, password) =>
     request('/auth/login', { body: { email, password } }),
+  refresh: (refreshToken) =>
+    request('/auth/refresh', { body: { refreshToken } }),
+  me: (token, signal) =>
+    request('/me', { token, signal }),
   createUser: (token, body) =>
     request('/admin/users', { token, body }),
   dashboard: (token, signal) =>

@@ -101,20 +101,6 @@ function OtherModulePage({ title }) {
   );
 }
 
-const DEFAULT_TELECOMS_SESSION = {
-  accessToken: 'mock-telecoms-token',
-  expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 365).toISOString(),
-  subject: 'Eng. Kaddu',
-  roles: ['ROLE_TELECOMS_DOMAIN_OWNER'],
-};
-
-const DEFAULT_COORDINATOR_SESSION = {
-  accessToken: 'mock-coordinator-token',
-  expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 365).toISOString(),
-  subject: 'Grace Namuli',
-  roles: ['ROLE_DEPARTMENT_COORDINATOR'],
-};
-
 function AccessRestricted({ label }) {
   return <div className="live-panel not-found-live"><p className="eyebrow">ACCESS RESTRICTED</p><h1>{label}</h1></div>;
 }
@@ -258,12 +244,17 @@ function AuthenticatedApp({
 }
 
 function App() {
-  const [session, setSession] = useState(() => {
-    const saved = loadSession();
-    return saved || DEFAULT_TELECOMS_SESSION;
-  });
+  const [session, setSession] = useState(() => loadSession());
   const [health, setHealth] = useState('checking');
   const [showSignUp, setShowSignUp] = useState(false);
+
+  useEffect(() => {
+    const onRefreshed = (event) => {
+      setSession(event.detail ?? loadSession());
+    };
+    window.addEventListener('unipod:session-refreshed', onRefreshed);
+    return () => window.removeEventListener('unipod:session-refreshed', onRefreshed);
+  }, []);
 
   useEffect(() => {
     let active = true;

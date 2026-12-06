@@ -27,7 +27,7 @@ const EMPTY_FORM = {
   purpose: '',
   groupSize: '4',
   customerType: 'Student',
-  bookedBy: 'Eng. Kaddu',
+  bookedBy: '',
 };
 
 const TIME_PRESETS = [
@@ -81,8 +81,13 @@ export function LabBookingPage({ token, onUnauthorized }) {
     if (!ready || clashes.length > 0) return;
     createBooking
       .mutateAsync({
-        ...form,
+        date: form.date,
+        start: form.start,
+        end: form.end,
+        purpose: form.purpose.trim(),
         groupSize: Number(form.groupSize) || 1,
+        customerType: form.customerType,
+        ...(form.bookedBy.trim() ? { bookedBy: form.bookedBy.trim() } : {}),
       })
       .then((saved) => {
         setConfirmed(saved);

@@ -70,17 +70,19 @@ export const telecomsHandlers = [
   http.post(`${API_BASE_URL}/telecoms/requests`, async ({ request }) => {
     const body = await request.json();
     const count = requests.length + 1;
+    const isDraft = Boolean(body.draft);
     const code = `TL-2026-${String(count).padStart(3, '0')}`;
+    const initialStatus = isDraft ? REQUEST_STATUS.DRAFT : REQUEST_STATUS.NEW;
     const newReq = {
       id: code,
-      code,
+      code: isDraft ? null : code,
       customerName: body.customerName,
       customerType: body.customerType ?? 'Student',
       serviceWanted: body.serviceWanted,
       equipmentInvolved: body.equipmentInvolved ?? '',
       preferredDate: body.preferredDate ?? null,
       rulesAccepted: Boolean(body.rulesAccepted),
-      status: REQUEST_STATUS.NEW,
+      status: initialStatus,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       estimate: body.estimate ?? null,
@@ -89,10 +91,10 @@ export const telecomsHandlers = [
       workDetails: { technician: '', partsUsed: '', timeSpent: '', notes: '' },
       history: [
         {
-          status: REQUEST_STATUS.NEW,
+          status: initialStatus,
           by: body.customerName,
           at: new Date().toISOString(),
-          note: 'Submitted request to Telecoms department',
+          note: isDraft ? 'Saved request draft' : 'Submitted request to Telecoms department',
         },
       ],
     };
@@ -108,6 +110,30 @@ export const telecomsHandlers = [
       ...requests[index],
       ...body,
       updatedAt: new Date().toISOString(),
+    };
+    requests[index] = updated;
+    return HttpResponse.json(updated);
+  }),
+
+  http.post(`${API_BASE_URL}/telecoms/requests/:id/submit`, ({ params }) => {
+    const index = requests.findIndex((item) => item.id === params.id);
+    if (index === -1) return new HttpResponse(null, { status: 404 });
+    const existing = requests[index];
+    const code = existing.code ?? existing.id;
+    const updated = {
+      ...existing,
+      code,
+      status: REQUEST_STATUS.NEW,
+      updatedAt: new Date().toISOString(),
+      history: [
+        ...existing.history,
+        {
+          status: REQUEST_STATUS.NEW,
+          by: existing.customerName,
+          at: new Date().toISOString(),
+          note: 'Submitted draft request to Telecoms department',
+        },
+      ],
     };
     requests[index] = updated;
     return HttpResponse.json(updated);
@@ -274,6 +300,21 @@ export const telecomsHandlers = [
   // --- Stock (TL9) ---
   http.get(`${API_BASE_URL}/telecoms/stock`, () => HttpResponse.json({ items: stock })),
 
+  http.post(`${API_BASE_URL}/telecoms/stock`, async ({ request }) => {
+    const body = await request.json();
+    const newItem = {
+      id: `tl-stk-${String(stock.length + 1).padStart(3, '0')}`,
+      name: body.name,
+      unit: body.unit,
+      quantity: Math.max(0, Number(body.quantity) || 0),
+      minimum: Math.max(0, Number(body.minimum) || 0),
+      location: body.location ?? 'Lab Store',
+      ...(body.sku ? { sku: body.sku } : {}),
+    };
+    stock = [newItem, ...stock];
+    return HttpResponse.json(newItem, { status: 201 });
+  }),
+
   http.get(`${API_BASE_URL}/telecoms/stock/movements`, () => HttpResponse.json({ items: stockMovements })),
 
   http.post(`${API_BASE_URL}/telecoms/stock/movements`, async ({ request }) => {
@@ -314,6 +355,40 @@ export const telecomsHandlers = [
 
   // --- Equipment & Lending (TL6, TL7) ---
   http.get(`${API_BASE_URL}/telecoms/equipment`, () => HttpResponse.json({ items: equipmentList })),
+
+  http.post(`${API_BASE_URL}/telecoms/equipment`, async ({ request }) => {
+    const body = await request.json();
+    const totalQuantity = Math.max(1, Number(body.totalQuantity) || 1);
+    const availableQuantity = body.availableQuantity != null
+      ? Math.max(0, Number(body.availableQuantity))
+      : totalQuantity;
+    const newItem = {
+      id: `tl-eq-${String(equipmentList.length + 1).padStart(3, '0')}`,
+      name: body.name,
+      assetTag: body.assetTag,
+      totalQuantity,
+      availableQuantity,
+      state: body.state ?? 'AVAILABLE',
+      location: body.location ?? 'Telecoms Lab',
+      note: body.note ?? null,
+      updatedAt: todayIso(),
+    };
+    equipmentList = [newItem, ...equipmentList];
+    return HttpResponse.json(newItem, { status: 201 });
+  }),
+
+  http.post(`${API_BASE_URL}/telecoms/equipment/:id/mark-working`, ({ params }) => {
+    const item = equipmentList.find((candidate) => candidate.id === params.id);
+    if (!item) return HttpResponse.json({ message: 'Equipment not found.' }, { status: 404 });
+    const updated = {
+      ...item,
+      state: 'AVAILABLE',
+      note: null,
+      updatedAt: todayIso(),
+    };
+    equipmentList = equipmentList.map((candidate) => (candidate.id === item.id ? updated : candidate));
+    return HttpResponse.json(updated);
+  }),
 
   http.post(`${API_BASE_URL}/telecoms/equipment/report-fault`, async ({ request }) => {
     const body = await request.json();

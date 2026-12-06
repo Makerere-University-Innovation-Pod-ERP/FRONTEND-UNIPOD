@@ -54,7 +54,44 @@ export const handlers = [
     return HttpResponse.json({
       tokenType: 'Bearer',
       accessToken: makeMockToken(account.roles, account.subject),
+      refreshToken: `mock-refresh:${rawEmail || 'telecoms@unipod.test'}`,
       expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 8).toISOString(),
+      refreshExpiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString(),
+    });
+  }),
+
+  http.post(`${API_BASE_URL}/auth/refresh`, async ({ request }) => {
+    const body = await request.json().catch(() => ({}));
+    const rawEmail = String(body.refreshToken ?? '').replace(/^mock-refresh:/, '').toLowerCase();
+    const account = (rawEmail && (mockUsers[rawEmail] ?? registeredMockUsers[rawEmail]))
+      || mockUsers['telecoms@unipod.test'];
+    return HttpResponse.json({
+      tokenType: 'Bearer',
+      accessToken: makeMockToken(account.roles, account.subject),
+      refreshToken: `mock-refresh:${rawEmail || 'telecoms@unipod.test'}`,
+      expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 8).toISOString(),
+      refreshExpiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString(),
+    });
+  }),
+
+  http.get(`${API_BASE_URL}/me`, ({ request }) => {
+    const auth = request.headers.get('Authorization') ?? '';
+    const token = auth.replace(/^Bearer\s+/i, '');
+    let payload = null;
+    try {
+      const part = token.split('.')[1];
+      if (part) payload = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/')));
+    } catch {
+      payload = null;
+    }
+    const roles = Array.isArray(payload?.roles) ? payload.roles : ['TELECOMS_DOMAIN_OWNER'];
+    const isTelecoms = roles.some((r) => String(r).includes('TELECOMS') || String(r).includes('DEPARTMENT_COORDINATOR'));
+    return HttpResponse.json({
+      id: 'mock-user-1',
+      email: payload?.email || 'telecoms@unipod.test',
+      fullName: payload?.name || payload?.sub || 'Eng. Kaddu',
+      roles,
+      departments: isTelecoms ? ['TELECOMS'] : [],
     });
   }),
 

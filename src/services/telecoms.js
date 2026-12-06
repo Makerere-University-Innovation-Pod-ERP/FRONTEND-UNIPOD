@@ -74,7 +74,7 @@ export const priceListItemSchema = z.object({
   label: z.string(),
   unit: z.string(),
   unitPrice: z.number(),
-  leadDays: z.number(),
+  leadDays: z.number().optional(),
 });
 
 export const stockItemSchema = z.object({
@@ -180,24 +180,29 @@ export const timetableEntrySchema = z.object({
 });
 
 export const telecomsApi = {
-  requests: (token, signal) => request('/telecoms/requests', { token, signal, schema: telecomsRequestListSchema }).then((res) => res.items),
+  requests: (token, signal) => request('/telecoms/requests?size=100', { token, signal, schema: telecomsRequestListSchema }).then((res) => res.items),
   request: (token, id, signal) => request(`/telecoms/requests/${encodeURIComponent(id)}`, { token, signal, schema: telecomsRequestSchema }),
   createRequest: (token, payload) => request('/telecoms/requests', { method: 'POST', body: payload, token, schema: telecomsRequestSchema }),
   updateDraft: (token, id, payload) => request(`/telecoms/requests/${encodeURIComponent(id)}/draft`, { method: 'PUT', body: payload, token, schema: telecomsRequestSchema }),
+  submitDraft: (token, id) => request(`/telecoms/requests/${encodeURIComponent(id)}/submit`, { method: 'POST', token, schema: telecomsRequestSchema }),
   sendQuote: (token, id, body) => request(`/telecoms/requests/${encodeURIComponent(id)}/quote`, { method: 'POST', body, token, schema: telecomsRequestSchema }),
   requestDetails: (token, id, message) => request(`/telecoms/requests/${encodeURIComponent(id)}/request-details`, { method: 'POST', body: { message }, token, schema: telecomsRequestSchema }),
   sendBack: (token, id, reason) => request(`/telecoms/requests/${encodeURIComponent(id)}/send-back`, { method: 'POST', body: { reason }, token, schema: telecomsRequestSchema }),
+  confirmPayment: (token, id, body) => request(`/telecoms/requests/${encodeURIComponent(id)}/confirm-payment`, { method: 'POST', body, token, schema: telecomsRequestSchema }),
   updateStatus: (token, id, toStatus) => request(`/telecoms/requests/${encodeURIComponent(id)}/status`, { method: 'POST', body: { toStatus }, token, schema: telecomsRequestSchema }),
   updateWorkDetails: (token, id, body) => request(`/telecoms/requests/${encodeURIComponent(id)}/work-details`, { method: 'PUT', body, token, schema: telecomsRequestSchema }),
   markDone: (token, id) => request(`/telecoms/requests/${encodeURIComponent(id)}/mark-done`, { method: 'POST', token, schema: telecomsRequestSchema }),
 
   priceList: (token, signal) => request('/telecoms/price-list', { token, signal, schema: z.object({ items: z.array(priceListItemSchema) }) }).then((res) => res.items),
   stock: (token, signal) => request('/telecoms/stock', { token, signal, schema: z.object({ items: z.array(stockItemSchema) }) }).then((res) => res.items),
+  registerStockItem: (token, body) => request('/telecoms/stock', { method: 'POST', body, token, schema: stockItemSchema }),
   movements: (token, signal) => request('/telecoms/stock/movements', { token, signal, schema: z.object({ items: z.array(stockMovementSchema) }) }).then((res) => res.items),
   recordMovement: (token, body) => request('/telecoms/stock/movements', { method: 'POST', body, token, schema: z.object({ movement: stockMovementSchema, item: stockItemSchema }) }),
   updateMinimum: (token, itemId, minimum) => request(`/telecoms/stock/${encodeURIComponent(itemId)}/minimum`, { method: 'PATCH', body: { minimum }, token, schema: stockItemSchema }),
 
   equipment: (token, signal) => request('/telecoms/equipment', { token, signal, schema: z.object({ items: z.array(equipmentItemSchema) }) }).then((res) => res.items),
+  registerEquipment: (token, body) => request('/telecoms/equipment', { method: 'POST', body, token, schema: equipmentItemSchema }),
+  markEquipmentWorking: (token, id) => request(`/telecoms/equipment/${encodeURIComponent(id)}/mark-working`, { method: 'POST', token, schema: equipmentItemSchema }),
   reportEquipmentFault: (token, body) => request('/telecoms/equipment/report-fault', { method: 'POST', body, token, schema: equipmentItemSchema }),
   loans: (token, signal) => request('/telecoms/equipment/loans', { token, signal, schema: z.object({ items: z.array(equipmentLoanSchema) }) }).then((res) => res.items),
   requestLoan: (token, body) => request('/telecoms/equipment/loans', { method: 'POST', body, token, schema: equipmentLoanSchema }),
@@ -221,6 +226,13 @@ export const telecomsApi = {
 
   bootcamps: (token, signal) => request('/telecoms/bootcamps', { token, signal, schema: z.object({ items: z.array(bootcampSessionSchema) }) }).then((res) => res.items),
   createBootcamp: (token, body) => request('/telecoms/bootcamps', { method: 'POST', body, token, schema: bootcampSessionSchema }),
-  enrollBootcamp: (token, sessionId, body) => request(`/telecoms/bootcamps/${encodeURIComponent(sessionId)}/enroll`, { method: 'POST', body, token, schema: bootcampSessionSchema }),
+  enrollBootcamp: (token, sessionId, body, acceptedRulesVersion) =>
+    request(`/telecoms/bootcamps/${encodeURIComponent(sessionId)}/enroll`, {
+      method: 'POST',
+      body,
+      token,
+      headers: acceptedRulesVersion ? { 'X-Accepted-Rules-Version': acceptedRulesVersion } : undefined,
+      schema: bootcampSessionSchema,
+    }),
   saveAttendance: (token, sessionId, attendance) => request(`/telecoms/bootcamps/${encodeURIComponent(sessionId)}/attendance`, { method: 'POST', body: { attendance }, token, schema: bootcampSessionSchema }),
 };

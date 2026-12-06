@@ -193,7 +193,7 @@ function ReviewForm({ token, request, stockItems, priceList, onUnauthorized }) {
     request.quote?.priceQuantity ?? request.estimate?.priceQuantity ?? 1,
   );
   const [expectedCompletion, setExpectedCompletion] = useState(
-    request.quote?.expectedCompletion ?? (initialPrice ? addDays(todayIso(), initialPrice.leadDays) : ''),
+    request.quote?.expectedCompletion ?? (initialPrice?.leadDays != null ? addDays(todayIso(), initialPrice.leadDays) : ''),
   );
   const [panel, setPanel] = useState(null);
   const [message, setMessage] = useState('');
@@ -212,9 +212,10 @@ function ReviewForm({ token, request, stockItems, priceList, onUnauthorized }) {
 
   const assessedParts = useMemo(() => assessMaterials(parts, stockItems), [parts, stockItems]);
   const partsShort = assessedParts.some((line) => !line.sufficient);
+  const partsInvalid = parts.some((line) => !Number.isFinite(line.quantity) || line.quantity <= 0);
   const selectedPriceItem = priceList.find((item) => item.id === priceListItemId);
   const quoteAmount = selectedPriceItem ? selectedPriceItem.unitPrice * Number(priceQuantity || 0) : 0;
-  const canSendQuote = Boolean(selectedPriceItem) && Number(priceQuantity) > 0 && !partsShort && expectedCompletion;
+  const canSendQuote = Boolean(selectedPriceItem) && Number(priceQuantity) > 0 && !partsShort && !partsInvalid && Boolean(expectedCompletion);
   const isPaid = request.payment.status === 'CONFIRMED';
   const canSchedule = canScheduleRequest(request);
 
@@ -222,7 +223,7 @@ function ReviewForm({ token, request, stockItems, priceList, onUnauthorized }) {
     const nextId = event.target.value;
     setPriceListItemId(nextId);
     const item = priceList.find((candidate) => candidate.id === nextId);
-    if (item && !request.quote) {
+    if (item?.leadDays != null && !request.quote) {
       setExpectedCompletion(addDays(todayIso(), item.leadDays));
     }
   };
@@ -371,7 +372,11 @@ function ReviewForm({ token, request, stockItems, priceList, onUnauthorized }) {
                   {expectedCompletion ? formatDate(expectedCompletion) : 'Pending selection'}
                 </b>
                 <span className="milestone-desc">
-                  {selectedPriceItem ? `${selectedPriceItem.leadDays} day(s) lead time` : 'Set rate below'}
+                  {selectedPriceItem?.leadDays != null
+                    ? `${selectedPriceItem.leadDays} day(s) lead time`
+                    : selectedPriceItem
+                      ? 'Standard lab turnaround'
+                      : 'Set rate below'}
                 </span>
               </div>
             </div>

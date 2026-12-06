@@ -64,22 +64,46 @@ export function EquipmentLendingPage({ token, onUnauthorized }) {
   const loans = loansQuery.data ?? [];
   const equipmentList = equipmentQuery.data ?? [];
   const availableEquipment = equipmentList.filter((eq) => eq.availableQuantity > 0 && eq.state !== 'FAULTY');
+  const selectedEq = equipmentList.find((eq) => eq.id === form.equipmentId) ?? null;
+  const maxLoanQty = selectedEq?.availableQuantity || 1000;
+  const [formError, setFormError] = useState('');
 
   const activeCount = loans.filter((l) => l.status === 'ACTIVE').length;
   const pendingCount = loans.filter((l) => l.status === 'PENDING_APPROVAL').length;
   const overdueCount = loans.filter((l) => isLoanOverdue(l)).length;
 
   const onFormChange = (field) => (e) => {
+    setFormError('');
     setForm((prev) => ({ ...prev, [field]: e.target.value }));
   };
 
   const onSubmitNewLoan = async (e) => {
     e.preventDefault();
-    if (!form.equipmentId || !form.borrowerName.trim() || !form.dateBack) return;
+    setFormError('');
+    const qty = Number(form.quantity) || 1;
+    if (!form.equipmentId || !form.borrowerName.trim() || !form.borrowerContact.trim() || !form.dateBack) {
+      setFormError('Fill in all required loan fields.');
+      return;
+    }
+    if (form.dateBack < form.dateOut) {
+      setFormError('Expected return date cannot be earlier than Date Out.');
+      return;
+    }
+    if (qty < 1 || (selectedEq && qty > selectedEq.availableQuantity)) {
+      setFormError(`Quantity must be between 1 and ${selectedEq?.availableQuantity ?? 1}.`);
+      return;
+    }
+    const outgoingCondition = form.outgoingCondition.trim();
     try {
       await requestLoan.mutateAsync({
-        ...form,
-        quantity: Number(form.quantity) || 1,
+        equipmentId: form.equipmentId,
+        quantity: qty,
+        borrowerName: form.borrowerName.trim(),
+        borrowerType: form.borrowerType,
+        borrowerContact: form.borrowerContact.trim(),
+        dateOut: form.dateOut,
+        dateBack: form.dateBack,
+        ...(outgoingCondition ? { outgoingCondition } : {}),
       });
       setActionNotice('Loan request submitted for Manager approval (Rule 11).');
       setForm(EMPTY_LOAN_FORM);
@@ -278,7 +302,7 @@ export function EquipmentLendingPage({ token, onUnauthorized }) {
                       id="tl-loan-qty"
                       type="number"
                       min="1"
-                      max="10"
+                      max={maxLoanQty}
                       required
                       style={{ border: '1.5px solid #94a3b8', borderRadius: '8px', padding: '10px 12px', fontSize: '14px', fontWeight: 600, color: '#0f172a', background: '#ffffff', minHeight: '42px', width: '100%' }}
                       value={form.quantity}
@@ -382,6 +406,8 @@ export function EquipmentLendingPage({ token, onUnauthorized }) {
                 </div>
               </div>
             </div>
+
+            {formError && <p className="api-error" role="alert" style={{ marginTop: '12px' }}>{formError}</p>}
 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '12px', marginTop: '18px', paddingTop: '16px', borderTop: '1px solid #f1f5f9' }}>
               <button

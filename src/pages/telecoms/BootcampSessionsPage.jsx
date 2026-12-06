@@ -52,6 +52,7 @@ export function BootcampSessionsPage({ token, onUnauthorized }) {
   const [showEnroll, setShowEnroll] = useState(false);
   const [attendanceState, setAttendanceState] = useState({});
   const [notice, setNotice] = useState('');
+  const [enrollError, setEnrollError] = useState('');
 
   useUnauthorizedRedirect(
     onUnauthorized,
@@ -115,12 +116,29 @@ export function BootcampSessionsPage({ token, onUnauthorized }) {
   const onSubmitEnroll = async (e) => {
     e.preventDefault();
     if (!currentSession) return;
+    setEnrollError('');
+    const name = enrollForm.name.trim();
+    const email = enrollForm.email.trim();
+    const studentNumber = enrollForm.studentNumber.trim();
+    if (!name || !email) {
+      setEnrollError('Participant name and email are required.');
+      return;
+    }
+    if (/^EXT-/i.test(studentNumber)) {
+      setEnrollError('Leave Student Number blank for external participants (do not use EXT- codes).');
+      return;
+    }
+    const participant = {
+      name,
+      email,
+      ...(studentNumber ? { studentNumber } : {}),
+    };
     try {
       await enrollParticipant.mutateAsync({
         sessionId: currentSession.id,
-        participant: enrollForm,
+        participant,
       });
-      setNotice(`Participant ${enrollForm.name} registered.`);
+      setNotice(`Participant ${name} registered.`);
       setShowEnroll(false);
       setEnrollForm(EMPTY_ENROLL_FORM);
     } catch {
@@ -390,6 +408,7 @@ export function BootcampSessionsPage({ token, onUnauthorized }) {
                       </button>
                       <button type="button" className="btn btn-sm" onClick={() => setShowEnroll(false)}>Cancel</button>
                     </div>
+                    {enrollError && <p className="api-error" role="alert" style={{ marginTop: 8 }}>{enrollError}</p>}
                   </form>
                 </div>
               )}
