@@ -34,9 +34,7 @@ import {
   initialSubmitterInvoices,
 } from './fixtures/invoices';
 import { textileHandlers } from './textile-handlers';
-import { telecomsHandlers } from './telecoms-handlers';
 import { cncStockHandlers } from './cnc-handlers';
-import { equipment as initialTelecomEquipment } from './fixtures/telecoms';
 import { cncState } from './cnc-state';
 
 const mockUsers = {
@@ -49,12 +47,6 @@ const mockUsers = {
   'finance@unipod.test': { subject: 'Daniel Kato', roles: ['ROLE_FINANCE_OFFICER'] },
   'multimedia@unipod.test': { subject: 'Nkuru', roles: ['ROLE_MULTIMEDIA_OFFICER'] },
   'cnc@unipod.test': { subject: 'Robinson', roles: ['ROLE_CNC_DOMAIN_OWNER'] },
-  'telecoms@unipod.test': { subject: 'Eng. Kaddu', roles: ['ROLE_TELECOMS_DOMAIN_OWNER'] },
-  'telecom@unipod.test': { subject: 'Eng. Kaddu', roles: ['ROLE_TELECOMS_DOMAIN_OWNER'] },
-  'kaddu@unipod.test': { subject: 'Eng. Kaddu', roles: ['ROLE_TELECOMS_DOMAIN_OWNER'] },
-  'eng.kaddu@unipod.test': { subject: 'Eng. Kaddu', roles: ['ROLE_TELECOMS_DOMAIN_OWNER'] },
-  'telecoms': { subject: 'Eng. Kaddu', roles: ['ROLE_TELECOMS_DOMAIN_OWNER'] },
-  'telecom': { subject: 'Eng. Kaddu', roles: ['ROLE_TELECOMS_DOMAIN_OWNER'] },
   ...receptionMockUsers,
 };
 
@@ -181,8 +173,6 @@ let submitterInvoices = createSubmitterInvoiceMocks();
 const createSubmitterBookingMocks = () => initialSubmitterBookings.map((booking) => ({ ...booking }));
 let submitterBookings = createSubmitterBookingMocks();
 let nextSubmitterBookingNumber = 1202;
-
-let telecomEquipmentMocks = initialTelecomEquipment.map((item) => ({ ...item }));
 
 // Reviewer decisions, keyed by submission id — GET /cases/:id/my-review
 // reads these back; a submitted decision is immutable, matching the real
@@ -444,7 +434,6 @@ export const handlers = [
     const body = await request.json();
     const rawEmail = (body.email || '').trim().toLowerCase();
     const account = (rawEmail && (mockUsers[rawEmail] ?? registeredMockUsers[rawEmail]))
-      || mockUsers['telecoms@unipod.test']
       || mockUsers['factfinding@unipod.test'];
     return HttpResponse.json({
       tokenType: 'Bearer',
@@ -2172,23 +2161,5 @@ export const handlers = [
     syncSubmitterInvoiceFromFinance(invoices[index]);
     return HttpResponse.json(invoices[index]);
   }),
-  http.get(`${API_BASE_URL}/telecoms/equipment`, () => HttpResponse.json({ items: telecomEquipmentMocks })),
-
-  http.post(`${API_BASE_URL}/telecoms/equipment/:id/mark-working`, async ({ params, request }) => {
-    const item = telecomEquipmentMocks.find((candidate) => candidate.id === params.id);
-    if (!item) return HttpResponse.json({ message: 'Equipment not found.' }, { status: 404 });
-    const body = await request.json().catch(() => ({}));
-    const updated = {
-      ...item,
-      state: 'AVAILABLE',
-      note: body.note?.trim() || 'Marked working',
-      updatedAt: new Date().toISOString().slice(0, 10),
-    };
-    telecomEquipmentMocks = telecomEquipmentMocks.map((candidate) => candidate.id === item.id ? updated : candidate);
-    return HttpResponse.json(updated);
-  }),
-
-  ...textileHandlers,
-  ...telecomsHandlers,
   ...cncStockHandlers,
 ];

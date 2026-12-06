@@ -1,7 +1,6 @@
 /**
  * Multimedia services — pure domain rules for the services, quoting and
  * scheduling screens (Assignment 7), mirroring the same payment-gate pattern
- * Textile and Telecoms already use (src/lib/textile.js, src/lib/telecoms.js):
  * a request can only be scheduled once Finance confirms payment (Rule 7 /
  * FN1–FN4), enforced identically here and in the mock backend
  * (src/mocks/handlers.js) so the UI and the mock API never disagree.

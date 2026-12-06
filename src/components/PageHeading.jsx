@@ -1,6 +1,4 @@
 /**
- * Shared live-page heading. Telecoms and Textile each had their own
- * byte-identical copy (telecoms/shared.jsx, textile/shared.jsx) — this is
  * the one definition both now re-export. CNC keeps its own variant (a fixed
  * eyebrow instead of a prop) rather than being forced onto this shape.
  */

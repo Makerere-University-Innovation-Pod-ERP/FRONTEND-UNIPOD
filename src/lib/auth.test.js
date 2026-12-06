@@ -123,10 +123,10 @@ describe('applyDepartmentRoles', () => {
   it('adds one literal per resolved department', () => {
     const session = { roles: ['ROLE_DEPARTMENT_COORDINATOR'] };
 
-    const resolved = applyDepartmentRoles(session, ['CNC', 'TELECOMS']);
+    const resolved = applyDepartmentRoles(session, ['CNC']);
 
     expect(resolved.roles).toEqual(
-      expect.arrayContaining(['ROLE_CNC_DOMAIN_OWNER', 'ROLE_TELECOMS_DOMAIN_OWNER']),
+      expect.arrayContaining(['ROLE_CNC_DOMAIN_OWNER']),
     );
   });
 
