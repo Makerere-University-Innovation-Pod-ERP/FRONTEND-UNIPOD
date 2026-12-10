@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Activity, ArrowRight, ArrowUpRight, Ban, Calendar, Camera, Check, FileText, Lock, MapPin, Sparkles, User, X } from 'lucide-react';
 import {
   useCancelMediaRequest,
+  useCompleteMediaRequest,
   useDeliverMediaRequest,
   useMediaStudios,
   useUpdateMediaDetails,
@@ -132,6 +133,7 @@ export function MediaServicesPage({ token }) {
   const [searchParams] = useSearchParams();
   const updateStatus = useUpdateMediaStatus(token);
   const deliverRequest = useDeliverMediaRequest(token);
+  const completeRequest = useCompleteMediaRequest(token);
   const quoteRequest = useQuoteMediaRequest(token);
   const cancelRequest = useCancelMediaRequest(token);
   const [selectedRequest, setSelectedRequest] = useState(null);
@@ -139,6 +141,7 @@ export function MediaServicesPage({ token }) {
   const [showQuoteForm, setShowQuoteForm] = useState(false);
   const [showAssignForm, setShowAssignForm] = useState(false);
   const [showDeliverForm, setShowDeliverForm] = useState(false);
+  const [completedRequestId, setCompletedRequestId] = useState(null);
   const [selectedPriceItemId, setSelectedPriceItemId] = useState('');
   const [deliveryLinks, setDeliveryLinks] = useState([EMPTY_DELIVERY_LINK]);
   const [deliveryNote, setDeliveryNote] = useState('');
@@ -202,6 +205,15 @@ export function MediaServicesPage({ token }) {
     );
   };
 
+  const handleComplete = (request) => {
+    completeRequest.mutate(request.id, {
+      onSuccess: (saved) => {
+        setSelectedRequest((prev) => (prev ? { ...prev, ...saved } : null));
+        setCompletedRequestId(request.id);
+      },
+    });
+  };
+
   const handleCancelRequest = () => {
     if (!selectedRequest) return;
     if (!window.confirm(`Cancel the request "${selectedRequest.title}"? This cannot be undone.`)) return;
@@ -248,6 +260,7 @@ export function MediaServicesPage({ token }) {
     setShowAssignForm(false);
     setShowQuoteForm(false);
     setShowDeliverForm(false);
+    setCompletedRequestId(null);
     setSelectedPriceItemId('');
     setDeliveryLinks([EMPTY_DELIVERY_LINK]);
     setDeliveryNote('');
@@ -256,6 +269,7 @@ export function MediaServicesPage({ token }) {
     setSelectedRequest(null);
     setShowQuoteForm(false);
     setShowDeliverForm(false);
+    setCompletedRequestId(null);
     setSelectedPriceItemId('');
     setDeliveryLinks([EMPTY_DELIVERY_LINK]);
     setDeliveryNote('');
@@ -596,6 +610,9 @@ export function MediaServicesPage({ token }) {
               {cancelRequest.error && (
                 <p className="media-dialog-error" role="alert">{cancelRequest.error.message}</p>
               )}
+              {completeRequest.error && (
+                <p className="media-dialog-error" role="alert">{completeRequest.error.message}</p>
+              )}
             </div>
 
             <footer className="media-dialog-actions">
@@ -622,6 +639,17 @@ export function MediaServicesPage({ token }) {
                 >
                   {selectedStep.blockedReason ? <Lock size={14} /> : <ArrowRight size={14} />}
                   {updateStatus.isPending ? 'Updating…' : selectedStep.label}
+                </button>
+              )}
+              {selectedRequest.status === 'DELIVERED' && completedRequestId !== selectedRequest.id && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={completeRequest.isPending}
+                  onClick={() => handleComplete(selectedRequest)}
+                >
+                  <Check size={14} />
+                  {completeRequest.isPending ? 'Completing…' : 'Mark completed'}
                 </button>
               )}
             </footer>
