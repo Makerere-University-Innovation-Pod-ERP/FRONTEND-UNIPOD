@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { AlertTriangle, Calendar, Check, CheckCircle2, Clock, LoaderCircle, Mic, Pencil, Plus, Sparkles, X } from 'lucide-react';
 import { useApproveBooking, useBookings, useCreateBooking, useFacilities, useRejectBooking, useTimetable } from '@/hooks/useBookings';
-import { BLOCKING_BOOKING_STATUSES, rangesOverlap } from '@/services/bookings';
+import { BLOCKING_BOOKING_STATUSES, guestsSavedWithBooking, rangesOverlap } from '@/services/bookings';
 import { bookingConflict, conflictLine, conflictSummary } from '@/lib/bookings';
 import { SubmitterPicker } from '@/components/SubmitterPicker';
 import { useSetBookingParticipants } from '@/hooks/useSubmitters';
@@ -94,7 +94,9 @@ export function PodcastBookingPage({ token, roles = [] }) {
   const [rejecting, setRejecting] = useState(null);
   const [rejectReason, setRejectReason] = useState('');
   const [guests, setGuestList] = useState([]);
-  const [guestWarning, setGuestWarning] = useState('');
+  // A booking the server saved without its guests (older backend, then the link call failed twice).
+  const [unlinked, setUnlinked] = useState(null);
+  const [linkingGuests, setLinkingGuests] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [confirmed, setConfirmed] = useState(null);
   const [showBookingForm, setShowBookingForm] = useState(false);
@@ -203,39 +205,101 @@ export function PodcastBookingPage({ token, roles = [] }) {
     };
   }
 
-  function onSubmit(event) {
-    event.preventDefault();
-    if (!ready || clashes.length > 0) return;
-    createBooking.mutate({
-      facilityId,
-      requestType: 'FACILITY',
-      purpose: `Podcast: ${form.showName.trim()}`,
-      purposeDetail: `Show: ${form.showName.trim()} · Taking part: ${participantNames.join(', ')} · Producer: ${form.producer.trim()}`,
-      operator: form.producer.trim(),
-      attendees: participantNames.length,
-      startsAt,
-      endsAt,
-    }, {
-      onError: (reason) => {
-        // The browser check is only a hint: refresh what it knows so the clash also shows there.
-        if (bookingConflict(reason)) {
-          dayBookingsQuery.refetch();
-          timetableQuery.refetch();
-        }
-      },
-      onSuccess: async (saved) => {
-        setGuestWarning('');
-        try {
-          await setGuests.mutateAsync({ bookingId: saved.id, submitterIds: guests.map((guest) => guest.id) });
-        } catch (reason) {
-          setGuestWarning(`The booking was saved, but the guests could not be linked: ${reason instanceof Error ? reason.message : 'try again from the booking.'}`);
-        }
-        setConfirmed(saved);
-        setGuestList([]);
-        setForm({ ...EMPTY_FORM, facilityId });
-      },
-    });
+  async function linkGuests(bookingId, guestIds, attempts) {
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      try {
+        await setGuests.mutateAsync({ bookingId, submitterIds: guestIds });
+        return null;
+      } catch (reason) {
+        if (attempt === attempts) return reason instanceof Error ? reason.message : 'The guests could not be linked.';
+      }
+    }
+    return null;
   }
+
+  async function onSubmit(event) {
+    event.preventDefault();
+    if (!ready || clashes.length > 0 || createBooking.isPending || linkingGuests) return;
+    const guestIds = guests.map((guest) => guest.id);
+    let saved;
+    try {
+      saved = await createBooking.mutateAsync({
+        facilityId,
+        requestType: 'FACILITY',
+        purpose: `Podcast: ${form.showName.trim()}`,
+        purposeDetail: `Show: ${form.showName.trim()} · Taking part: ${participantNames.join(', ')} · Producer: ${form.producer.trim()}`,
+        operator: form.producer.trim(),
+        attendees: participantNames.length,
+        participantIds: guestIds,
+        startsAt,
+        endsAt,
+      });
+    } catch (reason) {
+      // The browser check is only a hint: refresh what it knows so the clash also shows there.
+      if (bookingConflict(reason)) {
+        dayBookingsQuery.refetch();
+        timetableQuery.refetch();
+      }
+      return;
+    }
+    setUnlinked(null);
+    // C-BE3: guests travel with the booking. Only an older backend needs the separate link call.
+    if (!guestsSavedWithBooking(saved, guestIds)) {
+      setLinkingGuests(true);
+      const failure = await linkGuests(saved.id, guestIds, 2);
+      setLinkingGuests(false);
+      if (failure) setUnlinked({ booking: saved, guestIds, guestNames: participantNames, message: failure });
+    }
+    setConfirmed(saved);
+    setGuestList([]);
+    setForm({ ...EMPTY_FORM, facilityId });
+  }
+
+  async function retryLinking() {
+    if (!unlinked) return;
+    setLinkingGuests(true);
+    const failure = await linkGuests(unlinked.booking.id, unlinked.guestIds, 1);
+    setLinkingGuests(false);
+    if (failure) {
+      setUnlinked((prev) => ({ ...prev, message: failure }));
+      return;
+    }
+    toast.success(`Guests linked to ${unlinked.booking.reference}`);
+    setUnlinked(null);
+  }
+
+  async function withdrawUnlinked() {
+    if (!unlinked) return;
+    try {
+      await rejectBooking.mutateAsync({ id: unlinked.booking.id, reason: 'Withdrawn: the guests could not be linked to this booking.' });
+      toast.success(`${unlinked.booking.reference} withdrawn`, { description: 'Request the slot again when you are ready.' });
+      setUnlinked(null);
+      setConfirmed(null);
+    } catch (reason) {
+      toast.error('Could not withdraw the booking', { description: reason instanceof Error ? reason.message : undefined });
+    }
+  }
+
+  const unlinkedNotice = unlinked && (
+    <div className="api-error api-error-banner pod-unlinked" role="alert">
+      <p>
+        <b>{unlinked.booking.reference} was saved, but its guests are not linked yet.</b>{' '}
+        {unlinked.guestNames.join(', ')} will not see this session until they are. ({unlinked.message})
+      </p>
+      <div className="pod-unlinked__actions">
+        <button type="button" className="btn btn-sm btn-primary" onClick={retryLinking} disabled={linkingGuests}>
+          {linkingGuests ? <LoaderCircle className="spin" size={14} /> : null}Retry linking guests
+        </button>
+        {canDecide ? (
+          <button type="button" className="btn btn-sm btn-outline" onClick={withdrawUnlinked} disabled={linkingGuests || rejectBooking.isPending}>
+            Withdraw booking
+          </button>
+        ) : (
+          <small>If you no longer want this slot, ask an approver to reject {unlinked.booking.reference}.</small>
+        )}
+      </div>
+    </div>
+  );
 
   const guide = usePageGuide({ storageKey: GUIDE_KEY, steps: GUIDE_STEPS, ready: !upcomingQuery.isPending });
 
@@ -277,7 +341,10 @@ export function PodcastBookingPage({ token, roles = [] }) {
         error={facilitiesQuery.error || upcomingQuery.error || (!showBookingForm && !serverConflict && createBooking.error)}
         fallback="Could not book the podcast slot."
       />
-      {guestWarning && <p className="api-error api-error-banner" role="alert">{guestWarning}</p>}
+      {!showBookingForm && unlinkedNotice}
+          </div>
+        </div>
+      )}
       {confirmed && !showBookingForm && (
         <p className="tx-success podcast-booking-notice">
           <CheckCircle2 size={15} />Requested {confirmed.reference}: {confirmed.purpose} on {formatDay(confirmed.startsAt)} ({formatTime(confirmed.startsAt)}–{formatTime(confirmed.endsAt)}). It is waiting for approval.
@@ -446,6 +513,7 @@ export function PodcastBookingPage({ token, roles = [] }) {
                   <CheckCircle2 size={15} />Requested {confirmed.reference}: {confirmed.purpose} on {formatDay(confirmed.startsAt)} ({formatTime(confirmed.startsAt)}–{formatTime(confirmed.endsAt)}). It is waiting for approval.
                 </p>
               )}
+              {unlinkedNotice}
               {serverConflict ? (
                 <div className="pod-server-conflict" role="alert">
                   <p><AlertTriangle size={15} aria-hidden="true" /><b>The studio is no longer free at this time.</b></p>
@@ -515,8 +583,8 @@ export function PodcastBookingPage({ token, roles = [] }) {
               </div>
 
             <div className="tx-actions">
-              <button type="submit" className="btn btn-primary" disabled={!ready || clashes.length > 0 || createBooking.isPending}>
-                {createBooking.isPending ? <LoaderCircle className="spin" size={15} /> : <Clock size={15} />}Request booking
+              <button type="submit" className="btn btn-primary" disabled={!ready || clashes.length > 0 || createBooking.isPending || linkingGuests}>
+                {createBooking.isPending || linkingGuests ? <LoaderCircle className="spin" size={15} /> : <Clock size={15} />}Request booking
               </button>
               <button type="button" className="btn btn-outline" onClick={() => setShowBookingForm(false)}>Close</button>
             </div>

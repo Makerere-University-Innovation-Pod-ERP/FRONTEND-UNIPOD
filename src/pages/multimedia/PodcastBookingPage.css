@@ -573,3 +573,9 @@
 .podcast-booking-page .pod-server-conflict p b{color:var(--rose)}
 .podcast-booking-page .pod-server-conflict ul{display:grid;gap:3px;margin:0;padding-left:20px;font-size:12.5px}
 .podcast-booking-page .pod-server-conflict__hint{color:var(--muted);font-size:12px!important}
+
+/* Saved without guests (C-FE2 fallback for a backend without participantIds). */
+.podcast-booking-page .pod-unlinked{display:grid;gap:8px}
+.podcast-booking-page .pod-unlinked p{margin:0}
+.podcast-booking-page .pod-unlinked__actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.podcast-booking-page .pod-unlinked__actions small{font-size:12px}

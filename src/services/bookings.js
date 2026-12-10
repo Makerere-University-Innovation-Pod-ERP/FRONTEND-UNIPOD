@@ -39,6 +39,8 @@ export const bookingSchema = z.object({
   conditionReturned: z.string().nullish(),
   returnedAt: z.string().nullish(),
   returnNotes: z.string().nullish(),
+  // Proposed C-BE3: guests saved with the booking. Absent on a backend that does not support it yet.
+  participantIds: z.array(z.string()).nullish(),
   createdAt: z.string(),
   updatedAt: z.string().nullish(),
 });
@@ -105,7 +107,7 @@ export const bookingsApi = {
   /**
    * @param {{facilityId: string, purpose: string, startsAt: string, endsAt: string, attendees: number,
    *   operator?: string, requestType?: 'FACILITY'|'EQUIPMENT', isEquipmentRequest?: boolean,
-   *   equipmentName?: string, purposeDetail?: string}} body
+   *   equipmentName?: string, purposeDetail?: string, participantIds?: string[]}} body
    */
   async create(body, token, signal) {
     return bookingSchema.parse(await request('/bookings', { method: 'POST', body, token, signal }));
@@ -157,4 +159,10 @@ export const bookingsApi = {
 
 export function rangesOverlap(startA, endA, startB, endB) {
   return new Date(startA) < new Date(endB) && new Date(startB) < new Date(endA);
+}
+
+/** True when the server saved every requested guest together with the booking (C-BE3). */
+export function guestsSavedWithBooking(booking, guestIds) {
+  if (!Array.isArray(booking?.participantIds)) return false;
+  return guestIds.every((id) => booking.participantIds.includes(id));
 }

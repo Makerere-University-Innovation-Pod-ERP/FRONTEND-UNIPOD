@@ -1980,6 +1980,8 @@ export const handlers = [
       conditionReturned: null,
       returnedAt: null,
       returnNotes: null,
+      // Proposed C-BE3: guests are saved in the same step as the booking.
+      participantIds: Array.isArray(body.participantIds) ? body.participantIds : [],
       createdAt: now,
       updatedAt: now,
     };
