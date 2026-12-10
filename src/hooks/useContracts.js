@@ -1,5 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { contractsApi } from '@/services/contracts';
+import { invoicesApi } from '@/services/invoices';
 
 const CONTRACTS_KEY = ['contracts', 'list'];
 
@@ -69,5 +70,21 @@ export function useUploadContractDocument(token) {
         (old ?? []).map((item) => (item.id === updated.id ? updated : item)));
       queryClient.setQueryData(['contracts', 'detail', updated.id], updated);
     },
+  });
+}
+
+/**
+ * Reads each invoice raised for a contract from Finance. Used only while the backend does not
+ * return milestoneInvoices on the contract, and only for roles allowed to read invoices.
+ */
+export function useContractInvoices(token, invoiceIds, enabled) {
+  return useQueries({
+    queries: (enabled ? invoiceIds : []).map((id) => ({
+      queryKey: ['invoices', 'detail', id],
+      queryFn: ({ signal }) => invoicesApi.getInvoice(id, token, signal),
+      enabled: Boolean(token),
+      staleTime: 30_000,
+      retry: false,
+    })),
   });
 }

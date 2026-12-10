@@ -62,3 +62,24 @@ export function isMultimediaOfficer(roles) {
 export function isCncDomainOwner(roles) {
   return roles.includes(ROLE_CNC_DOMAIN_OWNER) || roles.includes('ROLE_ADMINISTRATOR');
 }
+
+const CONTRACT_MANAGER_ROLES = [
+  ROLE_MULTIMEDIA_OFFICER,
+  'ROLE_ADMINISTRATOR',
+  ROLE_INNOVATION_COORDINATOR,
+  'ROLE_DEPARTMENT_COORDINATOR',
+  'ROLE_SECTOR_OFFICER',
+  ROLE_FINANCE_OFFICER,
+];
+
+/** Event-coverage contracts (Workstream B): who may create, edit and delete them. The backend still decides. */
+export function canManageContracts(roles) {
+  return roles.some((role) => CONTRACT_MANAGER_ROLES.includes(role));
+}
+
+export const CONTRACT_MANAGE_REASON = 'Your account cannot change event-coverage contracts.';
+
+/** GET /invoices/{id} is limited to Finance officers and administrators. */
+export function canReadFinanceInvoices(roles) {
+  return roles.includes(ROLE_FINANCE_OFFICER) || roles.includes('ROLE_ADMINISTRATOR');
+}

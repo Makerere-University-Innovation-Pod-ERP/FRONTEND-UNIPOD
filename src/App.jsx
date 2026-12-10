@@ -201,7 +201,7 @@ function AuthenticatedApp({
     ? <Page token={session.accessToken} onUnauthorized={onLogout} />
     : <AccessRestricted label="Finance screens are only available to Finance officers and administrators." />);
   const multimedia = (Page) => (canMultimedia
-    ? <Page token={session.accessToken} onUnauthorized={onLogout} />
+    ? <Page token={session.accessToken} roles={session.roles} onUnauthorized={onLogout} />
     : <AccessRestricted label="Multimedia screens are only available to the Multimedia officer." />);
   const training = (Page, props = {}) => (canReadTraining
     ? <Page token={session.accessToken} roles={session.roles} onUnauthorized={onLogout} {...props} />

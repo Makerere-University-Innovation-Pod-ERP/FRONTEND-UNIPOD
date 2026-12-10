@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Ban, CalendarDays, Check, CheckCircle2, ChevronRight, Download, FileSignature, FileText, LoaderCircle, MapPin, Pencil, Play, Plus, Receipt, Search, Sparkles, Trash2, Upload, Users, Wallet, X } from 'lucide-react';
-import { useContracts, useCreateContract, useDeleteContract, useTransitionContract, useUpdateContract, useUploadContractDocument } from '@/hooks/useContracts';
+import { useContractInvoices, useContracts, useCreateContract, useDeleteContract, useTransitionContract, useUpdateContract, useUploadContractDocument } from '@/hooks/useContracts';
+import { CONTRACT_MANAGE_REASON, canManageContracts, canReadFinanceInvoices } from '@/lib/permissions';
 import { CONTRACT_DOCUMENT_ACCEPT, CONTRACT_TRANSITIONS, contractDocumentProblem, contractsApi } from '@/services/contracts';
 import { ApiError } from '@/services/api-client';
 import { ContractStatusBadge, ErrorBanner, Loading } from './shared';
@@ -128,17 +129,72 @@ export function scheduleCheck(agreedPrice, amounts) {
   };
 }
 
+const STATUS_LABEL = { DRAFT: 'a draft', SIGNED: 'signed', IN_PROGRESS: 'in progress', COMPLETED: 'completed', CANCELLED: 'cancelled' };
+
+/** Why Edit and Delete are unavailable for this contract and account, or null when they are allowed. */
+export function contractLockReason(contract, canManage) {
+  if (!canManage) return CONTRACT_MANAGE_REASON;
+  if (contract.invoiceIds.length > 0) return 'Invoices have been raised for this contract, so it can no longer be edited or deleted.';
+  if (contract.status !== 'DRAFT') return `Only draft contracts can be edited or deleted. This contract is ${STATUS_LABEL[contract.status] ?? contract.status}.`;
+  return null;
+}
+
+// Backend invoice statuses (milestoneInvoices) and Finance's view-model labels (GET /invoices/{id}) mapped to one display.
+const INVOICE_STATE = {
+  WAITING_FOR_PROOF: { label: 'Awaiting payment', tone: 'amber', paid: false },
+  'Pending evidence': { label: 'Awaiting payment', tone: 'amber', paid: false },
+  WAITING_FOR_CHECK: { label: 'Payment being checked', tone: 'blue', paid: false },
+  'Awaiting verification': { label: 'Payment being checked', tone: 'blue', paid: false },
+  PAID: { label: 'Paid', tone: 'green', paid: true },
+  Verified: { label: 'Paid', tone: 'green', paid: true },
+  RECEIPTED: { label: 'Paid · receipted', tone: 'green', paid: true },
+  Receipted: { label: 'Paid · receipted', tone: 'green', paid: true },
+};
+
+export function invoiceState(status) {
+  return INVOICE_STATE[status] ?? null;
+}
+
+/**
+ * One entry per milestone: { invoiceId, number, state, loading, restricted } or null when no invoice
+ * was raised for it. Prefers the contract's own milestoneInvoices; otherwise matches invoiceIds to
+ * milestones by order (the backend raises milestone invoices in milestone order).
+ */
+function milestoneInvoiceRows(contract, invoiceQueries, canReadInvoices) {
+  if (contract.milestoneInvoices) {
+    return contract.milestonePaymentDates.map((_milestone, index) => {
+      const entry = contract.milestoneInvoices.find((item) => item.milestoneIndex === index);
+      return entry ? { invoiceId: entry.invoiceId, number: entry.invoiceNumber, state: invoiceState(entry.status) } : null;
+    });
+  }
+  return contract.milestonePaymentDates.map((_milestone, index) => {
+    const invoiceId = contract.invoiceIds[index];
+    if (!invoiceId) return null;
+    if (!canReadInvoices) return { invoiceId, number: null, state: null, restricted: true };
+    const query = invoiceQueries[index];
+    return {
+      invoiceId,
+      number: query?.data?.invoiceNumber ?? null,
+      state: invoiceState(query?.data?.status),
+      loading: Boolean(query?.isPending),
+      failed: Boolean(query?.isError),
+    };
+  });
+}
+
 function milestoneAmount(milestone) {
   return typeof milestone === 'object' && milestone?.amount ? Number(milestone.amount) : 0;
 }
 
-export function ContractsPage({ token }) {
+export function ContractsPage({ token, roles = [] }) {
   const contractsQuery = useContracts(token);
   const createContract = useCreateContract(token);
   const updateContract = useUpdateContract(token);
   const deleteContract = useDeleteContract(token);
   const transitionContract = useTransitionContract(token);
   const uploadDocument = useUploadContractDocument(token);
+  const canManage = canManageContracts(roles);
+  const canReadInvoices = canReadFinanceInvoices(roles);
 
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -160,6 +216,11 @@ export function ContractsPage({ token }) {
     return matchesStatus && matchesSearch;
   });
   const selected = contracts.find((contract) => contract.id === selectedId) ?? null;
+  const invoiceQueries = useContractInvoices(
+    token,
+    selected?.invoiceIds ?? [],
+    Boolean(selected && !selected.milestoneInvoices && canReadInvoices),
+  );
   const formSchedule = scheduleCheck(form.agreedPrice, form.milestones.map((milestone) => milestone.amount));
   const unpricedMilestones = form.milestones.filter((milestone) => (milestone.label.trim() || milestone.date) && !(Number(milestone.amount) > 0)).length;
 
@@ -355,7 +416,13 @@ export function ContractsPage({ token }) {
           </div>
           <div className="contracts-hero-actions" id="contracts-hero-actions">
             <PageGuideTrigger guide={guide} />
-            <button type="button" className="btn btn-primary" onClick={openCreate}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={openCreate}
+              disabled={!canManage}
+              title={canManage ? undefined : CONTRACT_MANAGE_REASON}
+            >
               <Plus size={15} />New contract
             </button>
           </div>
@@ -612,6 +679,9 @@ export function ContractsPage({ token }) {
         const schedule = scheduleCheck(selected.agreedPrice, selected.milestonePaymentDates.map(milestoneAmount));
         const scheduledTotal = schedule.scheduled;
         const overScheduled = schedule.over || Boolean(selected.milestonesOverPrice);
+        const invoiceRows = milestoneInvoiceRows(selected, invoiceQueries, canReadInvoices);
+        const lockReason = contractLockReason(selected, canManage);
+        const unmatchedInvoices = selected.invoiceIds.length - invoiceRows.filter(Boolean).length;
         return (
           <div role="dialog" aria-modal="true" aria-labelledby="contract-details-title" className="contracts-details-overlay" onClick={() => setSelectedId(null)}>
             <div className="contracts-details" data-tone={tone} onClick={(event) => event.stopPropagation()}>
@@ -646,7 +716,11 @@ export function ContractsPage({ token }) {
                   <div><dt><CalendarDays size={13} aria-hidden="true" />Event date</dt><dd>{longDate(selected.eventDate)}</dd></div>
                   <div><dt><MapPin size={13} aria-hidden="true" />Place</dt><dd>{selected.venue || '—'}</dd></div>
                   <div><dt><Wallet size={13} aria-hidden="true" />Agreed price</dt><dd className="is-money">{formatMoney(selected.agreedPrice, selected.currency)}</dd></div>
-                  <div><dt><Receipt size={13} aria-hidden="true" />Invoices raised</dt><dd>{selected.invoiceIds.length}</dd></div>
+                  <div><dt><Receipt size={13} aria-hidden="true" />Invoices</dt>
+                    <dd>{selected.invoiceIds.length === 0
+                      ? 'None raised yet'
+                      : `${invoiceRows.filter((row) => row?.state?.paid).length} of ${selected.invoiceIds.length} paid`}</dd>
+                  </div>
                   <div className="is-wide"><dt><Users size={13} aria-hidden="true" />Assigned staff</dt>
                     <dd>{selected.assignedStaff.length
                       ? <span className="contracts-chips">{selected.assignedStaff.map((name) => <span key={name}>{name}</span>)}</span>
@@ -670,18 +744,28 @@ export function ContractsPage({ token }) {
                     <p className="contracts-details__muted">No payment milestones were set.</p>
                   ) : (
                     <ol className="contracts-timeline">
-                      {selected.milestonePaymentDates.map((milestone, index) => (
-                        <li key={index}>
-                          <i aria-hidden="true" />
-                          <span><b>{typeof milestone === 'string' ? milestone : (milestone.label || 'Payment')}</b>
-                            <small>{typeof milestone === 'string' ? '' : (milestone.date ? longDate(milestone.date) : '')}</small></span>
-                          {milestoneAmount(milestone) > 0 && <em>{formatMoney(milestoneAmount(milestone), selected.currency)}</em>}
-                        </li>
-                      ))}
+                      {selected.milestonePaymentDates.map((milestone, index) => {
+                        const invoice = invoiceRows[index];
+                        return (
+                          <li key={index} data-testid={`contract-milestone-${index}`}>
+                            <i aria-hidden="true" />
+                            <span><b>{typeof milestone === 'string' ? milestone : (milestone.label || 'Payment')}</b>
+                              <small>{typeof milestone === 'string' ? '' : (milestone.date ? longDate(milestone.date) : '')}</small>
+                              <MilestoneInvoice invoice={invoice} />
+                            </span>
+                            {milestoneAmount(milestone) > 0 && <em>{formatMoney(milestoneAmount(milestone), selected.currency)}</em>}
+                          </li>
+                        );
+                      })}
                     </ol>
                   )}
                   {scheduledTotal > 0 && !overScheduled && (
                     <p className="contracts-details__muted">Scheduled {formatMoney(scheduledTotal, selected.currency)} of {formatMoney(selected.agreedPrice, selected.currency)}.</p>
+                  )}
+                  {unmatchedInvoices > 0 && (
+                    <p className="contracts-details__muted">
+                      {unmatchedInvoices === 1 ? 'One more invoice was' : `${unmatchedInvoices} more invoices were`} raised that is not tied to a payment date.
+                    </p>
                   )}
                   {overScheduled && (
                     <p className="contracts-schedule-warning" role="status">
@@ -745,12 +829,24 @@ export function ContractsPage({ token }) {
 
               <footer className="contracts-details__foot">
                 <button type="button" className="btn btn-outline" onClick={() => setSelectedId(null)}>Close</button>
-                {selected.status === 'DRAFT' && selected.invoiceIds.length === 0 && (
+                {selected.status !== 'CANCELLED' && (
                   <>
-                    <button type="button" className="btn btn-outline" onClick={() => openEdit(selected)}>
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      onClick={() => openEdit(selected)}
+                      disabled={Boolean(lockReason)}
+                      aria-describedby={lockReason ? 'contract-lock-reason' : undefined}
+                    >
                       <Pencil size={14} />Edit contract
                     </button>
-                    <button type="button" className="btn btn-outline contracts-danger" onClick={removeContract} disabled={deleteContract.isPending}>
+                    <button
+                      type="button"
+                      className="btn btn-outline contracts-danger"
+                      onClick={removeContract}
+                      disabled={Boolean(lockReason) || deleteContract.isPending}
+                      aria-describedby={lockReason ? 'contract-lock-reason' : undefined}
+                    >
                       <Trash2 size={14} />{deleteContract.isPending ? 'Deleting…' : 'Delete contract'}
                     </button>
                   </>
@@ -772,6 +868,9 @@ export function ContractsPage({ token }) {
                     </button>
                   );
                 })}
+                {lockReason && selected.status !== 'CANCELLED' && (
+                  <small id="contract-lock-reason" className="contracts-details__hint">{lockReason}</small>
+                )}
                 {selected.status === 'DRAFT' && !hasSignedDocument(selected) && (
                   <small id="contract-sign-hint" className="contracts-details__hint">Upload the signed contract to enable Mark signed.</small>
                 )}
@@ -781,5 +880,17 @@ export function ContractsPage({ token }) {
         );
       })()}
     </div>
+  );
+}
+
+function MilestoneInvoice({ invoice }) {
+  if (!invoice) return <span className="contracts-invoice is-none">No invoice yet</span>;
+  if (invoice.restricted) return <span className="contracts-invoice">Invoice raised · payment status is visible to Finance</span>;
+  if (invoice.loading) return <span className="contracts-invoice">Checking invoice…</span>;
+  if (invoice.failed) return <span className="contracts-invoice">Invoice raised · status could not be loaded</span>;
+  return (
+    <span className="contracts-invoice" data-tone={invoice.state?.tone ?? 'neutral'}>
+      {invoice.number ?? 'Invoice'}{invoice.state ? ` · ${invoice.state.label}` : ''}
+    </span>
   );
 }

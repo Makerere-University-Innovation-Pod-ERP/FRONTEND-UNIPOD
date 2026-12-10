@@ -7,14 +7,15 @@ import { http, HttpResponse } from 'msw';
 import { server } from '@/mocks/server';
 import { API_BASE_URL } from '@/services/api-client';
 import { resetContractMocks } from '@/mocks/handlers';
+import { initialContracts } from '@/mocks/fixtures/contracts';
 import { ContractsPage, scheduleCheck } from './ContractsPage';
 
-function renderPage() {
+function renderPage(roles = ['ROLE_MULTIMEDIA_OFFICER']) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <ContractsPage token="test-token" />
+        <ContractsPage token="test-token" roles={roles} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -42,7 +43,7 @@ describe('ContractsPage', () => {
     expect(screen.getByTestId('contract-row-ct-2')).toBeInTheDocument();
     expect(screen.queryByTestId('contract-row-ct-1')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /all contracts 2/i }));
+    await user.click(screen.getByRole('button', { name: /all contracts 3/i }));
     await user.type(screen.getByRole('searchbox', { name: /search contracts/i }), 'MCTR-2026-0001');
     expect(screen.getByTestId('contract-row-ct-1')).toBeInTheDocument();
     expect(screen.queryByTestId('contract-row-ct-2')).not.toBeInTheDocument();
@@ -174,6 +175,61 @@ describe('ContractsPage', () => {
     expect(within(dialog).getByRole('status')).toHaveTextContent('UGX 550,000, which is UGX 50,000 more than the agreed price');
     expect(within(dialog).getByRole('button', { name: /create contract/i })).toBeEnabled();
   }, 15000);
+
+  it('explains why Edit and Delete are locked on a signed contract', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByTestId('contract-row-ct-1'));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: /edit contract/i })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: /delete contract/i })).toBeDisabled();
+    expect(within(dialog).getByText(/only draft contracts can be edited or deleted\. this contract is signed/i)).toBeInTheDocument();
+  });
+
+  it('locks contract changes for an account that cannot manage contracts', async () => {
+    const user = userEvent.setup();
+    renderPage(['ROLE_OBSERVER']);
+    expect(await screen.findByRole('button', { name: /new contract/i })).toBeDisabled();
+    await user.click(await screen.findByTestId('contract-row-ct-2'));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: /edit contract/i })).toBeDisabled();
+    expect(within(dialog).getByText(/your account cannot change event-coverage contracts/i)).toBeInTheDocument();
+  });
+
+  it('shows each milestone invoice and its payment state to Finance', async () => {
+    const user = userEvent.setup();
+    renderPage(['ROLE_FINANCE_OFFICER']);
+    await user.click(await screen.findByTestId('contract-row-ct-3'));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(within(dialog).getByTestId('contract-milestone-0')).findByText('INV-2026-116 · Payment being checked')).toBeInTheDocument();
+    expect(await within(within(dialog).getByTestId('contract-milestone-1')).findByText('INV-2026-115 · Awaiting payment')).toBeInTheDocument();
+    expect(within(dialog).getByText('0 of 2 paid')).toBeInTheDocument();
+    expect(within(dialog).getByText(/invoices have been raised for this contract/i)).toBeInTheDocument();
+  });
+
+  it('tells the Multimedia officer where invoice payment states live', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByTestId('contract-row-ct-3'));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(within(dialog).getByTestId('contract-milestone-0')).getByText(/invoice raised · payment status is visible to finance/i)).toBeInTheDocument();
+  });
+
+  it('uses milestone invoices from the contract when the backend sends them', async () => {
+    server.use(http.get(`${API_BASE_URL}/media/contracts`, () => HttpResponse.json([{
+      ...initialContracts[2],
+      milestoneInvoices: [
+        { milestoneIndex: 0, invoiceId: 'inv-9', invoiceNumber: 'INV-2026-900', amount: 250000, status: 'RECEIPTED' },
+      ],
+    }])));
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByTestId('contract-row-ct-3'));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(within(dialog).getByTestId('contract-milestone-0')).getByText('INV-2026-900 · Paid · receipted')).toBeInTheDocument();
+    expect(within(within(dialog).getByTestId('contract-milestone-1')).getByText(/no invoice yet/i)).toBeInTheDocument();
+    expect(within(dialog).getByText('1 of 2 paid')).toBeInTheDocument();
+  });
 });
 
 describe('scheduleCheck', () => {
