@@ -9,12 +9,12 @@ import { server } from '@/mocks/server';
 import { API_BASE_URL } from '@/services/api-client';
 import { PodcastBookingPage } from './PodcastBookingPage';
 
-function renderPage() {
+function renderPage(roles) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <PodcastBookingPage token="test-token" />
+        <PodcastBookingPage token="test-token" roles={roles} />
         <Toaster />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -181,5 +181,89 @@ describe('PodcastBookingPage', () => {
     await user.click(within(dialog).getByRole('button', { name: /save changes/i }));
     expect(await screen.findByText(/that time clashes with another session/i)).toBeInTheDocument();
     expect(screen.getByText(/class: "media lab class"/i)).toBeInTheDocument();
+  });
+
+  it('sends the guests with the booking so no separate link call is needed', async () => {
+    let createBody;
+    let linkCalls = 0;
+    server.events.on('request:start', async ({ request }) => {
+      if (request.method === 'POST' && new URL(request.url).pathname.endsWith('/bookings')) createBody = await request.clone().json();
+      if (request.method === 'PUT' && request.url.includes('/participants')) linkCalls += 1;
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await fillSlot(user, { date: '2027-02-09', start: '09:00', end: '10:00' });
+    await user.click(screen.getByRole('button', { name: /request booking/i }));
+
+    expect(await screen.findByText(/waiting for approval/i)).toBeInTheDocument();
+    expect(createBody.participantIds).toHaveLength(1);
+    expect(linkCalls).toBe(0);
+    expect(screen.queryByText(/guests are not linked/i)).not.toBeInTheDocument();
+    server.events.removeAllListeners();
+  });
+
+  it('on an older backend, retries linking and offers a retry when it still fails', async () => {
+    let linkAttempts = 0;
+    server.use(
+      // An older backend ignores participantIds and does not echo them back.
+      http.post(`${API_BASE_URL}/bookings`, async ({ request }) => {
+        const body = await request.json();
+        return HttpResponse.json({
+          id: 'bk-old', reference: 'BKG-2026-000901', facilityId: body.facilityId, facilityName: 'Podcast Studio',
+          purpose: body.purpose, startsAt: body.startsAt, endsAt: body.endsAt, attendees: body.attendees,
+          operator: body.operator, status: 'PENDING', createdAt: new Date().toISOString(),
+        }, { status: 201 });
+      }),
+      http.put(`${API_BASE_URL}/bookings/:id/participants`, () => {
+        linkAttempts += 1;
+        return linkAttempts <= 2
+          ? HttpResponse.json({ status: 503, detail: 'Participants service is busy.' }, { status: 503 })
+          : HttpResponse.json([]);
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+    await fillSlot(user, { date: '2027-02-10', start: '09:00', end: '10:00' });
+    await user.click(screen.getByRole('button', { name: /request booking/i }));
+
+    const notice = await screen.findByText(/BKG-2026-000901 was saved, but its guests are not linked yet/i);
+    expect(linkAttempts).toBe(2);
+    expect(notice.closest('[role="alert"]')).toHaveTextContent(/participants service is busy/i);
+    expect(screen.getByText(/ask an approver to reject BKG-2026-000901/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /retry linking guests/i }));
+    expect(await screen.findByText(/guests linked to BKG-2026-000901/i)).toBeInTheDocument();
+    expect(screen.queryByText(/guests are not linked yet/i)).not.toBeInTheDocument();
+  });
+
+  it('lets an approver withdraw a booking whose guests could not be linked', async () => {
+    let rejectBody;
+    server.use(
+      http.post(`${API_BASE_URL}/bookings`, async ({ request }) => {
+        const body = await request.json();
+        return HttpResponse.json({
+          id: 'bk-old-2', reference: 'BKG-2026-000902', facilityId: body.facilityId, facilityName: 'Podcast Studio',
+          purpose: body.purpose, startsAt: body.startsAt, endsAt: body.endsAt, attendees: body.attendees,
+          status: 'PENDING', createdAt: new Date().toISOString(),
+        }, { status: 201 });
+      }),
+      http.put(`${API_BASE_URL}/bookings/:id/participants`, () => HttpResponse.json({ status: 500, detail: 'Down.' }, { status: 500 })),
+      http.post(`${API_BASE_URL}/bookings/bk-old-2/reject`, async ({ request }) => {
+        rejectBody = await request.json();
+        return HttpResponse.json({
+          id: 'bk-old-2', reference: 'BKG-2026-000902', facilityId: 'fac-podcast', facilityName: 'Podcast Studio',
+          purpose: 'Podcast: Listener Q&A', startsAt: '2027-02-11T06:00:00Z', endsAt: '2027-02-11T07:00:00Z', attendees: 1,
+          status: 'REJECTED', createdAt: new Date().toISOString(),
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage(['ROLE_ADMINISTRATOR']);
+    await fillSlot(user, { date: '2027-02-11', start: '09:00', end: '10:00' });
+    await user.click(screen.getByRole('button', { name: /request booking/i }));
+    await user.click(await screen.findByRole('button', { name: /withdraw booking/i }));
+
+    expect(await screen.findByText(/BKG-2026-000902 withdrawn/i)).toBeInTheDocument();
+    expect(rejectBody.reason).toMatch(/guests could not be linked/i);
   });
 });
