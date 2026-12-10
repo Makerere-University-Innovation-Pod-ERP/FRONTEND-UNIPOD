@@ -342,9 +342,6 @@ export function PodcastBookingPage({ token, roles = [] }) {
         fallback="Could not book the podcast slot."
       />
       {!showBookingForm && unlinkedNotice}
-          </div>
-        </div>
-      )}
       {confirmed && !showBookingForm && (
         <p className="tx-success podcast-booking-notice">
           <CheckCircle2 size={15} />Requested {confirmed.reference}: {confirmed.purpose} on {formatDay(confirmed.startsAt)} ({formatTime(confirmed.startsAt)}–{formatTime(confirmed.endsAt)}). It is waiting for approval.
