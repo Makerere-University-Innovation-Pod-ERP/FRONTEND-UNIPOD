@@ -127,8 +127,24 @@ function overlaps(startA, endA, startB, endB) {
   return new Date(startA) < new Date(endB) && new Date(startB) < new Date(endA);
 }
 
-function bookingProblem(status, detail) {
-  return HttpResponse.json({ status, detail }, { status });
+function bookingProblem(status, detail, extra = {}) {
+  return HttpResponse.json({ status, detail, ...extra }, { status });
+}
+
+// Proposed C-BE2 shape: the server is the authority on clashes and says what it clashed with.
+function bookingClashes(facilityId, startsAt, endsAt, ignoreId) {
+  return [
+    ...bookings
+      .filter((b) => b.id !== ignoreId && b.facilityId === facilityId && BLOCKING.includes(b.status) && overlaps(b.startsAt, b.endsAt, startsAt, endsAt))
+      .map((b) => ({ kind: 'BOOKING', reference: b.reference, title: b.purpose, startsAt: b.startsAt, endsAt: b.endsAt })),
+    ...timetableBlocks
+      .filter((t) => t.facility_id === facilityId && overlaps(t.starts_at, t.ends_at, startsAt, endsAt))
+      .map((t) => ({ kind: 'TIMETABLE', reference: null, title: t.title, startsAt: t.starts_at, endsAt: t.ends_at })),
+  ];
+}
+
+function bookingConflictProblem(conflicts) {
+  return bookingProblem(409, 'The studio is already booked at that time.', { code: 'BOOKING_CONFLICT', conflicts });
 }
 
 function updateBooking(id, change) {
@@ -1545,10 +1561,10 @@ export const handlers = [
 
   http.post(`${API_BASE_URL}/bookings/:id/reschedule`, async ({ params, request }) => {
     const body = await request.json();
-    return updateBooking(params.id, (b) => (
-      bookings.some((o) => o.id !== b.id && o.facilityId === b.facilityId && BLOCKING.includes(o.status) && overlaps(o.startsAt, o.endsAt, body.startsAt, body.endsAt))
-        ? { error: [409, 'The facility is already booked for that time.'] }
-        : { ...b, startsAt: body.startsAt, endsAt: body.endsAt }));
+    const current = bookings.find((b) => b.id === params.id);
+    const clashes = current ? bookingClashes(current.facilityId, body.startsAt, body.endsAt, current.id) : [];
+    if (clashes.length > 0) return bookingConflictProblem(clashes);
+    return updateBooking(params.id, (b) => ({ ...b, startsAt: body.startsAt, endsAt: body.endsAt }));
   }),
 
   http.post(`${API_BASE_URL}/bookings/:id/reject`, async ({ params, request }) => {
@@ -1936,12 +1952,8 @@ export const handlers = [
     if (new Date(body.endsAt) <= new Date(body.startsAt)) return bookingProblem(400, 'The booking end time must be after the start time.');
     if (facility.status === 'MAINTENANCE') return bookingProblem(409, 'The facility is under maintenance and cannot be booked.');
     if (body.attendees > facility.capacity) return bookingProblem(400, 'The group size exceeds the facility capacity.');
-    if (bookings.some((b) => b.facilityId === facility.id && BLOCKING.includes(b.status) && overlaps(b.startsAt, b.endsAt, body.startsAt, body.endsAt))) {
-      return bookingProblem(409, 'The facility is already booked for that time.');
-    }
-    if (timetableBlocks.some((t) => t.facility_id === facility.id && overlaps(t.starts_at, t.ends_at, body.startsAt, body.endsAt))) {
-      return bookingProblem(409, 'The selected time clashes with a scheduled timetable block.');
-    }
+    const clashes = bookingClashes(facility.id, body.startsAt, body.endsAt);
+    if (clashes.length > 0) return bookingConflictProblem(clashes);
     const equipment = Boolean(body.isEquipmentRequest) || ['EQUIPMENT', 'ALLOCATION'].includes(String(body.requestType).toUpperCase());
     const now = new Date().toISOString();
     const created = {

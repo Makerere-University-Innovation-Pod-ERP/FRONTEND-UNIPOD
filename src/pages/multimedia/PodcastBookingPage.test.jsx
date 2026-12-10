@@ -4,6 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { Toaster } from 'sonner';
+import { http, HttpResponse } from 'msw';
+import { server } from '@/mocks/server';
+import { API_BASE_URL } from '@/services/api-client';
 import { PodcastBookingPage } from './PodcastBookingPage';
 
 function renderPage() {
@@ -134,5 +137,49 @@ describe('PodcastBookingPage', () => {
     expect(within(dialog).getByText('Studio')).toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('button', { name: /close details/i })).not.toBeInTheDocument();
+  });
+
+  it('shows the clash the server reports even when the browser check saw none', async () => {
+    server.use(http.post(`${API_BASE_URL}/bookings`, () => HttpResponse.json({
+      status: 409,
+      title: 'Conflict',
+      detail: 'The studio is already booked at that time.',
+      code: 'BOOKING_CONFLICT',
+      conflicts: [{ kind: 'BOOKING', reference: 'BKG-2026-000777', title: 'Podcast: Late addition', startsAt: '2027-01-25T06:00:00Z', endsAt: '2027-01-25T08:00:00Z' }],
+    }, { status: 409 })));
+    const user = userEvent.setup();
+    renderPage();
+    await fillSlot(user, { date: '2027-02-08', start: '09:00', end: '10:00' });
+    await user.click(screen.getByRole('button', { name: /request booking/i }));
+
+    const dialog = screen.getByRole('dialog', { name: /reserve the studio/i });
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent(/the studio is no longer free at this time/i);
+    expect(alert).toHaveTextContent('The studio is already booked at that time.');
+    expect(alert).toHaveTextContent(/booked: BKG-2026-000777 "Podcast: Late addition"/i);
+    expect(screen.queryByText(/waiting for approval/i)).not.toBeInTheDocument();
+  });
+
+  it('explains a server clash when rescheduling from the edit dialog', async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    server.use(http.post(`${API_BASE_URL}/bookings/:id/reschedule`, () => HttpResponse.json({
+      status: 409, detail: 'The studio is already booked at that time.', code: 'BOOKING_CONFLICT',
+      conflicts: [{ kind: 'TIMETABLE', reference: null, title: 'Media lab class', startsAt: '2027-06-01T07:00:00Z', endsAt: '2027-06-01T09:00:00Z' }],
+    }, { status: 409 })));
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <PodcastBookingPage token="test-token" roles={['ROLE_ADMINISTRATOR']} />
+          <Toaster />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await user.click((await screen.findAllByRole('button', { name: /^edit bkg-/i }))[0]);
+    const dialog = await screen.findByRole('dialog', { name: /edit studio booking/i });
+    fireEvent.change(within(dialog).getByLabelText(/^date/i), { target: { value: '2027-06-01' } });
+    await user.click(within(dialog).getByRole('button', { name: /save changes/i }));
+    expect(await screen.findByText(/that time clashes with another session/i)).toBeInTheDocument();
+    expect(screen.getByText(/class: "media lab class"/i)).toBeInTheDocument();
   });
 });

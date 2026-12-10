@@ -5,6 +5,7 @@ import { useRescheduleBooking } from '@/hooks/useBookings';
 import { useBookingParticipants, useSetBookingParticipants } from '@/hooks/useSubmitters';
 import { SubmitterPicker } from '@/components/SubmitterPicker';
 import { BLOCKING_BOOKING_STATUSES, rangesOverlap } from '@/services/bookings';
+import { bookingConflict, conflictSummary } from '@/lib/bookings';
 
 const pad = (n) => String(n).padStart(2, '0');
 const toDate = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -61,7 +62,10 @@ export function EditPodcastBookingDialog({ token, booking, others, canEditGuests
       toast.success(`${booking.reference} updated`, { description: 'The requester has been notified of the change.' });
       onClose();
     } catch (reason) {
-      toast.error('Could not save the changes', { description: reason instanceof Error ? reason.message : undefined });
+      const conflict = bookingConflict(reason);
+      toast.error(conflict ? 'That time clashes with another session' : 'Could not save the changes', {
+        description: conflict ? conflictSummary(conflict) : reason instanceof Error ? reason.message : undefined,
+      });
     } finally {
       setSaving(false);
     }

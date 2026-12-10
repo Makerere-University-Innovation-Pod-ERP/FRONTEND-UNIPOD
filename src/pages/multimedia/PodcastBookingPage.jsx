@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { Calendar, Check, CheckCircle2, Clock, LoaderCircle, Mic, Pencil, Plus, Sparkles, X } from 'lucide-react';
+import { AlertTriangle, Calendar, Check, CheckCircle2, Clock, LoaderCircle, Mic, Pencil, Plus, Sparkles, X } from 'lucide-react';
 import { useApproveBooking, useBookings, useCreateBooking, useFacilities, useRejectBooking, useTimetable } from '@/hooks/useBookings';
 import { BLOCKING_BOOKING_STATUSES, rangesOverlap } from '@/services/bookings';
+import { bookingConflict, conflictLine, conflictSummary } from '@/lib/bookings';
 import { SubmitterPicker } from '@/components/SubmitterPicker';
 import { useSetBookingParticipants } from '@/hooks/useSubmitters';
 import { submitterLabel } from '@/services/submitters';
@@ -130,6 +131,7 @@ export function PodcastBookingPage({ token, roles = [] }) {
     }
   }
 
+  const serverConflict = bookingConflict(createBooking.error);
   const participantNames = guests.map(submitterLabel);
   const ready = facilityId && validRange && form.showName.trim() && form.producer.trim() && participantNames.length > 0;
 
@@ -175,7 +177,10 @@ export function PodcastBookingPage({ token, roles = [] }) {
       await approveBooking.mutateAsync(booking.id);
       toast.success(`${booking.reference} approved`, { description: 'The requester has been notified.' });
     } catch (reason) {
-      toast.error('Could not approve the booking', { description: reason instanceof Error ? reason.message : undefined });
+      const conflict = bookingConflict(reason);
+      toast.error(conflict ? `${booking.reference} clashes with another session` : 'Could not approve the booking', {
+        description: conflict ? conflictSummary(conflict) : reason instanceof Error ? reason.message : undefined,
+      });
     }
   }
 
@@ -211,6 +216,13 @@ export function PodcastBookingPage({ token, roles = [] }) {
       startsAt,
       endsAt,
     }, {
+      onError: (reason) => {
+        // The browser check is only a hint: refresh what it knows so the clash also shows there.
+        if (bookingConflict(reason)) {
+          dayBookingsQuery.refetch();
+          timetableQuery.refetch();
+        }
+      },
       onSuccess: async (saved) => {
         setGuestWarning('');
         try {
@@ -262,7 +274,7 @@ export function PodcastBookingPage({ token, roles = [] }) {
       </section>
 
       <ErrorBanner
-        error={facilitiesQuery.error || upcomingQuery.error || (!showBookingForm && createBooking.error)}
+        error={facilitiesQuery.error || upcomingQuery.error || (!showBookingForm && !serverConflict && createBooking.error)}
         fallback="Could not book the podcast slot."
       />
       {guestWarning && <p className="api-error api-error-banner" role="alert">{guestWarning}</p>}
@@ -434,7 +446,16 @@ export function PodcastBookingPage({ token, roles = [] }) {
                   <CheckCircle2 size={15} />Requested {confirmed.reference}: {confirmed.purpose} on {formatDay(confirmed.startsAt)} ({formatTime(confirmed.startsAt)}–{formatTime(confirmed.endsAt)}). It is waiting for approval.
                 </p>
               )}
-              {createBooking.error && <ErrorBanner error={createBooking.error} fallback="Could not book the podcast slot." />}
+              {serverConflict ? (
+                <div className="pod-server-conflict" role="alert">
+                  <p><AlertTriangle size={15} aria-hidden="true" /><b>The studio is no longer free at this time.</b></p>
+                  <p>{serverConflict.detail}</p>
+                  {serverConflict.conflicts.length > 0 && (
+                    <ul>{serverConflict.conflicts.map((conflict, index) => <li key={index}>{conflictLine(conflict)}</li>)}</ul>
+                  )}
+                  <p className="pod-server-conflict__hint">Pick another time and request again.</p>
+                </div>
+              ) : createBooking.error && <ErrorBanner error={createBooking.error} fallback="Could not book the podcast slot." />}
               <div className="form-field">
                 <label htmlFor="pod-studio">Studio*</label>
                 <select id="pod-studio" required value={facilityId} onChange={set('facilityId')} disabled={facilitiesQuery.isPending}>

@@ -566,3 +566,10 @@
 .pod-details__guests small{color:var(--muted);font-size:11.5px}
 .pod-details__foot{display:flex;justify-content:flex-end;gap:10px;padding:14px 24px;border-top:1px solid var(--border-soft,var(--border));background:var(--surface)}
 @media(max-width:560px){.pod-details__facts{grid-template-columns:minmax(0,1fr)}.pod-details__head,.pod-details__body,.pod-details__foot{padding-inline:16px}}
+
+/* Server-side clash (C-FE1): the server is the authority, the browser check is only a hint. */
+.podcast-booking-page .pod-server-conflict{display:grid;gap:6px;padding:12px 14px;border:1.5px solid color-mix(in srgb,var(--rose) 45%,var(--border));border-radius:14px;background:color-mix(in srgb,var(--rose) 8%,var(--surface));color:var(--ink)}
+.podcast-booking-page .pod-server-conflict p{display:flex;align-items:center;gap:7px;margin:0;font-size:13px}
+.podcast-booking-page .pod-server-conflict p b{color:var(--rose)}
+.podcast-booking-page .pod-server-conflict ul{display:grid;gap:3px;margin:0;padding-left:20px;font-size:12.5px}
+.podcast-booking-page .pod-server-conflict__hint{color:var(--muted);font-size:12px!important}

@@ -16,10 +16,13 @@ export const API_ACTION_SUCCESS_EVENT = 'unipod:action-success';
 const refreshesInFlight = new Map();
 
 export class ApiError extends Error {
-  constructor(message, status) {
+  /** `body` is the parsed problem response (when it was JSON), so callers can read fields such as `code` or `conflicts`. */
+  constructor(message, status, body = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.body = body;
+    this.code = typeof body?.code === 'string' ? body.code : null;
   }
 }
 
@@ -92,7 +95,7 @@ async function performRequest(
         : response.status === 403
           ? 'Your account does not have permission to perform this action.'
           : `The API request failed (${response.status}).`);
-    throw new ApiError(message, response.status);
+    throw new ApiError(message, response.status, typeof payload === 'object' ? payload : null);
   }
 
   return payload;
