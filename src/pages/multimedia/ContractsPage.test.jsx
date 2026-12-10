@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
+import { http, HttpResponse } from 'msw';
+import { server } from '@/mocks/server';
+import { API_BASE_URL } from '@/services/api-client';
+import { resetContractMocks } from '@/mocks/handlers';
 import { ContractsPage } from './ContractsPage';
 
 function renderPage() {
@@ -17,6 +21,8 @@ function renderPage() {
 }
 
 describe('ContractsPage', () => {
+  beforeEach(() => resetContractMocks());
+
   it('renders the contract list with codes and status badges', async () => {
     renderPage();
     expect(await screen.findByRole('heading', { level: 1, name: /event-coverage contracts/i })).toBeInTheDocument();
@@ -63,20 +69,61 @@ describe('ContractsPage', () => {
     expect(screen.queryByRole('dialog', { name: /new event-coverage contract/i })).not.toBeInTheDocument();
   });
 
-  it('refuses to sign a draft until a signed document ID is given, then signs it', async () => {
+  it('keeps Mark signed disabled until the signed contract is uploaded, then shows the file and signs', async () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(await screen.findByTestId('contract-row-ct-2'));
     const dialog = await screen.findByRole('dialog');
 
-    await user.click(within(dialog).getByRole('button', { name: /mark signed/i }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/signed contract document/i);
+    expect(within(dialog).queryByLabelText(/signed contract document id/i)).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: /mark signed/i })).toBeDisabled();
+    expect(within(dialog).getByText(/upload the signed contract to enable mark signed/i)).toBeInTheDocument();
 
-    await user.type(within(dialog).getByLabelText(/signed contract document id/i), '6a1f3c2e-0000-4000-8000-000000000099');
-    await user.click(within(dialog).getByRole('button', { name: /mark signed/i }));
+    const file = new File(['%PDF-1.4 signed'], 'gala-contract-signed.pdf', { type: 'application/pdf' });
+    await user.upload(within(dialog).getByLabelText(/upload signed contract/i), file);
 
+    const attached = await within(dialog).findByTestId('contract-signed-file');
+    expect(within(attached).getByText('gala-contract-signed.pdf')).toBeInTheDocument();
+    expect(within(attached).getByRole('button', { name: /download gala-contract-signed\.pdf/i })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: /mark signed/i })).toBeEnabled();
+
+    await user.click(within(dialog).getByRole('button', { name: /mark signed/i }));
     expect(await within(dialog).findByRole('button', { name: /start coverage/i })).toBeInTheDocument();
+    expect(within(dialog).getByText(/signed .* by test@unipod\.test/i)).toBeInTheDocument();
   }, 15000);
+
+  it('rejects a file that is not a contract document before uploading', async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    renderPage();
+    await user.click(await screen.findByTestId('contract-row-ct-2'));
+    const dialog = await screen.findByRole('dialog');
+
+    await user.upload(within(dialog).getByLabelText(/upload signed contract/i), new File(['x'], 'notes.exe', { type: 'application/octet-stream' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/pdf, word document or image/i);
+    expect(within(dialog).getByRole('button', { name: /mark signed/i })).toBeDisabled();
+  });
+
+  it('explains when the server cannot take uploads yet', async () => {
+    server.use(http.post(`${API_BASE_URL}/media/contracts/:id/document`, () => new HttpResponse(null, { status: 404 })));
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByTestId('contract-row-ct-2'));
+    const dialog = await screen.findByRole('dialog');
+
+    await user.upload(within(dialog).getByLabelText(/upload signed contract/i), new File(['%PDF'], 'signed.pdf', { type: 'application/pdf' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/does not accept contract uploads yet/i);
+  });
+
+  it('shows a contract signed before uploads existed as on file, with a download', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByTestId('contract-row-ct-1'));
+    const dialog = await screen.findByRole('dialog');
+    const attached = within(dialog).getByTestId('contract-signed-file');
+    expect(within(attached).getByText(/signed contract on file/i)).toBeInTheDocument();
+    expect(within(attached).getByRole('button', { name: /download signed contract/i })).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText(/upload signed contract/i)).not.toBeInTheDocument();
+  });
 
   it('only offers the transitions the backend allows', async () => {
     const user = userEvent.setup();
