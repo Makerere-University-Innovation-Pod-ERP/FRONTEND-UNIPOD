@@ -8,7 +8,8 @@ import { server } from '@/mocks/server';
 import { API_BASE_URL } from '@/services/api-client';
 import { resetContractMocks } from '@/mocks/handlers';
 import { initialContracts } from '@/mocks/fixtures/contracts';
-import { ContractsPage, scheduleCheck } from './ContractsPage';
+import { ContractsPage } from './ContractsPage';
+import { localToday, overdueMilestones, scheduleCheck, unsignedPastEvent } from '@/lib/contracts';
 
 function renderPage(roles = ['ROLE_MULTIMEDIA_OFFICER']) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -230,6 +231,25 @@ describe('ContractsPage', () => {
     expect(within(within(dialog).getByTestId('contract-milestone-1')).getByText(/no invoice yet/i)).toBeInTheDocument();
     expect(within(dialog).getByText('1 of 2 paid')).toBeInTheDocument();
   });
+
+  it('filters to contracts that need chasing and tags the rows', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const chase = await screen.findByRole('group', { name: /contracts that need chasing/i });
+
+    await user.click(within(chase).getByRole('button', { name: /unsigned, event passed 1/i }));
+    expect(screen.getByTestId('contract-row-ct-2')).toBeInTheDocument();
+    expect(within(screen.getByTestId('contract-row-ct-2')).getByText(/event passed, unsigned/i)).toBeInTheDocument();
+    expect(screen.queryByTestId('contract-row-ct-1')).not.toBeInTheDocument();
+
+    await user.click(within(chase).getByRole('button', { name: /overdue payments 2/i }));
+    expect(screen.getByTestId('contract-row-ct-3')).toBeInTheDocument();
+    expect(within(screen.getByTestId('contract-row-ct-3')).getByText('2 overdue')).toBeInTheDocument();
+    expect(screen.queryByTestId('contract-row-ct-2')).not.toBeInTheDocument();
+
+    await user.click(within(chase).getByRole('button', { name: /overdue payments/i }));
+    expect(screen.getByTestId('contract-row-ct-2')).toBeInTheDocument();
+  }, 15000);
 });
 
 describe('scheduleCheck', () => {
@@ -238,5 +258,29 @@ describe('scheduleCheck', () => {
     expect(scheduleCheck(500000, [250000, 250000])).toMatchObject({ exact: true, over: false });
     expect(scheduleCheck(500000, [400000, 200000])).toMatchObject({ over: true, remaining: -100000 });
     expect(scheduleCheck('', [100])).toMatchObject({ over: false });
+  });
+});
+
+describe('needs-chasing rules', () => {
+  const base = { status: 'SIGNED', eventDate: '2026-12-20', milestonePaymentDates: [] };
+
+  it('counts passed payment dates as overdue unless the backend reports them paid', () => {
+    const contract = {
+      ...base,
+      milestonePaymentDates: [{ label: 'Deposit', date: '2026-12-01' }, { label: 'Balance', date: '2026-12-30' }, 'legacy note'],
+    };
+    expect(overdueMilestones(contract, '2026-12-11').map((item) => item.index)).toEqual([0]);
+    expect(overdueMilestones({ ...contract, milestoneInvoices: [{ milestoneIndex: 0, invoiceId: 'i', status: 'PAID' }] }, '2026-12-11')).toEqual([]);
+    expect(overdueMilestones({ ...contract, status: 'CANCELLED' }, '2026-12-11')).toEqual([]);
+  });
+
+  it('flags only drafts whose event date has passed', () => {
+    expect(unsignedPastEvent({ ...base, status: 'DRAFT', eventDate: '2026-12-05' }, '2026-12-11')).toBe(true);
+    expect(unsignedPastEvent({ ...base, status: 'DRAFT', eventDate: '2026-12-11' }, '2026-12-11')).toBe(false);
+    expect(unsignedPastEvent({ ...base, status: 'SIGNED', eventDate: '2026-12-05' }, '2026-12-11')).toBe(false);
+  });
+
+  it('gives today in local time', () => {
+    expect(localToday(new Date(2026, 11, 11, 23, 30))).toBe('2026-12-11');
   });
 });

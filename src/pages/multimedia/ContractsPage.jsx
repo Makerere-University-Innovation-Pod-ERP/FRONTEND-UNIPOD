@@ -1,7 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { Ban, CalendarDays, Check, CheckCircle2, ChevronRight, Download, FileSignature, FileText, LoaderCircle, MapPin, Pencil, Play, Plus, Receipt, Search, Sparkles, Trash2, Upload, Users, Wallet, X } from 'lucide-react';
+import { AlertTriangle, Ban, CalendarDays, Check, CheckCircle2, ChevronRight, Download, FileSignature, FileText, LoaderCircle, MapPin, Pencil, Play, Plus, Receipt, Search, Sparkles, Trash2, Upload, Users, Wallet, X } from 'lucide-react';
 import { useContractInvoices, useContracts, useCreateContract, useDeleteContract, useTransitionContract, useUpdateContract, useUploadContractDocument } from '@/hooks/useContracts';
 import { CONTRACT_MANAGE_REASON, canManageContracts, canReadFinanceInvoices } from '@/lib/permissions';
+import {
+  CHASE_FILTERS,
+  contractLockReason,
+  hasSignedDocument,
+  localToday,
+  milestoneAmount,
+  milestoneInvoiceRows,
+  overdueMilestones,
+  scheduleCheck,
+  unsignedPastEvent,
+} from '@/lib/contracts';
 import { CONTRACT_DOCUMENT_ACCEPT, CONTRACT_TRANSITIONS, contractDocumentProblem, contractsApi } from '@/services/contracts';
 import { ApiError } from '@/services/api-client';
 import { ContractStatusBadge, ErrorBanner, Loading } from './shared';
@@ -78,10 +89,6 @@ function longDate(value) {
   return Number.isNaN(date.getTime()) ? (value || '—') : date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-function hasSignedDocument(contract) {
-  return Boolean(contract?.signedContractDocument || contract?.signedContractDocId);
-}
-
 function formatBytes(size) {
   if (!(size > 0)) return null;
   if (size < 1024) return `${size} B`;
@@ -113,79 +120,6 @@ function saveBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-/**
- * How the payment dates compare with the agreed price. Decision 5 is still open, so going
- * over is a warning, not a block; the backend has the final word when the form is saved.
- */
-export function scheduleCheck(agreedPrice, amounts) {
-  const price = Number(agreedPrice) || 0;
-  const scheduled = amounts.reduce((sum, amount) => sum + (Number(amount) || 0), 0);
-  return {
-    price,
-    scheduled,
-    remaining: price - scheduled,
-    over: price > 0 && scheduled > price,
-    exact: price > 0 && scheduled === price,
-  };
-}
-
-const STATUS_LABEL = { DRAFT: 'a draft', SIGNED: 'signed', IN_PROGRESS: 'in progress', COMPLETED: 'completed', CANCELLED: 'cancelled' };
-
-/** Why Edit and Delete are unavailable for this contract and account, or null when they are allowed. */
-export function contractLockReason(contract, canManage) {
-  if (!canManage) return CONTRACT_MANAGE_REASON;
-  if (contract.invoiceIds.length > 0) return 'Invoices have been raised for this contract, so it can no longer be edited or deleted.';
-  if (contract.status !== 'DRAFT') return `Only draft contracts can be edited or deleted. This contract is ${STATUS_LABEL[contract.status] ?? contract.status}.`;
-  return null;
-}
-
-// Backend invoice statuses (milestoneInvoices) and Finance's view-model labels (GET /invoices/{id}) mapped to one display.
-const INVOICE_STATE = {
-  WAITING_FOR_PROOF: { label: 'Awaiting payment', tone: 'amber', paid: false },
-  'Pending evidence': { label: 'Awaiting payment', tone: 'amber', paid: false },
-  WAITING_FOR_CHECK: { label: 'Payment being checked', tone: 'blue', paid: false },
-  'Awaiting verification': { label: 'Payment being checked', tone: 'blue', paid: false },
-  PAID: { label: 'Paid', tone: 'green', paid: true },
-  Verified: { label: 'Paid', tone: 'green', paid: true },
-  RECEIPTED: { label: 'Paid · receipted', tone: 'green', paid: true },
-  Receipted: { label: 'Paid · receipted', tone: 'green', paid: true },
-};
-
-export function invoiceState(status) {
-  return INVOICE_STATE[status] ?? null;
-}
-
-/**
- * One entry per milestone: { invoiceId, number, state, loading, restricted } or null when no invoice
- * was raised for it. Prefers the contract's own milestoneInvoices; otherwise matches invoiceIds to
- * milestones by order (the backend raises milestone invoices in milestone order).
- */
-function milestoneInvoiceRows(contract, invoiceQueries, canReadInvoices) {
-  if (contract.milestoneInvoices) {
-    return contract.milestonePaymentDates.map((_milestone, index) => {
-      const entry = contract.milestoneInvoices.find((item) => item.milestoneIndex === index);
-      return entry ? { invoiceId: entry.invoiceId, number: entry.invoiceNumber, state: invoiceState(entry.status) } : null;
-    });
-  }
-  return contract.milestonePaymentDates.map((_milestone, index) => {
-    const invoiceId = contract.invoiceIds[index];
-    if (!invoiceId) return null;
-    if (!canReadInvoices) return { invoiceId, number: null, state: null, restricted: true };
-    const query = invoiceQueries[index];
-    return {
-      invoiceId,
-      number: query?.data?.invoiceNumber ?? null,
-      state: invoiceState(query?.data?.status),
-      loading: Boolean(query?.isPending),
-      failed: Boolean(query?.isError),
-    };
-  });
-}
-
-function milestoneAmount(milestone) {
-  return typeof milestone === 'object' && milestone?.amount ? Number(milestone.amount) : 0;
-}
-
 export function ContractsPage({ token, roles = [] }) {
   const contractsQuery = useContracts(token);
   const createContract = useCreateContract(token);
@@ -205,6 +139,8 @@ export function ContractsPage({ token, roles = [] }) {
   const [dialogError, setDialogError] = useState('');
   const [activeStatus, setActiveStatus] = useState('ALL');
   const [searchText, setSearchText] = useState('');
+  const [chaseFilter, setChaseFilter] = useState(null);
+  const [today] = useState(() => localToday());
   const createCloseRef = useRef(null);
 
   const contracts = contractsQuery.data ?? [];
@@ -213,7 +149,9 @@ export function ContractsPage({ token, roles = [] }) {
     const matchesStatus = activeStatus === 'ALL' || contract.status === activeStatus;
     const query = searchText.trim().toLowerCase();
     const matchesSearch = !query || `${contract.code} ${contract.client} ${contract.eventName} ${contract.venue}`.toLowerCase().includes(query);
-    return matchesStatus && matchesSearch;
+    const chase = CHASE_FILTERS.find((filter) => filter.key === chaseFilter);
+    const matchesChase = !chase || chase.matches(contract, today);
+    return matchesStatus && matchesSearch && matchesChase;
   });
   const selected = contracts.find((contract) => contract.id === selectedId) ?? null;
   const invoiceQueries = useContractInvoices(
@@ -606,6 +544,24 @@ export function ContractsPage({ token, roles = [] }) {
                 );
               })}
             </div>
+            <div className="contracts-chase-filters" role="group" aria-label="Contracts that need chasing">
+              <span className="contracts-chase-filters__label"><AlertTriangle size={13} aria-hidden="true" />Needs chasing</span>
+              {CHASE_FILTERS.map((filter) => {
+                const count = contracts.filter((contract) => filter.matches(contract, today)).length;
+                const active = chaseFilter === filter.key;
+                return (
+                  <button
+                    key={filter.key}
+                    type="button"
+                    className={`contracts-chase-filter${active ? ' is-active' : ''}`}
+                    aria-pressed={active}
+                    onClick={() => setChaseFilter(active ? null : filter.key)}
+                  >
+                    <span>{filter.label}</span><b>{count}</b>
+                  </button>
+                );
+              })}
+            </div>
             <label className="contracts-search">
               <Search size={15} aria-hidden="true" />
               <span className="sr-only">Search contracts</span>
@@ -635,6 +591,8 @@ export function ContractsPage({ token, roles = [] }) {
                   const when = dateParts(contract.eventDate);
                   const tone = STATUS_TONE[contract.status] ?? 'neutral';
                   const count = contract.milestonePaymentDates.length;
+                  const overdue = overdueMilestones(contract, today).length;
+                  const unsignedPast = unsignedPastEvent(contract, today);
                   return (
                     <tr
                       key={contract.id}
@@ -657,14 +615,24 @@ export function ContractsPage({ token, roles = [] }) {
                         <span className="contract-date-tile" title={contract.eventDate}><b>{when.day}</b><small>{when.month}</small><em>{when.year}</em></span>
                       </td>
                       <td data-label="Agreed price" className="contract-price">{formatMoney(contract.agreedPrice, contract.currency)}</td>
-                      <td data-label="Payments"><span className="contract-payment-count"><Wallet size={12} aria-hidden="true" />{count} milestone{count === 1 ? '' : 's'}</span></td>
-                      <td data-label="Status"><ContractStatusBadge status={contract.status} /></td>
+                      <td data-label="Payments">
+                        <span className="contract-payment-count"><Wallet size={12} aria-hidden="true" />{count} milestone{count === 1 ? '' : 's'}</span>
+                        {overdue > 0 && <span className="contract-chase-tag">{overdue} overdue</span>}
+                      </td>
+                      <td data-label="Status">
+                        <ContractStatusBadge status={contract.status} />
+                        {unsignedPast && <span className="contract-chase-tag">Event passed, unsigned</span>}
+                      </td>
                     </tr>
                   );
                 })}
                 {filteredContracts.length === 0 && !contractsQuery.error && (
                   <tr><td colSpan={7} className="contracts-table-empty">
-                    {contracts.length === 0 ? 'No event-coverage contracts yet.' : 'No contracts match these filters.'}
+                    {contracts.length === 0
+                      ? 'No event-coverage contracts yet.'
+                      : chaseFilter
+                        ? 'Nothing to chase here. Every contract in this view is up to date.'
+                        : 'No contracts match these filters.'}
                   </td></tr>
                 )}
               </tbody>
