@@ -124,3 +124,16 @@ stores the new field.
 Mirror the Telecoms loan endpoints under `/operations/equipment/loans` (request, approve,
 decline, issue, return), each loan linked to an `equipment_items` id with a structured
 borrower, expected return, and check-out and check-in condition.
+
+## Status at 2026-12-11
+
+Done on branch `larrie` (not pushed): B-FE1, B-FE2, B-FE3, B-FE4, C-FE1, C-FE2, C-FE3, C-FE4,
+with their tests (L-FE5), plus a fix for a stray token in `App.jsx` that stopped the build.
+
+Next:
+
+1. Send the proposed shapes above to Fidel and record what is agreed in `openapi.yaml`.
+2. D-FE1: waits for decision 2 and Fidel's loan endpoints (D-BE1).
+3. Check the new contract and podcast screens in a real browser, light and dark.
+4. Tell the team: 112 tests in 5 files (including the coordinator and textile service tests)
+   already fail without any of this work, so `npm run test` does not pass yet.

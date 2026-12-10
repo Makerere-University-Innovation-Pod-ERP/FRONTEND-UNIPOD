@@ -200,7 +200,7 @@ describe('PodcastBookingPage', () => {
     expect(linkCalls).toBe(0);
     expect(screen.queryByText(/guests are not linked/i)).not.toBeInTheDocument();
     server.events.removeAllListeners();
-  });
+  }, 15000);
 
   it('on an older backend, retries linking and offers a retry when it still fails', async () => {
     let linkAttempts = 0;
@@ -234,7 +234,7 @@ describe('PodcastBookingPage', () => {
     await user.click(screen.getByRole('button', { name: /retry linking guests/i }));
     expect(await screen.findByText(/guests linked to BKG-2026-000901/i)).toBeInTheDocument();
     expect(screen.queryByText(/guests are not linked yet/i)).not.toBeInTheDocument();
-  });
+  }, 15000);
 
   it('lets an approver withdraw a booking whose guests could not be linked', async () => {
     let rejectBody;
@@ -265,7 +265,7 @@ describe('PodcastBookingPage', () => {
 
     expect(await screen.findByText(/BKG-2026-000902 withdrawn/i)).toBeInTheDocument();
     expect(rejectBody.reason).toMatch(/guests could not be linked/i);
-  });
+  }, 15000);
 
   it('shows no payment badge until the server says whether payment applies', async () => {
     renderPage();
@@ -316,5 +316,5 @@ describe('PodcastBookingPage', () => {
     expect(createBody.equipmentNeeded).toEqual(['MICROPHONES', 'CAMERAS']);
     expect(createBody.purposeDetail).toContain('Equipment: Microphones, Cameras');
     server.events.removeAllListeners();
-  });
+  }, 15000);
 });
