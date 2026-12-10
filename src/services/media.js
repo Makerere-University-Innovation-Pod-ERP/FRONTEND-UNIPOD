@@ -104,6 +104,15 @@ export const mediaApi = {
     return mediaRequestSchema.parse(data);
   },
 
+  async completeRequest(id, token, signal) {
+    const data = await request(`/operations/media/requests/${encodeURIComponent(id)}/complete`, {
+      token,
+      signal,
+      method: 'POST',
+    });
+    return mediaRequestSchema.parse(data);
+  },
+
   async getStudios(token, signal) {
     const data = await request('/operations/media/requests/studios', { token, signal });
     return z.array(z.object({ id: z.string(), name: z.string() })).parse(data);
