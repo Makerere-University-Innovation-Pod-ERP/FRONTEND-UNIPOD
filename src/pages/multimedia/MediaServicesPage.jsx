@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Activity, ArrowRight, ArrowUpRight, Ban, Calendar, Camera, Check, FileText, Lock, MapPin, Sparkles, User, X } from 'lucide-react';
 import {
   useCancelMediaRequest,
+  useDeliverMediaRequest,
   useMediaStudios,
   useUpdateMediaDetails,
   useMediaOverview,
@@ -123,18 +124,24 @@ function AssignmentForm({ token, request, onSaved, onCancel }) {
   );
 }
 
+const EMPTY_DELIVERY_LINK = { name: '', url: '' };
+
 export function MediaServicesPage({ token }) {
   const overviewQuery = useMediaOverview(token);
   const overview = overviewQuery.data;
   const [searchParams] = useSearchParams();
   const updateStatus = useUpdateMediaStatus(token);
+  const deliverRequest = useDeliverMediaRequest(token);
   const quoteRequest = useQuoteMediaRequest(token);
   const cancelRequest = useCancelMediaRequest(token);
   const [selectedRequest, setSelectedRequest] = useState(null);
   const [activeStatus, setActiveStatus] = useState('ALL');
   const [showQuoteForm, setShowQuoteForm] = useState(false);
   const [showAssignForm, setShowAssignForm] = useState(false);
+  const [showDeliverForm, setShowDeliverForm] = useState(false);
   const [selectedPriceItemId, setSelectedPriceItemId] = useState('');
+  const [deliveryLinks, setDeliveryLinks] = useState([EMPTY_DELIVERY_LINK]);
+  const [deliveryNote, setDeliveryNote] = useState('');
   const linkedRequestId = searchParams.get('request');
   const quoteOptions = useMediaQuoteOptions(token, showQuoteForm);
 
@@ -152,12 +159,44 @@ export function MediaServicesPage({ token }) {
   const handleAdvanceStatus = (request) => {
     const step = nextMediaStep(request);
     if (!step || step.blockedReason) return;
+    if (step.toStatus === 'DELIVERED') {
+      setShowDeliverForm(true);
+      return;
+    }
 
     updateStatus.mutate(
       { id: request.id, status: step.toStatus },
       {
         onSuccess: () => {
           setSelectedRequest((prev) => (prev ? { ...prev, status: step.toStatus } : null));
+        },
+      },
+    );
+  };
+
+  const handleDeliver = () => {
+    if (!selectedRequest) return;
+    const links = deliveryLinks
+      .map((link) => ({ name: link.name.trim(), url: link.url.trim() }))
+      .filter((link) => link.url);
+    const note = deliveryNote.trim();
+    if (links.length === 0 && !note) return;
+
+    deliverRequest.mutate(
+      {
+        id: selectedRequest.id,
+        payload: {
+          delivery_links: links,
+          file_ids: [],
+          note_to_submitter: note || null,
+        },
+      },
+      {
+        onSuccess: (saved) => {
+          setSelectedRequest((prev) => (prev ? { ...prev, ...saved, status: 'DELIVERED' } : null));
+          setShowDeliverForm(false);
+          setDeliveryLinks([EMPTY_DELIVERY_LINK]);
+          setDeliveryNote('');
         },
       },
     );
@@ -208,12 +247,18 @@ export function MediaServicesPage({ token }) {
     setSelectedRequest(request);
     setShowAssignForm(false);
     setShowQuoteForm(false);
+    setShowDeliverForm(false);
     setSelectedPriceItemId('');
+    setDeliveryLinks([EMPTY_DELIVERY_LINK]);
+    setDeliveryNote('');
   };
   const closeRequest = () => {
     setSelectedRequest(null);
     setShowQuoteForm(false);
+    setShowDeliverForm(false);
     setSelectedPriceItemId('');
+    setDeliveryLinks([EMPTY_DELIVERY_LINK]);
+    setDeliveryNote('');
   };
 
   const guide = usePageGuide({ storageKey: GUIDE_KEY, steps: GUIDE_STEPS, ready: !overviewQuery.isLoading });
@@ -466,6 +511,76 @@ export function MediaServicesPage({ token }) {
                     {quoteRequest.isPending ? 'Creating…' : 'Issue quote'}
                   </button>
                   {quoteRequest.error && <p className="media-dialog-error" role="alert">{quoteRequest.error.message}</p>}
+                </div>
+              )}
+
+              {showDeliverForm && (
+                <div className="media-dialog-quote">
+                  <label>Delivery links</label>
+                  {deliveryLinks.map((link, index) => (
+                    <div key={index} style={{ display: 'grid', gap: 8, marginBottom: 8 }}>
+                      <input
+                        value={link.name}
+                        maxLength={200}
+                        placeholder="File name (optional)"
+                        onChange={(event) => {
+                          const next = [...deliveryLinks];
+                          next[index] = { ...next[index], name: event.target.value };
+                          setDeliveryLinks(next);
+                        }}
+                      />
+                      <input
+                        value={link.url}
+                        maxLength={2048}
+                        placeholder="https://..."
+                        onChange={(event) => {
+                          const next = [...deliveryLinks];
+                          next[index] = { ...next[index], url: event.target.value };
+                          setDeliveryLinks(next);
+                        }}
+                      />
+                    </div>
+                  ))}
+                  <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      onClick={() => setDeliveryLinks((prev) => [...prev, EMPTY_DELIVERY_LINK])}
+                    >
+                      Add another link
+                    </button>
+                    {deliveryLinks.length > 1 && (
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        onClick={() => setDeliveryLinks((prev) => prev.slice(0, -1))}
+                      >
+                        Remove last
+                      </button>
+                    )}
+                  </div>
+                  <label htmlFor="media-delivery-note">Note to submitter</label>
+                  <textarea
+                    id="media-delivery-note"
+                    rows={3}
+                    maxLength={2000}
+                    value={deliveryNote}
+                    placeholder="Add a note or delivery instructions"
+                    onChange={(event) => setDeliveryNote(event.target.value)}
+                  />
+                  <p className="live-note">Add at least one link or a note before delivering.</p>
+                  {deliverRequest.error && <p className="media-dialog-error" role="alert">{deliverRequest.error.message}</p>}
+                  <div>
+                    <button type="button" className="btn btn-outline" onClick={() => setShowDeliverForm(false)}>Cancel</button>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={deliverRequest.isPending || (!deliveryLinks.some((l) => l.url.trim()) && !deliveryNote.trim())}
+                      onClick={handleDeliver}
+                    >
+                      {deliverRequest.isPending ? 'Delivering…' : 'Send delivery'}
+                    </button>
+                  </div>
                 </div>
               )}
 
