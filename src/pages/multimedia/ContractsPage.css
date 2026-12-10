@@ -902,6 +902,9 @@
 .contracts-form-block__title b{display:grid;place-items:center;width:24px;height:24px;border-radius:8px;background:var(--forest);color:#fff;font-size:12px}
 .contracts-form-total{margin-left:auto;padding:3px 11px;border-radius:999px;font:700 11.5px var(--font-sans);background:color-mix(in srgb,var(--green) 13%,transparent);color:var(--green)}
 .contracts-form-total.is-over{background:color-mix(in srgb,var(--rose) 13%,transparent);color:var(--rose)}
+.contracts-form-total.is-partial{background:color-mix(in srgb,var(--amber) 14%,transparent);color:var(--amber)}
+.contracts-schedule-warning{margin:0;padding:9px 12px;border-radius:11px;font:600 12.5px/1.4 var(--font-sans);background:color-mix(in srgb,var(--rose) 10%,var(--surface));color:var(--rose)}
+.contracts-create-dialog .tx-form .form-field input.is-over{border-color:var(--rose)}
 .contracts-milestone{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;align-items:end;gap:10px;padding:12px;border:1px dashed var(--border);border-radius:14px;background:color-mix(in srgb,var(--ink) 2.5%,var(--surface))}
 .contracts-add-payment{justify-self:start}
 .contracts-create-dialog .tx-form .form-field input{border:2px solid #7f918a}

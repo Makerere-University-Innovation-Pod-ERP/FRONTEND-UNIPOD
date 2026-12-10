@@ -7,7 +7,7 @@ import { http, HttpResponse } from 'msw';
 import { server } from '@/mocks/server';
 import { API_BASE_URL } from '@/services/api-client';
 import { resetContractMocks } from '@/mocks/handlers';
-import { ContractsPage } from './ContractsPage';
+import { ContractsPage, scheduleCheck } from './ContractsPage';
 
 function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -153,4 +153,34 @@ describe('ContractsPage', () => {
 
     expect(await screen.findByText('Nile Breweries Foundation')).toBeInTheDocument();
   }, 15000);
+
+  it('flags over-scheduled payment dates as the officer types, without blocking the save', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: /new contract/i }));
+    const dialog = screen.getByRole('dialog', { name: /new event-coverage contract/i });
+    await user.type(within(dialog).getByLabelText(/agreed price/i), '500000');
+    await user.click(within(dialog).getByRole('button', { name: /add payment date/i }));
+    const first = within(dialog).getByTestId('milestone-0');
+    await user.type(within(first).getByLabelText(/amount/i), '300000');
+
+    expect(within(dialog).getByTestId('contracts-schedule-total')).toHaveTextContent('UGX 300,000 of UGX 500,000 scheduled · UGX 200,000 left');
+    expect(within(dialog).queryByText(/more than the agreed price/i)).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: /add payment date/i }));
+    await user.type(within(within(dialog).getByTestId('milestone-1')).getByLabelText(/amount/i), '250000');
+
+    expect(within(dialog).getByTestId('contracts-schedule-total')).toHaveClass('is-over');
+    expect(within(dialog).getByRole('status')).toHaveTextContent('UGX 550,000, which is UGX 50,000 more than the agreed price');
+    expect(within(dialog).getByRole('button', { name: /create contract/i })).toBeEnabled();
+  }, 15000);
+});
+
+describe('scheduleCheck', () => {
+  it('compares the scheduled amounts with the agreed price', () => {
+    expect(scheduleCheck('500000', ['200000', '', null])).toMatchObject({ scheduled: 200000, remaining: 300000, over: false, exact: false });
+    expect(scheduleCheck(500000, [250000, 250000])).toMatchObject({ exact: true, over: false });
+    expect(scheduleCheck(500000, [400000, 200000])).toMatchObject({ over: true, remaining: -100000 });
+    expect(scheduleCheck('', [100])).toMatchObject({ over: false });
+  });
 });

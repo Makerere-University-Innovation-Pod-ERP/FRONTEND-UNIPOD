@@ -49,11 +49,6 @@ function formatMoney(amount, currency = 'UGX') {
   return `${currency} ${Number(amount ?? 0).toLocaleString('en-US')}`;
 }
 
-function milestoneText(milestone) {
-  if (typeof milestone === 'string') return milestone;
-  return [milestone.label, milestone.date, milestone.amount ? formatMoney(milestone.amount) : null].filter(Boolean).join(' · ');
-}
-
 const STAGES = [
   { key: 'DRAFT', label: 'Draft' },
   { key: 'SIGNED', label: 'Signed' },
@@ -117,6 +112,22 @@ function saveBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
+/**
+ * How the payment dates compare with the agreed price. Decision 5 is still open, so going
+ * over is a warning, not a block; the backend has the final word when the form is saved.
+ */
+export function scheduleCheck(agreedPrice, amounts) {
+  const price = Number(agreedPrice) || 0;
+  const scheduled = amounts.reduce((sum, amount) => sum + (Number(amount) || 0), 0);
+  return {
+    price,
+    scheduled,
+    remaining: price - scheduled,
+    over: price > 0 && scheduled > price,
+    exact: price > 0 && scheduled === price,
+  };
+}
+
 function milestoneAmount(milestone) {
   return typeof milestone === 'object' && milestone?.amount ? Number(milestone.amount) : 0;
 }
@@ -149,7 +160,8 @@ export function ContractsPage({ token }) {
     return matchesStatus && matchesSearch;
   });
   const selected = contracts.find((contract) => contract.id === selectedId) ?? null;
-  const scheduledAmount = form.milestones.reduce((sum, milestone) => sum + (Number(milestone.amount) || 0), 0);
+  const formSchedule = scheduleCheck(form.agreedPrice, form.milestones.map((milestone) => milestone.amount));
+  const unpricedMilestones = form.milestones.filter((milestone) => (milestone.label.trim() || milestone.date) && !(Number(milestone.amount) > 0)).length;
 
   useEffect(() => {
     if (!showCreateForm) return undefined;
@@ -422,9 +434,13 @@ export function ContractsPage({ token }) {
 
               <section className="contracts-form-block" aria-label="Payment schedule">
                 <h4 className="contracts-form-block__title"><b>3</b>Payment dates
-                  {scheduledAmount > 0 && (
-                    <span className={`contracts-form-total${scheduledAmount > Number(form.agreedPrice || 0) ? ' is-over' : ''}`}>
-                      {formatMoney(scheduledAmount)} of {formatMoney(form.agreedPrice || 0)} scheduled
+                  {formSchedule.scheduled > 0 && (
+                    <span
+                      className={`contracts-form-total${formSchedule.over ? ' is-over' : formSchedule.exact ? '' : ' is-partial'}`}
+                      data-testid="contracts-schedule-total"
+                    >
+                      {formatMoney(formSchedule.scheduled)} of {formatMoney(formSchedule.price)} scheduled
+                      {formSchedule.price > 0 && !formSchedule.over && !formSchedule.exact && ` · ${formatMoney(formSchedule.remaining)} left`}
                     </span>
                   )}
                 </h4>
@@ -438,7 +454,14 @@ export function ContractsPage({ token }) {
                       <input type="date" value={milestone.date} onChange={setMilestone(index, 'date')} />
                     </label>
                     <label className="form-field">Amount (UGX, optional)
-                      <input type="number" min="1" value={milestone.amount} onChange={setMilestone(index, 'amount')} />
+                      <input
+                        type="number"
+                        min="1"
+                        value={milestone.amount}
+                        onChange={setMilestone(index, 'amount')}
+                        className={formSchedule.over && Number(milestone.amount) > 0 ? 'is-over' : undefined}
+                        aria-describedby={formSchedule.over ? 'contracts-schedule-warning' : undefined}
+                      />
                     </label>
                     <button
                       type="button"
@@ -450,6 +473,17 @@ export function ContractsPage({ token }) {
                     </button>
                   </div>
                 ))}
+                {formSchedule.over && (
+                  <p id="contracts-schedule-warning" className="contracts-schedule-warning" role="status">
+                    The payment dates add up to {formatMoney(formSchedule.scheduled)}, which is {formatMoney(-formSchedule.remaining)} more
+                    than the agreed price. Check the amounts before saving.
+                  </p>
+                )}
+                {!formSchedule.over && unpricedMilestones > 0 && formSchedule.price > 0 && (
+                  <p className="contracts-details__muted">
+                    {unpricedMilestones === 1 ? 'One payment date has' : `${unpricedMilestones} payment dates have`} no amount yet.
+                  </p>
+                )}
                 <button
                   type="button"
                   className="btn btn-sm btn-outline contracts-add-payment"
@@ -575,7 +609,9 @@ export function ContractsPage({ token }) {
       {selected && (() => {
         const tone = STATUS_TONE[selected.status] ?? 'neutral';
         const stageIndex = STAGES.findIndex((stage) => stage.key === selected.status);
-        const scheduledTotal = selected.milestonePaymentDates.reduce((sum, milestone) => sum + milestoneAmount(milestone), 0);
+        const schedule = scheduleCheck(selected.agreedPrice, selected.milestonePaymentDates.map(milestoneAmount));
+        const scheduledTotal = schedule.scheduled;
+        const overScheduled = schedule.over || Boolean(selected.milestonesOverPrice);
         return (
           <div role="dialog" aria-modal="true" aria-labelledby="contract-details-title" className="contracts-details-overlay" onClick={() => setSelectedId(null)}>
             <div className="contracts-details" data-tone={tone} onClick={(event) => event.stopPropagation()}>
@@ -644,8 +680,13 @@ export function ContractsPage({ token }) {
                       ))}
                     </ol>
                   )}
-                  {scheduledTotal > 0 && (
+                  {scheduledTotal > 0 && !overScheduled && (
                     <p className="contracts-details__muted">Scheduled {formatMoney(scheduledTotal, selected.currency)} of {formatMoney(selected.agreedPrice, selected.currency)}.</p>
+                  )}
+                  {overScheduled && (
+                    <p className="contracts-schedule-warning" role="status">
+                      Payment dates add up to {formatMoney(scheduledTotal, selected.currency)}, more than the agreed price of {formatMoney(selected.agreedPrice, selected.currency)}.
+                    </p>
                   )}
                 </section>
 
