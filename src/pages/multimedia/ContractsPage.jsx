@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Ban, CalendarDays, Check, CheckCircle2, ChevronRight, FileSignature, MapPin, Pencil, Play, Plus, Receipt, Search, Sparkles, Trash2, Users, Wallet, X } from 'lucide-react';
-import { useContracts, useCreateContract, useDeleteContract, useTransitionContract, useUpdateContract } from '@/hooks/useContracts';
-import { CONTRACT_TRANSITIONS } from '@/services/contracts';
+import { Ban, CalendarDays, Check, CheckCircle2, ChevronRight, Download, FileSignature, FileText, LoaderCircle, MapPin, Pencil, Play, Plus, Receipt, Search, Sparkles, Trash2, Upload, Users, Wallet, X } from 'lucide-react';
+import { useContracts, useCreateContract, useDeleteContract, useTransitionContract, useUpdateContract, useUploadContractDocument } from '@/hooks/useContracts';
+import { CONTRACT_DOCUMENT_ACCEPT, CONTRACT_TRANSITIONS, contractDocumentProblem, contractsApi } from '@/services/contracts';
+import { ApiError } from '@/services/api-client';
 import { ContractStatusBadge, ErrorBanner, Loading } from './shared';
 import '../notifications.css';
 import './ContractsPage.css';
@@ -28,7 +29,6 @@ const GUIDE_STEPS = [
 
 const EMPTY_MILESTONE = { label: '', date: '', amount: '' };
 const EMPTY_FORM = { client: '', eventName: '', eventDate: '', venue: '', agreedPrice: '', assignedStaff: '', milestones: [] };
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CONTRACT_FILTERS = [
   { key: 'ALL', label: 'All contracts' },
   { key: 'DRAFT', label: 'Draft' },
@@ -82,6 +82,41 @@ function longDate(value) {
   return Number.isNaN(date.getTime()) ? (value || '—') : date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
 
+function hasSignedDocument(contract) {
+  return Boolean(contract?.signedContractDocument || contract?.signedContractDocId);
+}
+
+function formatBytes(size) {
+  if (!(size > 0)) return null;
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${Math.round(size / 1024)} KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function formatStamp(value) {
+  const date = new Date(value ?? '');
+  return Number.isNaN(date.getTime()) ? null : date.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function uploadErrorMessage(reason) {
+  // 405, or a 404 without a server explanation, means this backend has no upload endpoint yet (B-BE1).
+  if (reason instanceof ApiError && (reason.status === 405 || (reason.status === 404 && /request failed/i.test(reason.message)))) {
+    return 'The server does not accept contract uploads yet. Try again once the contract-upload update is live.';
+  }
+  return reason instanceof Error ? reason.message : 'Could not upload the signed contract.';
+}
+
+function saveBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
 function milestoneAmount(milestone) {
   return typeof milestone === 'object' && milestone?.amount ? Number(milestone.amount) : 0;
 }
@@ -92,13 +127,14 @@ export function ContractsPage({ token }) {
   const updateContract = useUpdateContract(token);
   const deleteContract = useDeleteContract(token);
   const transitionContract = useTransitionContract(token);
+  const uploadDocument = useUploadContractDocument(token);
 
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [formError, setFormError] = useState('');
   const [selectedId, setSelectedId] = useState(null);
-  const [documentId, setDocumentId] = useState('');
+  const [downloading, setDownloading] = useState(false);
   const [dialogError, setDialogError] = useState('');
   const [activeStatus, setActiveStatus] = useState('ALL');
   const [searchText, setSearchText] = useState('');
@@ -242,24 +278,48 @@ export function ContractsPage({ token }) {
 
   function openContract(contract) {
     setSelectedId(contract.id);
-    setDocumentId(contract.signedContractDocId ?? '');
     setDialogError('');
+  }
+
+  async function onDocumentChosen(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!selected || !file) return;
+    setDialogError('');
+    const problem = contractDocumentProblem(file);
+    if (problem) {
+      setDialogError(problem);
+      return;
+    }
+    try {
+      await uploadDocument.mutateAsync({ id: selected.id, file });
+    } catch (reason) {
+      setDialogError(uploadErrorMessage(reason));
+    }
+  }
+
+  async function downloadDocument(contract) {
+    setDialogError('');
+    setDownloading(true);
+    try {
+      const blob = await contractsApi.downloadSignedDocument(contract.id, token);
+      saveBlob(blob, contract.signedContractDocument?.name || `${contract.code}-signed-contract`);
+    } catch (reason) {
+      setDialogError(reason instanceof Error ? reason.message : 'Could not download the signed contract.');
+    } finally {
+      setDownloading(false);
+    }
   }
 
   async function moveTo(status) {
     if (!selected) return;
     setDialogError('');
-    const docId = documentId.trim();
-    if (status === 'SIGNED' && !selected.signedContractDocId && !UUID_PATTERN.test(docId)) {
-      setDialogError('Enter the ID of the uploaded signed contract document before marking it signed.');
+    if (status === 'SIGNED' && !hasSignedDocument(selected)) {
+      setDialogError('Attach the signed contract before marking it signed.');
       return;
     }
     try {
-      await transitionContract.mutateAsync({
-        id: selected.id,
-        status,
-        signedContractDocId: status === 'SIGNED' && docId !== selected.signedContractDocId ? docId : undefined,
-      });
+      await transitionContract.mutateAsync({ id: selected.id, status });
     } catch (reason) {
       setDialogError(reason instanceof Error ? reason.message : 'Could not update this contract.');
     }
@@ -294,7 +354,7 @@ export function ContractsPage({ token }) {
           <div className="contracts-hero-mark"><FileSignature size={35} strokeWidth={1.5} /></div>
           <div className="inbox-float-card contracts-hero-float">
             <span className="inbox-float-icon"><CalendarDays size={14} /></span>
-            <span><b>{contracts.filter((contract) => contract.signedContractDocId).length}</b><small>signed on file</small></span>
+            <span><b>{contracts.filter(hasSignedDocument).length}</b><small>signed on file</small></span>
           </div>
           <span className="inbox-spark inbox-spark-one">✦</span>
           <span className="inbox-spark inbox-spark-two">✧</span>
@@ -557,7 +617,14 @@ export function ContractsPage({ token }) {
                       : '—'}</dd>
                   </div>
                   <div className="is-wide"><dt><FileSignature size={13} aria-hidden="true" />Signed paperwork</dt>
-                    <dd><span className={`contracts-doc${selected.signedContractDocId ? ' is-on' : ''}`}>{selected.signedContractDocId ? 'On file' : 'Not attached yet'}</span></dd>
+                    <dd>
+                      <span className={`contracts-doc${hasSignedDocument(selected) ? ' is-on' : ''}`}>
+                        {selected.signedContractDocument?.name ?? (selected.signedContractDocId ? 'On file' : 'Not attached yet')}
+                      </span>
+                      {selected.signedAt && (
+                        <small className="contracts-doc__audit">Signed {formatStamp(selected.signedAt)}{selected.signedBy ? ` by ${selected.signedBy}` : ''}</small>
+                      )}
+                    </dd>
                   </div>
                 </dl>
 
@@ -582,17 +649,54 @@ export function ContractsPage({ token }) {
                   )}
                 </section>
 
-                {selected.status === 'DRAFT' && !selected.signedContractDocId && (
-                  <div className="tx-field form-field contracts-details__doc">
-                    <label className="tx-label" htmlFor="contract-document-id">Signed contract document ID</label>
-                    <input
-                      id="contract-document-id"
-                      value={documentId}
-                      onChange={(event) => setDocumentId(event.target.value)}
-                      placeholder="ID of the uploaded signed contract"
-                    />
-                    <small className="live-note">The backend requires an uploaded signed contract before the contract can be marked signed.</small>
-                  </div>
+                {(selected.status === 'DRAFT' || hasSignedDocument(selected)) && (
+                  <section className="contracts-details__block contracts-signed-doc" aria-label="Signed contract">
+                    <h4>Signed contract</h4>
+                    {hasSignedDocument(selected) ? (
+                      <div className="contracts-file" data-testid="contract-signed-file">
+                        <span className="contracts-file__icon" aria-hidden="true"><FileText size={18} /></span>
+                        <span className="contracts-file__meta">
+                          <b>{selected.signedContractDocument?.name ?? 'Signed contract on file'}</b>
+                          <small>
+                            {selected.signedContractDocument
+                              ? [formatBytes(selected.signedContractDocument.size), selected.signedContractDocument.uploadedAt && `uploaded ${formatStamp(selected.signedContractDocument.uploadedAt)}`].filter(Boolean).join(' · ')
+                              : 'Attached before uploads were available.'}
+                          </small>
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline"
+                          onClick={() => downloadDocument(selected)}
+                          disabled={downloading}
+                          aria-label={`Download ${selected.signedContractDocument?.name ?? 'signed contract'}`}
+                        >
+                          {downloading ? <LoaderCircle className="spin" size={14} /> : <Download size={14} />}Download
+                        </button>
+                        {selected.status === 'DRAFT' && (
+                          <label className="btn btn-sm btn-outline contracts-file__replace" htmlFor="contract-signed-file-input">
+                            <Upload size={14} />Replace
+                          </label>
+                        )}
+                      </div>
+                    ) : (
+                      <label className="contracts-dropzone" htmlFor="contract-signed-file-input" aria-busy={uploadDocument.isPending}>
+                        {uploadDocument.isPending ? <LoaderCircle className="spin" size={20} aria-hidden="true" /> : <Upload size={20} aria-hidden="true" />}
+                        <b>{uploadDocument.isPending ? 'Uploading…' : 'Upload the signed contract'}</b>
+                        <small>PDF, Word or image, up to 15 MB. Needed before the contract can be marked signed.</small>
+                      </label>
+                    )}
+                    {selected.status === 'DRAFT' && (
+                      <input
+                        id="contract-signed-file-input"
+                        className="sr-only"
+                        type="file"
+                        accept={CONTRACT_DOCUMENT_ACCEPT}
+                        aria-label="Upload signed contract"
+                        disabled={uploadDocument.isPending}
+                        onChange={onDocumentChosen}
+                      />
+                    )}
+                  </section>
                 )}
 
                 {dialogError && <p className="tx-field-error" role="alert">{dialogError}</p>}
@@ -612,12 +716,24 @@ export function ContractsPage({ token }) {
                 )}
                 {CONTRACT_TRANSITIONS[selected.status].map((status) => {
                   const { label, icon: Icon, className } = TRANSITION_BUTTON[status];
+                  const needsDocument = status === 'SIGNED' && !hasSignedDocument(selected);
                   return (
-                    <button key={status} type="button" className={`btn ${className}`} onClick={() => moveTo(status)} disabled={transitionContract.isPending}>
+                    <button
+                      key={status}
+                      type="button"
+                      className={`btn ${className}`}
+                      onClick={() => moveTo(status)}
+                      disabled={transitionContract.isPending || uploadDocument.isPending || needsDocument}
+                      title={needsDocument ? 'Upload the signed contract first.' : undefined}
+                      aria-describedby={needsDocument ? 'contract-sign-hint' : undefined}
+                    >
                       <Icon size={14} />{label}
                     </button>
                   );
                 })}
+                {selected.status === 'DRAFT' && !hasSignedDocument(selected) && (
+                  <small id="contract-sign-hint" className="contracts-details__hint">Upload the signed contract to enable Mark signed.</small>
+                )}
               </footer>
             </div>
           </div>

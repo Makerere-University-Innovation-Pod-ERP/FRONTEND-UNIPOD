@@ -260,6 +260,10 @@ export function resetSubmitterBookingMocks() {
   nextSubmitterBookingNumber = 1202;
 }
 
+export function resetContractMocks() {
+  eventContracts = initialContracts.map((item) => ({ ...item }));
+}
+
 export function resetNotificationMocks() {
   notificationRecords = notifications.map((item) => ({ ...item }));
   nextNotificationNumber = 704;
@@ -2229,19 +2233,70 @@ export const handlers = [
   http.patch(`${API_BASE_URL}/media/contracts/:id/status`, async ({ params, request }) => {
     const index = eventContracts.findIndex((item) => item.id === params.id);
     if (index === -1) return HttpResponse.json({ status: 404, detail: 'Media contract not found.' }, { status: 404 });
-    const { status, signed_contract_doc_id: docId } = await request.json();
+    const body = await request.json();
+    const { status } = body;
     const current = eventContracts[index];
     const allowed = { DRAFT: ['SIGNED', 'CANCELLED'], SIGNED: ['IN_PROGRESS', 'CANCELLED'], IN_PROGRESS: ['COMPLETED', 'CANCELLED'] };
     if (!(allowed[current.status] ?? []).includes(status)) {
       return HttpResponse.json({ status: 409, detail: `The media contract cannot move from ${current.status} to ${status}.` }, { status: 409 });
     }
-    const signedDoc = status === 'SIGNED' ? (docId ?? current.signedContractDocId) : current.signedContractDocId;
-    if (status === 'SIGNED' && !signedDoc) {
-      return HttpResponse.json({ status: 400, detail: 'A signed contract document is required to mark the contract as signed.' }, { status: 400 });
+    // Proposed B-BE3 contract: the document must already be attached; a typed id is no longer accepted.
+    if (body.signed_contract_doc_id) {
+      return HttpResponse.json({ status: 422, code: 'VALIDATION_FAILED', detail: 'Attach the signed contract by uploading it.' }, { status: 422 });
     }
-    const updated = { ...current, status, signedContractDocId: signedDoc, updatedAt: new Date().toISOString() };
+    if (status === 'SIGNED' && !current.signedContractDocId) {
+      return HttpResponse.json({ status: 422, code: 'SIGNED_DOCUMENT_REQUIRED', detail: 'Attach the signed contract before marking it signed.' }, { status: 422 });
+    }
+    const now = new Date().toISOString();
+    const updated = {
+      ...current,
+      status,
+      ...(status === 'SIGNED' ? { signedAt: now, signedBy: 'test@unipod.test' } : {}),
+      updatedAt: now,
+    };
     eventContracts = eventContracts.map((item, i) => (i === index ? updated : item));
     return HttpResponse.json(updated);
+  }),
+
+  // Proposed B-BE1 / B-BE2 shape (docs/multimedia/larry-frontend-plan.md).
+  http.post(`${API_BASE_URL}/media/contracts/:id/document`, async ({ params, request }) => {
+    const index = eventContracts.findIndex((item) => item.id === params.id);
+    if (index === -1) return HttpResponse.json({ status: 404, detail: 'Media contract not found.' }, { status: 404 });
+    const current = eventContracts[index];
+    if (current.status !== 'DRAFT') {
+      return HttpResponse.json({ status: 409, detail: 'The signed contract can only be changed while the contract is a draft.' }, { status: 409 });
+    }
+    const form = await request.formData();
+    const file = form.get('file');
+    if (!file || typeof file === 'string') {
+      return HttpResponse.json({ status: 400, detail: 'Attach the signed contract file.' }, { status: 400 });
+    }
+    const docId = `6a1f3c2e-0000-4000-8000-${String(Date.now()).slice(-12).padStart(12, '0')}`;
+    const now = new Date().toISOString();
+    const updated = {
+      ...current,
+      signedContractDocId: docId,
+      signedContractDocument: {
+        id: docId,
+        name: String(form.get('name') || file.name || 'signed-contract.pdf'),
+        contentType: file.type || 'application/pdf',
+        size: file.size,
+        uploadedAt: now,
+        uploadedBy: 'test@unipod.test',
+        downloadUrl: `/media/contracts/${current.id}/document/file`,
+      },
+      updatedAt: now,
+    };
+    eventContracts = eventContracts.map((item, i) => (i === index ? updated : item));
+    return HttpResponse.json(updated);
+  }),
+
+  http.get(`${API_BASE_URL}/media/contracts/:id/document/file`, ({ params }) => {
+    const contract = eventContracts.find((item) => item.id === params.id);
+    if (!contract?.signedContractDocId) return HttpResponse.json({ status: 404, detail: 'No signed contract is attached.' }, { status: 404 });
+    return new HttpResponse('%PDF-1.4 mock', {
+      headers: { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename="signed-contract.pdf"' },
+    });
   }),
 
   // Department rules are served by the deployed /rules API. Explicit mock

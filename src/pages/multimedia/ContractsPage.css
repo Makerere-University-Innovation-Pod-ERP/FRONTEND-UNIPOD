@@ -877,6 +877,23 @@
 .contracts-timeline li em{font:800 12.5px var(--font-sans);font-style:normal;white-space:nowrap}
 .contracts-details__foot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;padding:14px 24px;border-top:1px solid var(--border-soft,var(--border));background:var(--surface)}
 .contracts-details__foot .contracts-danger{color:var(--rose);border-color:color-mix(in srgb,var(--rose) 45%,var(--border))}
+.contracts-details__hint{flex-basis:100%;text-align:right;font-size:11.5px;color:var(--muted)}
+
+/* ── Signed contract file ── */
+.contracts-doc__audit{display:block;margin-top:5px;font:600 11.5px var(--font-sans);color:var(--muted)}
+.contracts-file{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.contracts-file__icon{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:11px;background:color-mix(in srgb,var(--green) 13%,var(--surface));color:var(--green)}
+.contracts-file__meta{display:grid;flex:1;min-width:160px}
+.contracts-file__meta b{font-size:13px;overflow-wrap:anywhere}
+.contracts-file__meta small{font-size:11.5px;color:var(--muted)}
+.contracts-file__replace{cursor:pointer}
+.contracts-dropzone{display:grid;justify-items:center;gap:4px;padding:18px 14px;border:2px dashed var(--border);border-radius:14px;text-align:center;color:var(--ink-soft);cursor:pointer;transition:border-color .15s ease,background .15s ease}
+.contracts-dropzone:hover,.contracts-signed-doc:focus-within .contracts-dropzone{border-color:var(--forest);background:color-mix(in srgb,var(--forest) 5%,var(--surface))}
+.contracts-dropzone b{font-size:13px;color:var(--ink)}
+.contracts-dropzone small{font-size:11.5px;color:var(--muted)}
+.contracts-dropzone[aria-busy="true"]{cursor:progress;opacity:.75}
+.contracts-signed-doc:focus-within .contracts-file__replace{outline:2px solid var(--forest);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.contracts-dropzone{transition:none}}
 
 /* ── New / edit window ── */
 .contracts-create-dialog .contracts-create-form{display:grid;gap:14px}

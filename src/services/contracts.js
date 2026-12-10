@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { request } from './api-client';
+import { request, requestFile } from './api-client';
 
 export const CONTRACT_STATUSES = ['DRAFT', 'SIGNED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'];
 
@@ -33,6 +33,40 @@ const milestonePaymentDatesSchema = z.preprocess(
   z.array(z.union([milestoneSchema, z.string()])),
 );
 
+// Same limits as submission document uploads, which the backend's contract
+// upload reuses (docs/multimedia/larry-frontend-plan.md, B-BE1).
+export const MAX_CONTRACT_DOCUMENT_SIZE = 15 * 1024 * 1024;
+export const CONTRACT_DOCUMENT_ACCEPT = '.pdf,.doc,.docx,.png,.jpg,.jpeg,.webp';
+const CONTRACT_DOCUMENT_EXTENSIONS = /\.(pdf|docx?|png|jpe?g|webp)$/i;
+
+export function contractDocumentProblem(file) {
+  if (!file) return 'Choose the signed contract file.';
+  if (!CONTRACT_DOCUMENT_EXTENSIONS.test(file.name)) return 'Upload a PDF, Word document or image of the signed contract.';
+  if (file.size > MAX_CONTRACT_DOCUMENT_SIZE) return 'The file is larger than 15 MB. Upload a smaller copy.';
+  if (file.size === 0) return 'The file is empty.';
+  return null;
+}
+
+const contractDocumentSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  contentType: z.string().nullish(),
+  size: z.number().nullish(),
+  uploadedAt: z.string().nullish(),
+  uploadedBy: z.string().nullish(),
+  downloadUrl: z.string().nullish(),
+});
+
+export const MILESTONE_INVOICE_STATUSES = ['WAITING_FOR_PROOF', 'WAITING_FOR_CHECK', 'PAID', 'RECEIPTED'];
+
+const milestoneInvoiceSchema = z.object({
+  milestoneIndex: z.number().int().nonnegative(),
+  invoiceId: z.string(),
+  invoiceNumber: z.string().nullish(),
+  amount: z.number().nullish(),
+  status: z.string().nullish(),
+});
+
 export const eventContractSchema = z.object({
   id: z.string(),
   code: z.string(),
@@ -44,6 +78,11 @@ export const eventContractSchema = z.object({
   currency: z.string().default('UGX'),
   milestonePaymentDates: milestonePaymentDatesSchema,
   signedContractDocId: z.string().nullish(),
+  signedContractDocument: contractDocumentSchema.nullish(),
+  signedAt: z.string().nullish(),
+  signedBy: z.string().nullish(),
+  milestoneInvoices: z.array(milestoneInvoiceSchema).nullish(),
+  milestonesOverPrice: z.boolean().nullish(),
   assignedStaff: z.array(z.unknown()).nullish().transform((value) => (value ?? []).map(String)),
   status: z.enum(CONTRACT_STATUSES),
   invoiceIds: z.array(z.string()).nullish().transform((value) => value ?? []),
@@ -113,14 +152,34 @@ export const contractsApi = {
     });
   },
 
-  async transition(id, status, signedContractDocId, token, signal) {
+  /** Moving to SIGNED needs a document already attached via uploadSignedDocument; the server enforces it. */
+  async transition(id, status, token, signal) {
     return eventContractSchema.parse(
       await request(`/media/contracts/${encodeURIComponent(id)}/status`, {
         method: 'PATCH',
-        body: { status, ...(signedContractDocId ? { signed_contract_doc_id: signedContractDocId } : {}) },
+        body: { status },
         token,
         signal,
       }),
     );
+  },
+
+  /** Uploads the signed contract and attaches it in one step (B-BE1). Returns the updated contract. */
+  async uploadSignedDocument(id, file, token, signal) {
+    const body = new FormData();
+    body.append('file', file);
+    body.append('name', file.name);
+    return eventContractSchema.parse(
+      await request(`/media/contracts/${encodeURIComponent(id)}/document`, {
+        method: 'POST',
+        body,
+        token,
+        signal,
+      }),
+    );
+  },
+
+  async downloadSignedDocument(id, token, signal) {
+    return requestFile(`/media/contracts/${encodeURIComponent(id)}/document/file`, token, signal);
   },
 };

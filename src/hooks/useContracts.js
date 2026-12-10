@@ -52,10 +52,22 @@ export function useDeleteContract(token) {
 export function useTransitionContract(token) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, status, signedContractDocId }) => contractsApi.transition(id, status, signedContractDocId, token),
+    mutationFn: ({ id, status }) => contractsApi.transition(id, status, token),
     onSuccess: (updated) => {
       queryClient.setQueryData(CONTRACTS_KEY, (old) =>
         (old ?? []).map((item) => (item.id === updated.id ? updated : item)));
+    },
+  });
+}
+
+export function useUploadContractDocument(token) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, file }) => contractsApi.uploadSignedDocument(id, file, token),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(CONTRACTS_KEY, (old) =>
+        (old ?? []).map((item) => (item.id === updated.id ? updated : item)));
+      queryClient.setQueryData(['contracts', 'detail', updated.id], updated);
     },
   });
 }
