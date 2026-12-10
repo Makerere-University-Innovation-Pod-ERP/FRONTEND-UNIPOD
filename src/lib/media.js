@@ -1,10 +1,9 @@
 /**
- * Multimedia services — pure domain rules for the services, quoting and
+ * Multimedia services – pure domain rules for the services, quoting and
  * scheduling screens (Assignment 7), mirroring the same payment-gate pattern
- * Textile and Telecoms already use (src/lib/textile.js, src/lib/telecoms.js):
+ * Textile and Telecoms use (src/lib/textile.js, src/lib/telecoms.js):
  * a request can only be scheduled once Finance confirms payment (Rule 7 /
- * FN1–FN4), enforced identically here and in the mock backend
- * (src/mocks/handlers.js) so the UI and the mock API never disagree.
+ * FN1–FN4). Requests without a verified payment summary remain blocked.
  */
 
 export const PAYMENT_STATUS = {
@@ -13,17 +12,19 @@ export const PAYMENT_STATUS = {
   PROOF_SUBMITTED: 'PROOF_SUBMITTED',
   CONFIRMED: 'CONFIRMED',
   REJECTED: 'REJECTED',
+  FREE: 'FREE',
 };
 
 export const SCHEDULE_BLOCKED_REASON = 'A request can only be scheduled once Finance confirms payment.';
 
 export function canScheduleRequest(request) {
-  return request.payment?.status === PAYMENT_STATUS.CONFIRMED;
+  return request.payment?.status === PAYMENT_STATUS.CONFIRMED
+    || request.payment?.status === PAYMENT_STATUS.FREE;
 }
 
 /**
  * The single next board step available from a request's current status, or
- * null once it is Delivered. Scheduling is listed but may be blocked —
+ * null once it is Delivered. Scheduling is listed but may be blocked –
  * callers must check `blockedReason`.
  */
 export function nextMediaStep(request) {

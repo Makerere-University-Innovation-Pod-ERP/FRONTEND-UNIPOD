@@ -19,6 +19,36 @@ export function useCreateContract(token) {
   });
 }
 
+export function useContract(token, id) {
+  return useQuery({
+    queryKey: ['contracts', 'detail', id],
+    queryFn: ({ signal }) => contractsApi.get(id, token, signal),
+    enabled: Boolean(token && id),
+  });
+}
+
+export function useUpdateContract(token) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, contract }) => contractsApi.update(id, contract, token),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(CONTRACTS_KEY, (old) =>
+        (old ?? []).map((item) => (item.id === updated.id ? updated : item)));
+    },
+  });
+}
+
+export function useDeleteContract(token) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id) => contractsApi.remove(id, token),
+    onSuccess: (_result, id) => {
+      queryClient.setQueryData(CONTRACTS_KEY, (old) => (old ?? []).filter((item) => item.id !== id));
+      queryClient.removeQueries({ queryKey: ['contracts', 'detail', id] });
+    },
+  });
+}
+
 export function useTransitionContract(token) {
   const queryClient = useQueryClient();
   return useMutation({

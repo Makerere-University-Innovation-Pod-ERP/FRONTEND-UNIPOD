@@ -1,37 +1,69 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
   ArrowDown,
+  ArrowLeft,
   ArrowUp,
   ArrowUpRight,
   CheckCircle2,
   CircleAlert,
   CircleDashed,
+  CircleHelp,
   CircleSlash,
   Clock,
+  Eye,
   LoaderCircle,
   RotateCw,
   UserPlus,
+  Workflow,
 } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { PageGuide, usePageGuide } from '@/components/PageGuide';
+import { PageHeroBanner } from '@/components/PageHeroBanner';
 import {
   useAssignReviewers,
   useCoordinatorBrief,
   useCoordinatorBriefs,
   useReviewerPool,
+  useReviewersPanel,
+  useStartReviewRound,
 } from '@/hooks/useCoordinator';
 import { ApiError } from '@/services/api-client';
 import { formatDate, formatStage } from '@/lib/presentation';
 import { coordinatorNextStep, reviewProgressLabel } from '@/lib/case-status';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
 import './coordinator.css';
+import './CoordinatorBriefPage.css';
 
 const QUEUE_FILTERS = [
   { id: 'all', label: 'All', stages: null },
-  { id: 'awaiting', label: 'Awaiting assessment', stages: ['IN_FACT_FINDING', 'READY_FOR_REVIEW', 'IMPROVEMENT_REQUESTED'] },
+  { id: 'awaiting', label: 'Awaiting assessment', stages: ['FORWARDED', 'READY_FOR_REVIEW', 'IMPROVEMENT_REQUESTED'] },
   { id: 'in-progress', label: 'In progress', stages: ['IN_REVIEW'] },
+];
+
+const matchesFilter = (brief, filter) => !filter.stages || filter.stages.includes(brief.stage);
+const countFor = (briefs, filter) => (briefs ?? []).filter((brief) => matchesFilter(brief, filter)).length;
+
+const COORDINATOR_BRIEF_GUIDE_KEY = 'coordinator-brief-guide-dismissed';
+const COORDINATOR_BRIEF_GUIDE_STEPS = [
+  {
+    target: '#coordinator-filters',
+    title: 'Filter the review queue',
+    description: 'Narrow the queue to briefs awaiting assessment or those already in review.',
+  },
+  {
+    target: '#coordinator-queue',
+    title: 'Open a brief',
+    description: 'Choose a case from the queue to see its reviewers, review progress, and the next allowed step.',
+  },
+  {
+    target: '.coordinator-view-button',
+    title: 'Work the brief',
+    description: 'View a brief to assign reviewers, receive an improved version, or record the coordinator decision when it is ready.',
+  },
 ];
 
 /**
@@ -41,6 +73,7 @@ const QUEUE_FILTERS = [
  */
 const DECISION_PRESENTATION = {
   pending: { label: 'Pending', Icon: CircleDashed },
+  submitted: { label: 'Submitted', Icon: CheckCircle2 },
   recommended: { label: 'Recommended', Icon: CheckCircle2 },
   changes_needed: { label: 'Changes needed', Icon: CircleAlert },
   not_recommended: { label: 'Not recommended', Icon: CircleSlash },
@@ -96,6 +129,11 @@ export function CoordinatorBriefPage({ token, onUnauthorized }) {
 
   const briefsQuery = useCoordinatorBriefs(token);
   const briefQuery = useCoordinatorBrief(token, routeId);
+  const guide = usePageGuide({
+    storageKey: COORDINATOR_BRIEF_GUIDE_KEY,
+    steps: COORDINATOR_BRIEF_GUIDE_STEPS,
+    ready: !routeId && !briefsQuery.isLoading,
+  });
 
   const unauthorized =
     (briefsQuery.error instanceof ApiError && briefsQuery.error.status === 401) ||
@@ -106,19 +144,69 @@ export function CoordinatorBriefPage({ token, onUnauthorized }) {
   }, [unauthorized, onUnauthorized]);
 
   const activeFilter = QUEUE_FILTERS.find((item) => item.id === filterId) ?? QUEUE_FILTERS[0];
-  const visibleBriefs = (briefsQuery.data ?? []).filter(
-    (brief) => !activeFilter.stages || activeFilter.stages.includes(brief.stage),
-  );
+  const visibleBriefs = (briefsQuery.data ?? []).filter((brief) => matchesFilter(brief, activeFilter));
 
-  return (
-    <div className="live-page page-enter">
-      <div className="live-page-heading">
-        <div>
-          <p className="eyebrow">COORDINATOR · REVIEW QUEUE</p>
-          <h1>Coordinator briefs.</h1>
-          <p>Assign reviewers, follow review progress and take the next allowed step.</p>
+  if (routeId) {
+    return (
+      <div className="live-page page-enter coordinator-brief-page is-detail">
+        <Link to="/coordinator" className="coordinator-back-link">
+          <ArrowLeft size={15} aria-hidden="true" />
+          Back to briefs
+        </Link>
+        <div id="coordinator-brief-panel">
+          <BriefPanel
+            key={routeId}
+            token={token}
+            id={routeId}
+            query={briefQuery}
+            unauthorized={unauthorized}
+          />
         </div>
       </div>
+    );
+  }
+
+  return (
+    <div className="live-page page-enter coordinator-brief-page">
+      <PageHeroBanner
+        id="coordinator-briefs-title"
+        className="coordinator-hero"
+        eyebrow="COORDINATOR · REVIEW QUEUE"
+        title={<>Coordinator <em>briefs.</em></>}
+        description="Assign reviewers, follow review progress and take the next allowed step."
+        metaPrimary={briefsQuery.isLoading ? 'Loading briefs' : `${briefsQuery.data?.length ?? 0} briefs in queue`}
+        metaSecondary={`${visibleBriefs.length} shown · ${activeFilter.label}`}
+        icon={Workflow}
+        statValue={briefsQuery.isLoading ? '—' : (briefsQuery.data?.length ?? 0)}
+        statLabel="briefs in queue"
+        actions={(
+          <TooltipProvider delayDuration={0}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  ref={guide.triggerRef}
+                  type="button"
+                  aria-label="How to use this page"
+                  className={`btn btn-outline inbox-hero-guide-trigger${guide.dismissed ? ' is-compact' : ''}`}
+                  onClick={guide.openGuide}
+                >
+                  <CircleHelp size={15} aria-hidden="true" />
+                  <span className="guide-trigger-label">How to use this page</span>
+                </button>
+              </TooltipTrigger>
+              <TooltipContent
+                className="page-guide-trigger-tooltip"
+                side="bottom"
+                align="start"
+                sideOffset={8}
+                collisionPadding={12}
+              >
+                Open a guided walkthrough of the review queue, filters, and the next allowed step.
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        )}
+      />
 
       {briefsQuery.error && !unauthorized && (
         <div className="api-error api-error-banner" role="alert">
@@ -139,64 +227,97 @@ export function CoordinatorBriefPage({ token, onUnauthorized }) {
       )}
 
       {briefsQuery.isLoading ? (
-        <LoadingSkeleton label="Loading coordinator briefs…" variant="queue-detail" />
+        <LoadingSkeleton label="Loading coordinator briefs…" variant="table" />
       ) : (
-        <div className="queue-grid">
-          <section aria-label="Case queue">
-            <div className="coordinator-queue-filters" role="group" aria-label="Filter by stage">
-              {QUEUE_FILTERS.map((filter) => (
-                <button
-                  key={filter.id}
-                  type="button"
-                  className="coordinator-filter"
-                  aria-pressed={filter.id === filterId}
-                  onClick={() => setFilterId(filter.id)}
-                >
-                  {filter.label}
-                </button>
-              ))}
-            </div>
-            {visibleBriefs.length ? (
-              <nav className="queue-list" aria-label="Briefs waiting on the coordinator">
-                {visibleBriefs.map((brief) => (
-                  <Link
-                    key={brief.id}
-                    to={`/coordinator/briefs/${brief.id}`}
-                    className={`queue-row coordinator-queue-row ${brief.id === routeId ? 'active' : ''}`}
-                    aria-current={brief.id === routeId ? 'page' : undefined}
-                  >
-                    <b>{brief.title}</b>
-                    <small>
-                      {brief.code || 'Uncoded'} · {formatDate(brief.updatedAt)} ·{' '}
-                      {formatStage(brief.stage)}
-                    </small>
-                    <small className="queue-reason">{brief.pendingAction}</small>
-                  </Link>
-                ))}
-              </nav>
-            ) : (
-              <p className="live-empty">
-                {briefsQuery.data?.length
-                  ? 'No briefs match this filter.'
-                  : 'No briefs are waiting on you.'}
-              </p>
-            )}
-          </section>
-
-          {routeId ? (
-            <BriefPanel
-              token={token}
-              id={routeId}
-              query={briefQuery}
-              unauthorized={unauthorized}
-            />
+        <section className="coordinator-table-card" aria-label="Case queue">
+          <div id="coordinator-filters" className="coordinator-queue-filters" role="group" aria-label="Filter by stage">
+            {QUEUE_FILTERS.map((filter) => (
+              <button
+                key={filter.id}
+                type="button"
+                className="coordinator-filter"
+                aria-pressed={filter.id === filterId}
+                onClick={() => setFilterId(filter.id)}
+              >
+                {filter.label}
+                <span className="coordinator-filter-count" aria-hidden="true">
+                  {countFor(briefsQuery.data, filter)}
+                </span>
+              </button>
+            ))}
+          </div>
+          {visibleBriefs.length ? (
+            <BriefTable briefs={visibleBriefs} />
           ) : (
-            <section className="live-panel">
-              <p className="live-empty">Select a brief to open it.</p>
-            </section>
+            <p className="live-empty">
+              {briefsQuery.data?.length
+                ? 'No briefs match this filter.'
+                : 'No briefs are waiting on you.'}
+            </p>
           )}
-        </div>
+        </section>
       )}
+      <PageGuide guide={guide} steps={COORDINATOR_BRIEF_GUIDE_STEPS} label="Coordinator" titleId="coordinator-brief-tour" />
+    </div>
+  );
+}
+
+/**
+ * The whole row opens the brief for pointer users; the View link is the single
+ * keyboard and screen-reader target, so each row is announced once.
+ */
+function BriefTable({ briefs }) {
+  const navigate = useNavigate();
+
+  const openRow = (event, id) => {
+    // The link handles its own clicks; selecting text must not navigate.
+    if (event.target.closest('a') || window.getSelection()?.toString()) return;
+    navigate(`/coordinator/briefs/${id}`);
+  };
+
+  return (
+    <div id="coordinator-queue" className="coordinator-table-scroll">
+      <table className="coordinator-table" aria-label="Briefs waiting on the coordinator">
+        <thead>
+          <tr>
+            <th scope="col">Brief</th>
+            <th scope="col">Stage</th>
+            <th scope="col">Next action</th>
+            <th scope="col">Updated</th>
+            <th scope="col"><span className="coordinator-visually-hidden">Open</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {briefs.map((brief) => (
+            <tr key={brief.id} onClick={(event) => openRow(event, brief.id)}>
+              <td className="coordinator-cell-brief">
+                <b>{brief.title}</b>
+                <small>
+                  {brief.code || 'Uncoded'} ·{' '}
+                  {brief.category === 'student' ? 'Student project' : 'General innovation'}
+                </small>
+              </td>
+              <td data-label="Stage">
+                <span className="coordinator-stage" data-stage={brief.stage}>
+                  {formatStage(brief.stage)}
+                </span>
+              </td>
+              <td data-label="Next action">{brief.pendingAction}</td>
+              <td data-label="Updated" className="coordinator-cell-date">{formatDate(brief.updatedAt)}</td>
+              <td className="coordinator-cell-action">
+                <Link
+                  className="coordinator-view-button"
+                  to={`/coordinator/briefs/${brief.id}`}
+                  aria-label={`View ${brief.title}`}
+                >
+                  <Eye size={14} aria-hidden="true" />
+                  View
+                </Link>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -246,7 +367,7 @@ function BriefPanel({ token, id, query, unauthorized }) {
             {brief.id} · {brief.category === 'student' ? 'Student project' : 'General innovation'} ·{' '}
             {brief.code || 'Uncoded'}
           </p>
-          <h2>{brief.title}</h2>
+          <h1>{brief.title}</h1>
         </div>
         <span className="stage-pill">{formatStage(brief.stage)}</span>
       </div>
@@ -274,6 +395,8 @@ function BriefPanel({ token, id, query, unauthorized }) {
       <AssignmentForm token={token} id={id} brief={brief} />
 
       <ProgressLine panel={panel} overdue={overdue} />
+
+      {brief.stage === 'IN_REVIEW' && <NextRoundStarter token={token} id={id} />}
 
       <div className="coordinator-section">
         <h3>Reviewer assignments</h3>
@@ -574,6 +697,82 @@ function AssignmentForm({ token, id, brief }) {
         </p>
       )}
     </form>
+  );
+}
+
+function NextRoundStarter({ token, id }) {
+  const panelQuery = useReviewersPanel(token, id);
+  const start = useStartReviewRound(token, id);
+  const [dueDate, setDueDate] = useState(() => {
+    const date = new Date();
+    date.setDate(date.getDate() + 14);
+    return date.toISOString().slice(0, 10);
+  });
+  const [message, setMessage] = useState('');
+
+  const panel = panelQuery.data;
+  if (!panel?.configured || !panel?.quorum?.met) return null;
+
+  function onSubmit() {
+    setMessage('');
+    start
+      .mutateAsync({
+        mode: String(panel.mode ?? 'PARALLEL').toUpperCase(),
+        reviewsNeeded: panel.reviewsNeeded ?? 1,
+        dueDate: dueDate || null,
+        settingsVersion: panel.version,
+      })
+      .then(() => setMessage('Next review round started.'))
+      .catch(() => {
+        // Surfaced through start.error below.
+      });
+  }
+
+  return (
+    <div className="coordinator-section">
+      <h3>Next review round</h3>
+      <p className="live-note">
+        The submitter&apos;s revision has been accepted. Start a new review round so reviewers can
+        assess it.
+      </p>
+      <div className="coordinator-form-actions">
+        <div className="coordinator-field">
+          <label htmlFor="next-round-due">Due date</label>
+          <input
+            id="next-round-due"
+            type="date"
+            min={todayIso()}
+            value={dueDate}
+            onChange={(event) => setDueDate(event.target.value)}
+          />
+        </div>
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={start.isPending}
+          onClick={onSubmit}
+        >
+          {start.isPending ? (
+            <LoaderCircle className="spin" size={15} aria-hidden="true" />
+          ) : (
+            <Workflow size={15} aria-hidden="true" />
+          )}
+          Start next review round
+        </button>
+        {message && (
+          <span className="coordinator-success" role="status">
+            <CheckCircle2 size={14} aria-hidden="true" />
+            {message}
+          </span>
+        )}
+      </div>
+      {start.isError && (
+        <p className="coordinator-error" role="alert">
+          <CircleAlert size={14} aria-hidden="true" />
+          {start.error instanceof Error ? start.error.message : 'Could not start the review round.'}
+        </p>
+      )}
+    </div>
   );
 }
 

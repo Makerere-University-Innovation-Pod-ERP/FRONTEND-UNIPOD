@@ -41,7 +41,13 @@ export async function computeAcceptedRulesVersion(rules) {
   return fingerprint;
 }
 
-export function RulesAcceptance({ rules, value = [], onChange, readOnly = false }) {
+export function RulesAcceptance({
+  rules,
+  value = [],
+  onChange,
+  readOnly = false,
+  acceptanceLabel = 'I have read and accept this rule.',
+}) {
   if (rules.length === 0) {
     return <p className="live-empty">No rules are published for this request yet.</p>;
   }
@@ -53,13 +59,13 @@ export function RulesAcceptance({ rules, value = [], onChange, readOnly = false 
   return (
     <ul className="rules-acceptance-list">
       {rules.map((rule) => (
-        <li key={rule.id} className="rules-acceptance-item">
+        <li key={rule.id} className={`rules-acceptance-item ${rule.mustAccept ? 'is-required' : 'is-reference'}`}>
           <b>{rule.title}</b>
           <p>{rule.body}</p>
           {!readOnly && rule.mustAccept && (
             <label className="management-checkbox">
               <input type="checkbox" checked={value.includes(rule.id)} onChange={(event) => toggle(rule.id, event.target.checked)} />
-              I have read and accept this rule.
+              {acceptanceLabel}
             </label>
           )}
         </li>

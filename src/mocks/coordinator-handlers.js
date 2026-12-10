@@ -38,6 +38,36 @@ const reviewsFor = (brief) =>
     };
   });
 
+// Mirrors GET /cases/{id}/reviewers and the response PUT /cases/{id}/review-settings
+// also returns.
+function reviewersPanelResponse(brief) {
+  const panel = brief.reviewPanel;
+  const completed = panel.assignments.filter((item) => item.decisionStatus !== 'pending').length;
+  return {
+    briefId: brief.id,
+    configured: panel.assignments.length > 0,
+    round: 1,
+    mode: panel.mode,
+    reviewsNeeded: panel.requiredReviews,
+    dueDate: panel.dueDate,
+    version: panel.version ?? 1,
+    quorum: {
+      required: panel.requiredReviews,
+      completed,
+      met: panel.requiredReviews > 0 && completed >= panel.requiredReviews,
+    },
+    reviewers: panel.assignments.map((item) => ({
+      reviewerId: item.reviewerId,
+      department: '',
+      position: item.step,
+      status: item.decisionStatus === 'pending' ? 'ASSIGNED' : 'COMPLETED',
+      assignedBy: 'Sarah Kintu',
+      decision: null,
+      submittedAt: null,
+    })),
+  };
+}
+
 export const coordinatorMockUsers = {
   'coordinator@unipod.test': {
     subject: 'Sarah Kintu',
@@ -114,10 +144,95 @@ export const coordinatorHandlers = [
       dueDate,
       assignments,
     };
-    if (brief.stage === 'IN_FACT_FINDING') brief.stage = 'IN_REVIEW';
+    if (brief.stage === 'FORWARDED') brief.stage = 'IN_REVIEW';
     brief.updatedAt = assignedAt;
 
     return HttpResponse.json(brief);
+  }),
+
+  /** Actionable refinement queue used by the coordinator improvements page. */
+  http.get(`${API_BASE_URL}/queues/refinement`, ({ request }) => {
+    const url = new URL(request.url);
+    const page = Number(url.searchParams.get('page') ?? 0);
+    const size = Number(url.searchParams.get('size') ?? 25);
+    const today = new Date().toISOString().slice(0, 10);
+    const rows = Object.values(coordinatorBriefs)
+      .filter((brief) => brief.stage === 'IMPROVEMENT_REQUESTED' || brief.stage === 'RESUBMITTED')
+      .map((brief) => {
+        const hasRequest = Boolean(brief.refinement);
+        const ready = brief.stage === 'RESUBMITTED';
+        return {
+          briefId: brief.id,
+          trackingReference: brief.code,
+          title: brief.title,
+          briefType: String(brief.category ?? 'general').toUpperCase(),
+          stage: brief.stage,
+          cycle: hasRequest ? 1 : null,
+          source: hasRequest ? 'REVIEW' : null,
+          dueDate: brief.refinement?.dueDate ?? null,
+          state: ready ? 'READY_TO_ACCEPT' : hasRequest ? 'WAITING_FOR_SUBMITTER' : 'NEEDS_REQUEST',
+          overdue: Boolean(brief.refinement?.dueDate) && brief.refinement.dueDate < today,
+          requestedChanges: (brief.refinement?.changes ?? []).map((text, index) => ({
+            position: index + 1,
+            text,
+          })),
+          versionsSoFar: brief.versions,
+          latestRevisionId: ready ? brief.versions : null,
+        };
+      })
+      .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
+    const start = page * size;
+    return HttpResponse.json({
+      rows: {
+        items: rows.slice(start, start + size),
+        page,
+        size,
+        totalElements: rows.length,
+        totalPages: Math.max(1, Math.ceil(rows.length / size)),
+      },
+      waitingForSubmitter: rows.filter((row) => row.state === 'WAITING_FOR_SUBMITTER').length,
+      overdue: rows.filter((row) => row.overdue).length,
+      readyToAccept: rows.filter((row) => row.state === 'READY_TO_ACCEPT').length,
+      needsRequest: rows.filter((row) => row.state === 'NEEDS_REQUEST').length,
+    });
+  }),
+
+  // Accepting a revision is just the generic case transition to IN_REVIEW —
+  // there's no dedicated "accept" endpoint. That POST /cases/:id/transitions
+  // route is registered once, generically, in handlers.js (it mirrors the
+  // stage onto this fixture too), not here, so it isn't shadowed by it.
+
+  http.get(`${API_BASE_URL}/cases/:id/reviewers`, ({ params }) => {
+    const brief = coordinatorBriefs[params.id];
+    if (!brief) return new HttpResponse(null, { status: 404 });
+    return HttpResponse.json(reviewersPanelResponse(brief));
+  }),
+
+  // PUT /cases/{id}/review-settings is the real backend endpoint — it
+  // replaces this mock's old fictional POST /cases/:id/review-rounds.
+  http.put(`${API_BASE_URL}/cases/:id/review-settings`, async ({ params, request }) => {
+    const brief = coordinatorBriefs[params.id];
+    if (!brief) return new HttpResponse(null, { status: 404 });
+    if (brief.stage !== 'IN_REVIEW') {
+      return HttpResponse.json(
+        { detail: 'Review settings can only be saved while the brief is in review.' },
+        { status: 409 },
+      );
+    }
+    const body = await request.json().catch(() => ({}));
+    const currentVersion = brief.reviewPanel.version ?? 1;
+    if (body.version !== currentVersion) {
+      return HttpResponse.json({ detail: 'These review settings changed. Reload and try again.' }, { status: 409 });
+    }
+    brief.reviewPanel = {
+      mode: body.mode ?? brief.reviewPanel.mode,
+      requiredReviews: body.reviewsNeeded ?? brief.reviewPanel.requiredReviews,
+      completedReviews: 0,
+      dueDate: body.dueDate ?? null,
+      version: currentVersion + 1,
+      assignments: [],
+    };
+    return HttpResponse.json(reviewersPanelResponse(brief));
   }),
 
   /**

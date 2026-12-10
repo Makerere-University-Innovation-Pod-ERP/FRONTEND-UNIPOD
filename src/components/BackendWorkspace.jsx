@@ -1,9 +1,9 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  ArrowLeftRight, Bell, Boxes, CalendarDays, ChevronDown,
+  ArrowLeftRight, Bell, Boxes, Building2, CalendarDays, ChevronDown,
   ClipboardList, Cog, FileText, GraduationCap, Grid2x2, Handshake, LayoutDashboard, LayoutGrid, Lightbulb,
   History, List, LogOut, ChevronLeft, ChevronRight, Moon, Plus, Receipt, Search, Settings2, ShieldCheck, Sun, TriangleAlert, Upload, Users, Video,
-  Workflow, X,
+  Workflow, X, CornerDownLeft,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -12,8 +12,8 @@ import { stageCount, TEXTILE_MODE_PIPELINE_LINKS, TEXTILE_MODE_WORKSPACE_LINKS }
 import { API_ACTION_SUCCESS_EVENT } from '@/services/api-client';
 import { ApiError, backendApi } from '@/services/backend-api';
 import { canCreateSubmission, displayRole, SUBMISSION_INTAKE_ROLES } from '@/lib/auth';
+import { buildPageIndex, searchPages } from '@/lib/pageSearch';
 import {
-  isFactFindingOfficer,
   isFinanceOfficer,
   isMultimediaOfficer,
   isReceptionist,
@@ -24,6 +24,7 @@ import {
   isCncDomainOwner,
 } from '@/lib/permissions';
 import { useTheme } from '@/hooks/useTheme';
+import { accountFullName, useMe } from '@/hooks/useMe';
 import { Toaster } from '@/components/ui/sonner';
 import {
   notificationKeys,
@@ -55,6 +56,7 @@ function buildTelecomsNavigation(roles) {
     { label: 'New Request', href: '/telecoms/requests/new', icon: Upload },
     { label: 'Review & Quote', href: '/telecoms/review', icon: ClipboardList },
     { label: 'Request Board', href: '/telecoms/board', icon: LayoutGrid },
+    { label: 'Forwarded Briefs', href: '/telecoms/board#forwarded-briefs', icon: FileText },
     { label: 'Requests', href: '/telecoms/requests', icon: FileText },
     { label: 'Lab Booking', href: '/telecoms/lab-booking', icon: CalendarDays },
     { label: 'Equipment Register', href: '/telecoms/equipment', icon: List },
@@ -86,7 +88,8 @@ const NAV_DESCRIPTIONS = {
   'All Submissions': 'Review submissions received across the workspace.',
   'Student Projects': 'Browse and review student project submissions.',
   'General Innovations': 'Browse and review general innovation submissions.',
-  Settings: 'Manage workspace accounts, roles, and configuration.',
+  'Department Management': 'View, add, and update departments.',
+  Settings: 'Manage system roles, permissions, and sector routing.',
   'Department Rules': 'Review the rules used by departments.',
   'My Submissions': 'Track your submissions and their progress.',
   'Service Requests': 'Review requests and responses for your submissions.',
@@ -96,7 +99,6 @@ const NAV_DESCRIPTIONS = {
   'Reception Home': 'Open reception tools and intake shortcuts.',
   'Missing Documents': 'Follow up on submissions that need documents.',
   'Walk-in Submission': 'Register a submission on behalf of a visitor.',
-  'Fact-Finding': 'Investigate cases and record findings.',
   'Department Queue': 'Review cases awaiting a department response.',
   Reviews: 'Review assigned submissions and record decisions.',
   'Routing & IP': 'Route submissions to the right team and manage intellectual property review.',
@@ -130,11 +132,13 @@ const NAV_DESCRIPTIONS = {
   'New Request': 'Create a telecoms service request.',
   'Review & Quote': 'Review a telecoms request and prepare a quote.',
   'Request Board': 'Track telecoms requests by stage.',
+  'Forwarded Briefs': 'Open briefs routed to the Telecoms department by Reception.',
   'Lab Booking': 'Reserve a telecoms lab session.',
   'Bootcamps & Training': 'Browse telecoms bootcamps and training sessions.',
   'Equipment Lending': 'Manage equipment loans and returns.',
   'Stock Inventory': 'View telecoms stock levels.',
   'Price Lists & Invoices': 'Manage service prices and customer invoices.',
+  'Payment Verification': 'Verify client payments and release official receipts.',
   'Partners & MOUs': 'Manage partner records and agreements.',
 };
 
@@ -161,8 +165,10 @@ export function BackendWorkspace({
   const [searchLoading, setSearchLoading] = useState(false);
   const [hoverTooltip, setHoverTooltip] = useState(null);
   const { theme, toggleTheme } = useTheme();
+  const { data: me } = useMe(session.accessToken);
 
-  const name = session.email || session.subject;
+  const name = accountFullName(me)
+    || (session.subject && !session.subject.includes('@') ? session.subject : 'Signed-in user');
   const role = session.roles[0] ? displayRole(session.roles[0]) : 'Authenticated user';
   const isAdministrator = session.roles.includes('ROLE_ADMINISTRATOR');
   const isSubmitter = session.roles.includes('ROLE_SUBMITTER');
@@ -204,7 +210,6 @@ export function BackendWorkspace({
 
   const stageCounts = dashboard?.byStage ?? {};
   const receptionBadge = stageCounts.SUBMITTED ?? 3;
-  const factFindingBadge = stageCounts.IN_FACT_FINDING ?? 2;
   const reviewBadge = stageCounts.IN_REVIEW ?? 1;
 
   const textileLinks = buildTextileNavigation(session.roles);
@@ -223,6 +228,7 @@ export function BackendWorkspace({
         { label: 'New Request', href: '/telecoms/requests/new', icon: Upload },
         { label: 'Review & Quote', href: '/telecoms/review', icon: ClipboardList },
         { label: 'Request Board', href: '/telecoms/board', icon: LayoutGrid },
+        { label: 'Forwarded Briefs', href: '/telecoms/board#forwarded-briefs', icon: FileText },
       ],
     },
     {
@@ -250,7 +256,7 @@ export function BackendWorkspace({
         { key: 'BRIEFS', label: 'My Submissions', href: '/my-submissions', icon: Boxes },
         { key: 'SERVICE_REQUESTS', label: 'Service Requests', href: '/my-submissions/service-requests', icon: ClipboardList },
         { key: 'INVOICES', label: 'Invoices and Payments', href: '/my-submissions/invoices', icon: Receipt },
-        { key: 'BOOKINGS', label: 'Bookings', href: '/my-submissions/bookings', icon: CalendarDays },
+        { key: 'TRAINING_MENTORSHIP', label: 'Training & Mentorship', href: '/my-submissions/training-mentorship', icon: GraduationCap },
       ].filter((item) => isSubmitterModuleAvailable(item.key)),
     }] : []),
     ...(isAdministrator ? [{
@@ -261,7 +267,9 @@ export function BackendWorkspace({
         { label: 'All Submissions', href: '/submissions', icon: Boxes },
         { label: 'Student Projects', href: '/submissions/student', icon: GraduationCap },
         { label: 'General Innovations', href: '/submissions/general', icon: Lightbulb },
+        { label: 'Studio Bookings', href: '/multimedia/podcast', icon: CalendarDays },
         { label: 'User Management', href: '/user-management', icon: Users },
+        { label: 'Department Management', href: '/department-management', icon: Building2 },
         { label: 'Settings', href: '/management', icon: Settings2 },
         { label: 'Audit Log', href: '/audit-log', icon: History },
         { label: 'Department Rules', href: '/rules/manager', icon: FileText },
@@ -278,10 +286,6 @@ export function BackendWorkspace({
           { label: 'Missing Documents', href: '/reception/missing-documents', icon: FileText },
           { label: 'Walk-in Submission', href: '/reception/walk-in', icon: Plus },
         ] : []),
-        ...(isFactFindingOfficer(session.roles) ? [
-          { label: 'Fact-Finding', href: '/fact-finding/queue', icon: ClipboardList, badge: factFindingBadge },
-          { label: 'Department Queue', href: '/fact-finding/department', icon: ClipboardList },
-        ] : []),
         ...(canReview ? [{ label: 'Reviews', href: '/reviewer/workspace', icon: Users, badge: reviewBadge }] : []),
         ...(isInnovationCoordinator(session.roles) ? [
           { label: 'Coordinator Briefs', href: '/coordinator', icon: Workflow },
@@ -297,7 +301,6 @@ export function BackendWorkspace({
         { label: 'Students Followed Up', href: '/multimedia/mentorship', icon: Users },
         { label: 'Book a Podcast Slot', href: '/multimedia/podcast', icon: CalendarDays },
         { label: 'Equipment Register', href: '/multimedia/equipment', icon: List },
-        { label: 'Take Equipment Out', href: '/multimedia/equipment/lending', icon: ArrowLeftRight },
         { label: 'Event Contracts', href: '/multimedia/contracts', icon: Handshake },
       ],
     }] : []),
@@ -325,6 +328,7 @@ export function BackendWorkspace({
       heading: 'FINANCE & PARTNERS',
       items: [
         { label: 'Price Lists & Invoices', href: '/finance/invoices', icon: Receipt },
+        { label: 'Payment Verification', href: '/finance/payments', icon: ShieldCheck },
         { label: 'Partners & MOUs', href: '/partners', icon: Handshake },
       ],
     }] : []),
@@ -346,6 +350,9 @@ export function BackendWorkspace({
   const allNavItems = textileOnly
     ? textileNavSections.flatMap((s) => s.links)
     : navGroups.flatMap((group) => group.items);
+
+  const pageIndex = buildPageIndex(allNavItems, session.roles);
+  const pageResults = searchPages(pageIndex, searchQuery);
 
   const showQuickNavMore = allNavItems.length > 4;
   const quickNavItems = (() => {
@@ -631,7 +638,7 @@ export function BackendWorkspace({
           <div className="live-breadcrumb">
             <span>{isTelecoms ? 'Telecoms Operations' : 'Workspace'}</span>
             <i style={{ fontStyle: 'normal', margin: '0 8px', color: '#64748b' }}>›</i>
-            <b>{allNavItems.find((item) => isActiveLink(item.href, location))?.label ?? (location === '/notifications' ? 'Notifications' : location.includes('/telecoms/requests/new') ? 'New request' : location.includes('/telecoms/requests') ? 'Requests' : location.includes('/telecoms/review') ? 'Review & Quote' : location.includes('/telecoms/board') ? 'Request Board' : location.includes('/telecoms/lab-booking') ? 'Lab Booking' : location.includes('/telecoms/equipment/lending') ? 'Equipment Lending' : location.includes('/telecoms/equipment') ? 'Equipment Register' : location.includes('/telecoms/bootcamps') ? 'Bootcamp Sessions' : location.includes('/telecoms/stock/movements') ? 'Add / Use Stock' : location.includes('/telecoms/stock') ? 'Stock Inventory' : location.includes('/overview') || location === '/' ? 'Overview' : location.includes('/training') ? 'Training & Mentorship' : location.includes('/media') ? 'Media Services' : location.includes('/partners') ? 'Partners & MOUs' : location.includes('/new') ? (isSubmitter ? 'Submit an idea' : 'Register submission') : location.includes('/fact-finding/cases/') ? 'Fact-finding case file' : location.includes('/submissions/') ? 'Case file' : 'Innovation Hub')}</b>
+            <b>{allNavItems.find((item) => isActiveLink(item.href, location))?.label ?? (location === '/notifications' ? 'Notifications' : location.includes('/telecoms/requests/new') ? 'New request' : location.includes('/telecoms/requests') ? 'Requests' : location.includes('/telecoms/review') ? 'Review & Quote' : location.includes('/telecoms/board') ? 'Request Board' : location.includes('/telecoms/lab-booking') ? 'Lab Booking' : location.includes('/telecoms/equipment/lending') ? 'Equipment Lending' : location.includes('/telecoms/equipment') ? 'Equipment Register' : location.includes('/telecoms/bootcamps') ? 'Bootcamp Sessions' : location.includes('/telecoms/stock/movements') ? 'Add / Use Stock' : location.includes('/telecoms/stock') ? 'Stock Inventory' : location.includes('/overview') || location === '/' ? 'Overview' : location.includes('/training') ? 'Training & Mentorship' : location.includes('/media') ? 'Media Services' : location.includes('/partners') ? 'Partners & MOUs' : location.includes('/new') ? (isSubmitter ? 'Submit an idea' : 'Register submission') : location.includes('/submissions/') ? 'Case file' : 'Innovation Hub')}</b>
           </div>
           <div className="live-top-actions">
             <button
@@ -691,6 +698,7 @@ export function BackendWorkspace({
                 to="/submissions/new"
                 className="top-register"
                 data-testid="link-register-top"
+                aria-label={isSubmitter ? 'Submit an idea' : 'Register submission'}
                 {...tooltipEvents((event) => showActionTooltip(
                   event,
                   isSubmitter ? 'Submit an idea' : 'Register submission',
@@ -698,7 +706,7 @@ export function BackendWorkspace({
                 ))}
               >
                 <span>{isSubmitter ? 'Submit an idea' : 'Register submission'}</span>
-                <span className="register-plus">+</span>
+                <span className="register-plus" aria-hidden="true">+</span>
               </Link>
             )}
           </div>
@@ -735,16 +743,39 @@ export function BackendWorkspace({
                 setSearchError('');
                 setSearchLoading(false);
               }}
-              placeholder="Search by exact case code or title…"
+              placeholder="Search cases or pages, e.g. add partner…"
               aria-label="Search cases"
               autoFocus
             />
             <button className="icon-button" onClick={() => { setSearchOpen(false); setSearchQuery(''); }} aria-label="Close search"><X size={15} /></button>
           </div>
           <div className="case-search-results" aria-live="polite">
+            {pageResults.length > 0 && (
+              <>
+                <p className="case-search-heading">Pages</p>
+                {pageResults.map((page) => (
+                  <button
+                    className="case-search-result case-search-page"
+                    key={page.href}
+                    onClick={() => {
+                      setSearchOpen(false);
+                      setSearchQuery('');
+                      navigate(page.href);
+                    }}
+                  >
+                    <span className="global-search-result">
+                      <b>{page.label}</b>
+                      {page.description && <small>{page.description}</small>}
+                    </span>
+                    <CornerDownLeft size={14} aria-hidden="true" />
+                  </button>
+                ))}
+              </>
+            )}
+            {searchResults.length > 0 && <p className="case-search-heading">Cases</p>}
             {searchLoading && <LoadingSkeleton label="Searching cases…" variant="compact" />}
             {searchQuery.trim().length >= 2 && searchError && <p className="global-search-message api-error-text" role="alert">{searchError}</p>}
-            {searchQuery.trim().length >= 2 && !searchLoading && !searchError && searchResults.length === 0 && <p className="global-search-message">No matching cases.</p>}
+            {searchQuery.trim().length >= 2 && !searchLoading && !searchError && searchResults.length === 0 && <p className="global-search-message">{pageResults.length > 0 ? 'No matching cases.' : 'No matching cases or pages.'}</p>}
             {searchResults.map((item) => (
               <button
                 className="case-search-result"
@@ -758,7 +789,7 @@ export function BackendWorkspace({
                 <span className="global-search-result"><b>{item.title}</b><small>{item.code || 'Draft'} · {item.category === 'student' ? 'Student project' : 'General innovation'} · {item.stage.replaceAll('_', ' ')}</small></span>
               </button>
             ))}
-            {searchQuery.trim().length < 2 && <p className="global-search-message">Enter at least 2 characters to search case codes or titles.</p>}
+            {searchQuery.trim().length < 2 && <p className="global-search-message">Enter at least 2 characters to search case codes, titles or pages.</p>}
           </div>
         </section>
       </div>}

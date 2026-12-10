@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError, backendApi } from '@/services/backend-api';
+import { InformationReplyForm } from '@/components/InformationReplyForm';
 import {
   answerInformationRequest,
   BRIEF_TYPE_LABELS,
@@ -22,19 +23,21 @@ import {
   inferBriefType,
 } from '@/lib/brief';
 import { formatDate, formatStage } from '@/lib/presentation';
+import './SubmitterBriefPage.css';
 
 // A coarse, 5-milestone view of the real 14-stage model (src/lib/case-status.js)
 // — not every real stage gets its own slot; a stage with no slot of its own
 // resolves to the nearest milestone still ahead of it. See STEPPER_FALLBACK in
 // src/mocks/fixtures/submissions.js for the mock case file's own version of
 // the same idea.
-const STAGES = ['DRAFT', 'SUBMITTED', 'IN_FACT_FINDING', 'IN_REVIEW', 'COMPLETED'];
+const STAGES = ['DRAFT', 'SUBMITTED', 'FORWARDED', 'IN_REVIEW', 'COMPLETED'];
 
 function stageIndex(stage) {
   if (STAGES.includes(stage)) return STAGES.indexOf(stage);
   if (stage === 'AWAITING_INFORMATION') return STAGES.indexOf('SUBMITTED');
-  if (stage === 'FORWARDED' || stage === 'RESUBMITTED') return STAGES.indexOf('IN_FACT_FINDING');
-  if (stage === 'READY_FOR_REVIEW' || stage === 'IMPROVEMENT_REQUESTED') return STAGES.indexOf('IN_REVIEW');
+  // Legacy briefs recorded before the fact-finding step was removed.
+  if (stage === 'IN_FACT_FINDING') return STAGES.indexOf('FORWARDED');
+  if (stage === 'READY_FOR_REVIEW' || stage === 'RESUBMITTED' || stage === 'IMPROVEMENT_REQUESTED') return STAGES.indexOf('IN_REVIEW');
   if (['CONFIRMED_AS_PROJECT', 'AWAITING_PAYMENT', 'IN_PROGRESS', 'CLOSED'].includes(stage)) {
     return STAGES.indexOf('COMPLETED');
   }
@@ -44,7 +47,8 @@ function stageIndex(stage) {
 function stageLabel(stage) {
   if (stage === 'DRAFT') return 'Draft';
   if (stage === 'SUBMITTED' || stage === 'AWAITING_INFORMATION') return 'Received';
-  if (stage === 'FORWARDED' || stage === 'IN_FACT_FINDING' || stage === 'RESUBMITTED') return 'Fact-finding';
+  if (stage === 'FORWARDED' || stage === 'IN_FACT_FINDING') return 'With department';
+  if (stage === 'RESUBMITTED') return 'Resubmitted';
   if (stage === 'READY_FOR_REVIEW' || stage === 'IN_REVIEW' || stage === 'IMPROVEMENT_REQUESTED') return 'Under review';
   if (stage === 'COMPLETED' || stage === 'CONFIRMED_AS_PROJECT' || stage === 'AWAITING_PAYMENT' || stage === 'IN_PROGRESS') {
     return 'Decision';
@@ -60,6 +64,7 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
   const [backendDocuments, setBackendDocuments] = useState([]);
   const [loading, setLoading] = useState(() => Boolean(id) && !id.startsWith('local-'));
   const [error, setError] = useState('');
+  const [replyNotice, setReplyNotice] = useState('');
   const localOnly = id.startsWith('local-') || Boolean(brief?.localOnly);
 
   const load = useCallback(async (signal) => {
@@ -82,6 +87,7 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
         category: submission.category,
         purpose: submission.purpose,
         problemAddressed: submission.problemAddressed,
+        informationRequestedNote: submission.informationRequestedNote ?? null,
         departmentName: submission.responsibleSectorName ?? getBrief(id)?.departmentName ?? null,
         studentNumber: submission.studentNumber,
         programme: submission.programme,
@@ -108,6 +114,7 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
             category: found.category,
             purpose: found.purpose,
             problemAddressed: found.problemAddressed,
+            informationRequestedNote: found.informationRequestedNote ?? null,
             departmentName: getBrief(id)?.departmentName ?? null,
             studentNumber: found.studentNumber,
             programme: found.programme,
@@ -140,6 +147,17 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
     setBrief(getBrief(id));
   }
 
+  function informationReplySent(updated) {
+    setCurrent((previous) => previous ? {
+      ...previous,
+      stage: updated.stage,
+      informationRequestedNote: updated.informationRequestedNote ?? null,
+      updatedAt: updated.updatedAt,
+    } : previous);
+    setReplyNotice('Your reply was sent to reception. Your brief is back in the queue.');
+    void load();
+  }
+
   if (loading && !current && !brief) {
     return <div className="live-loading"><LoaderCircle className="spin" size={22} />Loading your brief…</div>;
   }
@@ -159,7 +177,7 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
   const answeredRequests = brief?.infoRequests.filter((request) => request.status === 'ANSWERED') ?? [];
 
   return (
-    <div className="live-page page-enter">
+    <div className="live-page page-enter submitter-brief-page">
       <Link to="/my-submissions" className="back-link"><ArrowLeft size={15} />Back to my submissions</Link>
 
       <div className="live-page-heading detail-heading">
@@ -195,7 +213,7 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
             const state = index < currentIndex ? 'complete' : index === currentIndex ? 'current' : 'upcoming';
             return <li key={item} className={`step-${state}`}>
               <span>{state === 'complete' ? <Check size={12} /> : `0${index + 1}`}</span>
-              <b>{stageLabel(item)}</b>
+              <b>{stage === 'RESUBMITTED' && item === 'IN_REVIEW' ? 'Awaiting coordinator' : stageLabel(item)}</b>
             </li>;
           })}
         </ol>
@@ -209,6 +227,35 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
         <MessageSquare size={16} />
         <span><b>Action needed.</b> UniPod staff asked for more information. Answer the request below so the case can continue.</span>
       </div>}
+
+      {!localOnly && (stage === 'AWAITING_INFORMATION' || replyNotice) && (
+        <section className="live-panel submitter-information-reply" aria-labelledby="submitter-information-reply-title">
+          <div className="live-panel-heading">
+            <div>
+              <p className="eyebrow">ACTION NEEDED</p>
+              <h2 id="submitter-information-reply-title">Reply to this information request</h2>
+            </div>
+            <span className="submitter-information-reply-status">
+              {replyNotice ? <Check size={14} /> : <MessageSquare size={14} />}
+              {replyNotice ? 'Reply sent' : 'Awaiting your reply'}
+            </span>
+          </div>
+          {!replyNotice && <div className="submitter-information-request">
+            <span className="submitter-information-request-label">WHAT THE TEAM NEEDS</span>
+            <p>{current?.informationRequestedNote || 'The receiving team has requested more information so your brief can continue.'}</p>
+          </div>}
+          {replyNotice ? (
+            <p className="submitter-information-reply-success" role="status">{replyNotice}</p>
+          ) : (
+            <InformationReplyForm
+              token={session.accessToken}
+              submissionId={id}
+              onUnauthorized={onUnauthorized}
+              onSent={informationReplySent}
+            />
+          )}
+        </section>
+      )}
 
       <div className="detail-grid">
         <section className="live-panel case-summary">
@@ -258,7 +305,7 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
             </ul>}
           </section>
 
-          <section className="live-panel">
+          {localOnly && <section className="live-panel">
             <div className="live-panel-heading"><div><p className="eyebrow">INFORMATION REQUESTS</p><h2>Requests for more information</h2></div></div>
             {!brief?.infoRequests.length && <p className="live-empty">No requests for more information yet.</p>}
             {openRequests.map((request) => <InformationRequestCard
@@ -281,7 +328,7 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
               Replies are saved in this browser until the backend supports a submitter reply thread. Staff can read the
               local record on this device.
             </p>
-          </section>
+          </section>}
 
           <section className="live-panel">
             <div className="live-panel-heading"><div><p className="eyebrow">NEXT STEP</p><h2>Keep the case moving</h2></div></div>
@@ -291,6 +338,8 @@ export function SubmitterBriefPage({ session, onUnauthorized }) {
                 ? 'Ask reception to register this brief. Once it is a backend case, progress and information requests appear here.'
                 : openRequests.length
                   ? 'Answer the open request above. The receiving officer will see your reply in the local record.'
+                  : stage === 'RESUBMITTED'
+                    ? 'Your resubmitted brief is waiting for the Innovation Coordinator to review it. No action is needed until you receive an update.'
                   : 'No action is needed right now. Reception and the receiving department will contact you if anything else is required.'}</p>
             </div>
             <Link className="btn btn-outline" to="/submissions/new"><FileText size={14} />Submit another brief<ArrowRight size={14} /></Link>

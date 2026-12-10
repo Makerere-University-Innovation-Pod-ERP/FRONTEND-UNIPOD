@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { telecomsApi } from '@/services/telecoms';
 import { backendApi } from '@/services/backend-api';
+import { ApiError } from '@/services/api-client';
 import { useRules } from '@/hooks/useRules';
 
 // Matches every alias the backend's DepartmentSectorNames accepts for this
@@ -10,6 +11,7 @@ const TELECOMS_SECTOR_NAME = /telecom/i;
 export const telecomsKeys = {
   all: ['telecoms'],
   requests: (token) => ['telecoms', 'requests', token],
+  forwardedBriefs: (token, page) => ['telecoms', 'forwarded-briefs', token, page],
   request: (token, id) => ['telecoms', 'request', token, id],
   priceList: (token) => ['telecoms', 'price-list', token],
   stock: (token) => ['telecoms', 'stock', token],
@@ -24,6 +26,18 @@ export function useTelecomsRequests(token) {
   return useQuery({
     queryKey: telecomsKeys.requests(token),
     queryFn: ({ signal }) => telecomsApi.requests(token, signal),
+    enabled: Boolean(token),
+  });
+}
+
+export function useTelecomsForwardedBriefs(token, page = 0) {
+  return useQuery({
+    queryKey: telecomsKeys.forwardedBriefs(token, page),
+    queryFn: ({ signal }) => backendApi.submissions(
+      token,
+      { stage: 'FORWARDED', page, size: 25 },
+      signal,
+    ),
     enabled: Boolean(token),
   });
 }
@@ -247,7 +261,8 @@ export function useCreateBootcampSession(token) {
 export function useEnrollBootcamp(token) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ sessionId, participant }) => telecomsApi.enrollBootcamp(token, sessionId, participant),
+    mutationFn: ({ sessionId, participant, acceptedRulesVersion }) =>
+      telecomsApi.enrollBootcamp(token, sessionId, participant, acceptedRulesVersion),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: telecomsKeys.bootcamps(token) });
     },
@@ -278,11 +293,17 @@ export function usePublishedTelecomsRules(token) {
     queryFn: ({ signal }) => backendApi.sectors(token, signal),
     enabled: Boolean(token),
     staleTime: 5 * 60_000,
+    retry: (failureCount, error) =>
+      !(error instanceof ApiError && [401, 403].includes(error.status)) && failureCount < 2,
   });
   const sectorList = Array.isArray(sectors.data) ? sectors.data : sectors.data?.items ?? [];
   const telecomsSectorIds = sectorList.filter((sector) => TELECOMS_SECTOR_NAME.test(sector.name ?? '')).map((sector) => sector.id);
   const published = (rules.data ?? []).filter(
     (rule) => rule.published && rule.scope === 'SECTOR' && telecomsSectorIds.includes(rule.scopeId),
   );
-  return { isLoading: rules.isLoading || sectors.isLoading, rules: published };
+  return {
+    isLoading: rules.isLoading || sectors.isLoading,
+    error: rules.error || sectors.error,
+    rules: published,
+  };
 }

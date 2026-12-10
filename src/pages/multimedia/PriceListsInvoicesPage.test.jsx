@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
@@ -25,7 +25,56 @@ function renderPage(route = '/finance/invoices') {
   );
 }
 
+beforeEach(() => {
+  window.localStorage.setItem('finance-invoices-guide-dismissed', 'true');
+});
+
 describe('PriceListsInvoicesPage', () => {
+  it('shows the shared finance hero and a first-visit invoice walkthrough', async () => {
+    const user = userEvent.setup();
+    window.localStorage.removeItem('finance-invoices-guide-dismissed');
+
+    renderPage();
+
+    expect(await screen.findByRole('heading', { name: 'Price Lists & Invoices' })).toBeInTheDocument();
+    expect(screen.getByText('FINANCE · BILLING & RECEIPTS')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'How to use this page' }))
+      .toHaveClass('invoices-hero-guide-trigger');
+    expect(await screen.findByRole('heading', { name: 'Refresh data or open this guide' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('heading', { name: 'Read the finance snapshot' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('heading', { name: 'Check authorised service rates' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('heading', { name: 'Review payments and issue receipts' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Finish' }));
+
+    expect(window.localStorage.getItem('finance-invoices-guide-dismissed')).toBe('true');
+    await user.click(screen.getByRole('button', { name: 'How to use this page' }));
+    expect(await screen.findByRole('heading', { name: 'Refresh data or open this guide' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Close invoices guide' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('keeps guide focus on the active control when the spotlight is repositioned', async () => {
+    const user = userEvent.setup();
+    window.localStorage.removeItem('finance-invoices-guide-dismissed');
+
+    renderPage();
+
+    expect(await screen.findByRole('heading', { name: 'Refresh data or open this guide' })).toBeInTheDocument();
+    expect(await screen.findByText('INVOICES GUIDE · 1 OF 4')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    const backButton = screen.getByRole('button', { name: /back/i });
+    backButton.focus();
+
+    fireEvent.resize(window);
+    fireEvent.scroll(document);
+
+    expect(backButton).toHaveFocus();
+  });
+
   it('shows backend load failures with a retry instead of a blank finance screen', async () => {
     server.use(
       http.get(`${API_BASE_URL}/finance/summary`, () =>
@@ -37,6 +86,7 @@ describe('PriceListsInvoicesPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Finance service unavailable.');
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.getByText('Invoice totals unavailable')).toBeInTheDocument();
     expect(screen.queryByText('No authorised price list is currently published.')).not.toBeInTheDocument();
   });
 
@@ -55,10 +105,10 @@ describe('PriceListsInvoicesPage', () => {
   it('renders page eyebrow, title, and subtitle matching the design', async () => {
     renderPage();
 
-    expect(await screen.findByText('FINANCE')).toBeInTheDocument();
+    expect(await screen.findByText('FINANCE · BILLING & RECEIPTS')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: /price lists & invoices/i })).toBeInTheDocument();
     expect(
-      screen.getByText(/invoice status, payment verification and collected income\./i),
+      screen.getByText(/authorised service charges, verification queue and receipts\./i),
     ).toBeInTheDocument();
   });
 
@@ -85,6 +135,27 @@ describe('PriceListsInvoicesPage', () => {
     expect(priceList.getByText('Facility booking — half day')).toBeInTheDocument();
     expect(priceList.getByText('UGX 40,000')).toBeInTheDocument();
     expect(screen.queryByText('No authorised price list is currently published.')).not.toBeInTheDocument();
+  });
+
+  it('opens accessible rate details when a price-list service is selected', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const rateButton = await screen.findByRole('button', {
+      name: /view details for Facility booking — half day/i,
+    });
+    await user.click(rateButton);
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Facility booking — half day',
+    });
+    expect(within(dialog).getByText('UGX 40,000')).toBeInTheDocument();
+    expect(within(dialog).getByText('per session')).toBeInTheDocument();
+    expect(within(dialog).getByText('No additional service details are available for this rate.')).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Facility booking — half day' })).not.toBeInTheDocument();
+    expect(rateButton).toHaveFocus();
   });
 
   it('renders the invoices returned by the finance API', async () => {
@@ -184,6 +255,68 @@ describe('PriceListsInvoicesPage', () => {
     await user.click(rejectButton);
 
     expect(await screen.findByText(/previous proof rejected: the uploaded proof does not show the invoice amount/i)).toBeInTheDocument();
+  });
+
+  it('publishes a new authorised rate from the finance price list', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: /add rate/i }));
+    const form = screen.getByRole('button', { name: /publish rate/i }).closest('form');
+    await user.selectOptions(within(form).getByLabelText(/department/i), 'd1a7c6f0-0000-4000-8000-000000000001');
+    await user.type(within(form).getByLabelText(/^service/i), 'Studio lighting hire');
+    await user.type(within(form).getByLabelText(/price \(ugx\)/i), '50000');
+    await user.click(within(form).getByRole('button', { name: /publish rate/i }));
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: /publish rate/i })).not.toBeInTheDocument());
+  });
+
+  it('lists the most recently published rate first', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: /add rate/i }));
+    const form = screen.getByRole('button', { name: /publish rate/i }).closest('form');
+    await user.selectOptions(within(form).getByLabelText(/department/i), 'd1a7c6f0-0000-4000-8000-000000000001');
+    await user.type(within(form).getByLabelText(/^service/i), 'Newest rate');
+    await user.type(within(form).getByLabelText(/price \(ugx\)/i), '12000');
+    await user.click(within(form).getByRole('button', { name: /publish rate/i }));
+
+    await waitFor(() => {
+      const rows = document.querySelectorAll('.rates-row');
+      expect(rows[0]).toHaveTextContent('Newest rate');
+    });
+  });
+
+  it('edits an authorised rate and shows the change', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: /view details for Facility booking — half day/i }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Facility booking — half day' }))
+      .getByRole('button', { name: /edit rate/i }));
+    const form = screen.getByRole('button', { name: /save changes/i }).closest('form');
+    const price = within(form).getByLabelText(/price \(ugx\)/i);
+    await user.clear(price);
+    await user.type(price, '45000');
+    await user.click(within(form).getByRole('button', { name: /save changes/i }));
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: /save changes/i })).not.toBeInTheDocument());
+    expect(await screen.findByRole('button', { name: /view details for Facility booking — half day, UGX 45,000/i })).toBeInTheDocument();
+  });
+
+  it('retires an authorised rate and closes its details', async () => {
+    const user = userEvent.setup();
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: /view details for Facility booking — half day/i }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Facility booking — half day' }))
+      .getByRole('button', { name: /retire rate/i }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Facility booking — half day' })).not.toBeInTheDocument());
+    expect(confirmSpy).toHaveBeenCalled();
+    confirmSpy.mockRestore();
   });
 });
 

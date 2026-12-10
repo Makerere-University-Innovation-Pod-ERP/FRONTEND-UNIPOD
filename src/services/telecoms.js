@@ -228,6 +228,12 @@ export const telecomsApi = {
 
   bootcamps: (token, signal) => request('/telecoms/bootcamps', { token, signal, schema: z.object({ items: z.array(bootcampSessionSchema) }) }).then((res) => res.items),
   createBootcamp: (token, body) => request('/telecoms/bootcamps', { method: 'POST', body, token, schema: bootcampSessionSchema }),
-  enrollBootcamp: (token, sessionId, body) => request(`/telecoms/bootcamps/${encodeURIComponent(sessionId)}/enroll`, { method: 'POST', body, token, schema: bootcampSessionSchema }),
+  enrollBootcamp: (token, sessionId, body, acceptedRulesVersion) => request(`/telecoms/bootcamps/${encodeURIComponent(sessionId)}/enroll`, {
+    method: 'POST',
+    body,
+    token,
+    headers: acceptedRulesVersion ? { 'X-Accepted-Rules-Version': acceptedRulesVersion } : undefined,
+    schema: bootcampSessionSchema,
+  }),
   saveAttendance: (token, sessionId, attendance) => request(`/telecoms/bootcamps/${encodeURIComponent(sessionId)}/attendance`, { method: 'POST', body: { attendance }, token, schema: bootcampSessionSchema }),
 };

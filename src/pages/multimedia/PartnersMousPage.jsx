@@ -1,48 +1,40 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Handshake, AlertTriangle, X, Calendar as CalendarIcon, Mail, User, FileText, CheckCircle2, Search, Plus } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, Building2, Calendar as CalendarIcon, CheckCircle2, Clock3, Copy, Eye, FileText, GraduationCap, Handshake, Landmark, Mail, Plus, RefreshCw, Search, Sparkles, Trash2, User, X } from 'lucide-react';
 import { Calendar as DateCalendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useCreatePartner, usePartnersOverview, useRenewPartnerMOU } from '@/hooks/usePartners';
+import { PageGuide, PageGuideTrigger, usePageGuide } from '@/components/PageGuide';
+import { useCreatePartner, useDeletePartner, usePartnersOverview, useRenewPartnerMOU } from '@/hooks/usePartners';
 import { normalizePartnerStatus } from '@/services/partners';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
+import '../notifications.css';
+import './PartnersMousPage.css';
 
-function getStatusStyle(rawStatus) {
-  const status = normalizePartnerStatus(rawStatus);
-  switch (status) {
-    case 'Active':
-      return {
-        bg: 'var(--green-bg)',
-        color: 'var(--green)',
-        dotColor: 'var(--green)',
-      };
-    case 'Renewal due':
-      return {
-        bg: 'var(--amber-bg)',
-        color: 'var(--amber)',
-        dotColor: 'var(--amber)',
-      };
-    case 'Expiring soon':
-      return {
-        bg: 'var(--amber-bg)',
-        color: 'var(--amber)',
-        dotColor: 'var(--amber)',
-      };
-    case 'Expired':
-      return {
-        bg: 'var(--rose-bg)',
-        color: 'var(--rose)',
-        dotColor: 'var(--rose)',
-      };
-    default:
-      return {
-        bg: 'var(--surface-raised)',
-        color: 'var(--ink-soft)',
-        dotColor: 'var(--muted)',
-      };
-  }
-}
+const PARTNERS_GUIDE_KEY = 'partners-guide-dismissed';
+const PARTNERS_GUIDE_STEPS = [
+  {
+    target: '#partners-hero-actions',
+    title: 'Manage partner relationships',
+    description: 'Use Add partner to record a new organisation and its MOU details. This action is available to administrators and department coordinators.',
+  },
+  {
+    target: '#partners-kpi-metrics',
+    title: 'Track your partnership portfolio',
+    description: 'See the number of partners on record and how many MOUs need renewal.',
+  },
+  {
+    target: '#partners-search',
+    title: 'Find a partner quickly',
+    description: 'Search by organisation, contact, partner type, renewal date, or relationship status.',
+  },
+  {
+    target: '#partners-directory',
+    title: 'Review MOUs and partner details',
+    description: 'Select a partner row to view its contact and MOU details. When permitted, you can update renewal information from the details panel.',
+  },
+];
+const PARTNERS_GUIDE_LOADING_STEPS = PARTNERS_GUIDE_STEPS.slice(0, 1);
 
 function formatPartnerDate(date) {
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -54,8 +46,8 @@ function PartnerDatePicker({ id, label, value, onChange, open, onOpenChange, req
   const selectedDate = value ? new Date(`${value}T00:00:00`) : undefined;
 
   return (
-    <div className="form-field">
-      <span id={`${id}-label`}>{label}</span>
+    <div className="form-field pm-field">
+      <span id={`${id}-label`} className="pm-label">{label}</span>
       <Popover open={open} onOpenChange={onOpenChange}>
         <PopoverTrigger asChild>
           <button
@@ -104,11 +96,61 @@ function PartnerDatePicker({ id, label, value, onChange, open, onOpenChange, req
   );
 }
 
+const TYPE_ICONS = {
+  INDUSTRY_PARTNER: Building2,
+  FUNDER: Landmark,
+  ACADEMIC_PARTNER: GraduationCap,
+};
+const AVATAR_TONES = ['red', 'blue', 'green', 'amber', 'violet', 'teal'];
+
+function avatarTone(name) {
+  const total = [...String(name ?? '')].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+  return AVATAR_TONES[total % AVATAR_TONES.length];
+}
+
+function statusSlug(status) {
+  return normalizePartnerStatus(status).toLowerCase().replace(/[^a-z]+/g, '-');
+}
+
+/** Whole days from today until an ISO date (negative once it has passed); null when there is no date. */
+function daysUntil(isoDate) {
+  if (!isoDate) return null;
+  const target = new Date(`${isoDate}T00:00:00`);
+  if (Number.isNaN(target.getTime())) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.round((target - today) / 86_400_000);
+}
+
+function renewalInfo(isoDate) {
+  const days = daysUntil(isoDate);
+  if (days === null) return { text: 'No renewal date', tone: 'none', days: null };
+  if (days < 0) return { text: `Overdue by ${-days} ${-days === 1 ? 'day' : 'days'}`, tone: 'late', days };
+  if (days === 0) return { text: 'Due today', tone: 'soon', days };
+  if (days <= 60) return { text: `In ${days} ${days === 1 ? 'day' : 'days'}`, tone: 'soon', days };
+  return { text: `In ${days} days`, tone: 'ok', days };
+}
+
+function formatLongDate(isoDate) {
+  if (!isoDate) return '—';
+  const date = new Date(`${isoDate}T00:00:00`);
+  return Number.isNaN(date.getTime())
+    ? isoDate
+    : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/** The API sends enum values such as INDUSTRY_PARTNER; show them as words. */
+function partnerTypeLabel(type) {
+  const words = String(type ?? '').replace(/[_\s]+/g, ' ').trim().toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export function PartnersMousPage({ token, roles = [] }) {
   const { data: overview, isPending, isError, error, refetch } = usePartnersOverview(token);
   const [searchParams] = useSearchParams();
   const createPartnerMutation = useCreatePartner(token);
   const renewMutation = useRenewPartnerMOU(token);
+  const deletePartnerMutation = useDeletePartner(token);
   const [selectedPartner, setSelectedPartner] = useState(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isCreateDateOpen, setIsCreateDateOpen] = useState(false);
@@ -118,23 +160,41 @@ export function PartnersMousPage({ token, roles = [] }) {
   const [renewalFormAttempted, setRenewalFormAttempted] = useState(false);
   const [createPartnerForm, setCreatePartnerForm] = useState({
     name: '',
-    type: 'INDUSTRY PARTNER',
+    type: 'INDUSTRY_PARTNER',
     renewalDate: '',
     contactPerson: '',
     contactEmail: '',
     notes: '',
   });
   const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [copied, setCopied] = useState(false);
   const canManagePartner = roles.includes('ROLE_ADMINISTRATOR')
     || roles.includes('ROLE_DEPARTMENT_COORDINATOR');
+  const addRequested = searchParams.get('add') === '1';
+  // Lets the search box and other links open the add form directly (/partners?add=1).
+  useEffect(() => {
+    if (addRequested && canManagePartner) setIsCreateOpen(true);
+  }, [addRequested, canManagePartner]);
   const linkedPartnerId = searchParams.get('partner');
+  const guideSteps = overview ? PARTNERS_GUIDE_STEPS : PARTNERS_GUIDE_LOADING_STEPS;
+  const guide = usePageGuide({
+    storageKey: PARTNERS_GUIDE_KEY,
+    steps: guideSteps,
+    ready: Boolean(overview),
+  });
   useEffect(() => {
     if (!linkedPartnerId || !overview) return;
     const partner = overview.partners.find((item) => item.id === linkedPartnerId);
     if (partner) setSelectedPartner(partner);
   }, [linkedPartnerId, overview]);
   const normalizedSearch = searchTerm.trim().toLowerCase();
+  const statusCounts = (overview?.partners ?? []).reduce((counts, partner) => {
+    const key = statusSlug(partner.status);
+    return { ...counts, [key]: (counts[key] ?? 0) + 1 };
+  }, {});
   const filteredPartners = overview?.partners.filter((partner) => {
+    if (statusFilter !== 'all' && statusSlug(partner.status) !== statusFilter) return false;
     if (!normalizedSearch) return true;
     return [
       partner.name,
@@ -146,6 +206,7 @@ export function PartnersMousPage({ token, roles = [] }) {
       partner.notes,
     ].some((value) => value?.toLowerCase().includes(normalizedSearch));
   }) ?? [];
+
   const submitCreatePartner = (event) => {
     event.preventDefault();
     createPartnerMutation.mutate(
@@ -161,7 +222,7 @@ export function PartnersMousPage({ token, roles = [] }) {
         onSuccess: () => {
           setCreatePartnerForm({
             name: '',
-            type: 'INDUSTRY PARTNER',
+            type: 'INDUSTRY_PARTNER',
             renewalDate: '',
             contactPerson: '',
             contactEmail: '',
@@ -197,70 +258,67 @@ export function PartnersMousPage({ token, roles = [] }) {
     );
   };
 
+  const deletePartner = () => {
+    if (!selectedPartner) return;
+    if (!window.confirm(`Delete partner ${selectedPartner.name}? This cannot be undone.`)) return;
+    deletePartnerMutation.mutate(selectedPartner.id, {
+      onSuccess: () => setSelectedPartner(null),
+    });
+  };
+
   return (
-    <div style={{ maxWidth: '1400px', margin: '0 auto' }}>
-      {/* Eyebrow & Title Area */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'flex-start',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '16px',
-          marginBottom: '28px',
-        }}
-      >
-        <div>
-          <p
-            style={{
-              fontSize: '11px',
-              fontWeight: 800,
-              letterSpacing: '0.14em',
-              color: 'var(--green)',
-              textTransform: 'uppercase',
-              margin: '0 0 8px 0',
-            }}
-          >
-            OPERATIONS
+    <div className="live-page page-enter partners-page" style={{ maxWidth: '1400px', margin: '0 auto' }}>
+      <section className="inbox-hero partners-hero" aria-labelledby="partners-title">
+        <div className="inbox-hero-copy">
+          <p className="inbox-eyebrow"><Sparkles size={13} /> OPERATIONS · PARTNER RELATIONS</p>
+          <h1 id="partners-title">Partners <em>&amp; MOUs</em></h1>
+          <p className="inbox-hero-description">
+            Manage partner organisations, MOU details, and upcoming renewals.
           </p>
-          <h1
-            style={{
-              fontFamily: 'var(--font-serif)',
-              fontSize: 'clamp(28px, 3.5vw, 34px)',
-              lineHeight: 1.15,
-              fontWeight: 600,
-              color: 'var(--ink)',
-              margin: '0 0 8px 0',
-              letterSpacing: '-0.02em',
-            }}
-          >
-            Partners & MOUs
-          </h1>
-          <p
-            style={{
-              fontSize: '13px',
-              color: 'var(--muted)',
-              margin: 0,
-              lineHeight: 1.5,
-            }}
-          >
-            Partner organisations, MOU renewal dates and relationship status.
-          </p>
+          <div className="inbox-hero-meta" id="partners-hero-meta">
+            <span><i /> {isPending ? 'Loading partners' : `${overview?.totalPartners ?? 0} partner organisations`}</span>
+            <span>One place for contacts and agreements</span>
+          </div>
+          <div className="inbox-hero-actions partners-hero-actions" id="partners-hero-actions">
+            <PageGuideTrigger guide={guide} className="partners-hero-guide-trigger" />
+            {canManagePartner && (
+              <button
+                type="button"
+                id="partners-create-trigger"
+                className="btn btn-primary partners-create-trigger"
+                onClick={() => {
+                  createPartnerMutation.reset();
+                  setIsCreateOpen(true);
+                }}
+              >
+                <Plus size={16} />
+                Add partner
+              </button>
+            )}
+            <button
+              type="button"
+              className="inbox-hero-guide-trigger partners-refresh-trigger"
+              aria-label="Refresh partners"
+              onClick={() => void refetch()}
+              disabled={isPending}
+            >
+              <RefreshCw size={15} className={isPending ? 'spin' : ''} aria-hidden="true" />
+              <span>Refresh</span>
+            </button>
+          </div>
         </div>
-        {canManagePartner && (
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => {
-              createPartnerMutation.reset();
-              setIsCreateOpen(true);
-            }}
-          >
-            <Plus size={16} />
-            Add partner
-          </button>
-        )}
-      </div>
+        <div className="inbox-hero-art" aria-hidden="true">
+          <div className="inbox-orbit inbox-orbit-one" />
+          <div className="inbox-orbit inbox-orbit-two" />
+          <div className="inbox-hero-bell"><Handshake size={30} strokeWidth={1.5} /></div>
+          <div className="inbox-float-card">
+            <span className="inbox-float-icon"><Building2 size={14} /></span>
+            <span><b>{overview?.totalPartners ?? 0}</b><small>partners</small></span>
+          </div>
+          <span className="inbox-spark inbox-spark-one">✦</span>
+          <span className="inbox-spark inbox-spark-two">✧</span>
+        </div>
+      </section>
 
       {isPending && <LoadingSkeleton label="Loading partners…" variant="table" />}
       {isError && (
@@ -273,300 +331,102 @@ export function PartnersMousPage({ token, roles = [] }) {
       )}
       {overview && !isError && (
         <>
-      {/* 2 KPI Metric Cards */}
-      <section
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-          gap: '16px',
-          marginBottom: '26px',
-        }}
-        aria-label="Partners KPI metrics"
-      >
-        {/* Card 1: PARTNERS */}
-        <article
-          style={{
-            background: 'var(--surface)',
-            borderRadius: '16px',
-            border: '1px solid var(--border)',
-            padding: '22px 24px',
-            boxShadow: '0 1px 3px rgba(0, 0, 0, 0.02)',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              marginBottom: '16px',
-            }}
-          >
-            <span
-              style={{
-                fontSize: '10px',
-                fontWeight: 700,
-                letterSpacing: '0.1em',
-                color: 'var(--muted)',
-                textTransform: 'uppercase',
-              }}
-            >
-              PARTNERS
-            </span>
-            <div
-              style={{
-                width: 28,
-                height: 28,
-                borderRadius: '50%',
-                background: 'var(--green-bg)',
-                color: 'var(--green)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}
-            >
-              <Handshake size={15} />
-            </div>
-          </div>
-          <strong
-            style={{
-              fontFamily: 'var(--font-serif)',
-              fontSize: '36px',
-              fontWeight: 500,
-              color: 'var(--ink)',
-              display: 'block',
-              lineHeight: 1,
-            }}
-          >
-            {overview.totalPartners}
-          </strong>
+      <section className="partners-stats" id="partners-kpi-metrics" aria-label="Partners KPI metrics">
+        <article className="partners-stat">
+          <span className="partners-stat__icon" aria-hidden="true"><Handshake size={21} /></span>
+          <p>PARTNERS</p>
+          <strong>{overview.totalPartners}</strong>
+          <small>Organisations on record</small>
         </article>
-
-        {/* Card 2: RENEWAL DUE (Dark rich mahogany #4d2317) */}
-        <article
-          style={{
-            background: '#4d2317',
-            borderRadius: '16px',
-            border: '1px solid #431f15',
-            padding: '22px 24px',
-            boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              marginBottom: '16px',
-            }}
-          >
-            <span
-              style={{
-                fontSize: '10px',
-                fontWeight: 700,
-                letterSpacing: '0.1em',
-                color: '#c99b8f',
-                textTransform: 'uppercase',
-              }}
-            >
-              RENEWAL DUE
-            </span>
-            <div
-              style={{
-                width: 28,
-                height: 28,
-                borderRadius: '50%',
-                background: 'rgba(255, 255, 255, 0.12)',
-                color: '#e89e90',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}
-            >
-              <AlertTriangle size={15} />
-            </div>
-          </div>
-          <strong
-            style={{
-              fontFamily: 'var(--font-serif)',
-              fontSize: '36px',
-              fontWeight: 500,
-              color: '#ffffff',
-              display: 'block',
-              lineHeight: 1,
-            }}
-          >
-            {overview.renewalDueCount}
-          </strong>
+        <article className="partners-stat is-warning">
+          <span className="partners-stat__icon" aria-hidden="true"><AlertTriangle size={21} /></span>
+          <p>RENEWAL DUE</p>
+          <strong>{overview.renewalDueCount}</strong>
+          <small>MOUs that need renewing</small>
         </article>
       </section>
 
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '12px',
-          marginBottom: '16px',
-        }}
-      >
-        <div
-          className="live-search partners-search"
-          style={{
-            height: '44px',
-            flex: '1 1 280px',
-            maxWidth: '480px',
-            minWidth: 0,
-            padding: '0 14px',
-            borderRadius: '12px',
-            borderColor: 'var(--border)',
-            background: 'var(--surface)',
-            boxShadow: '0 1px 3px rgba(0, 0, 0, 0.02)',
-          }}
-        >
-          <Search size={16} aria-hidden="true" />
-          <input
-            type="search"
-            aria-label="Search partners"
-            placeholder="Search partners, contacts, type, or status"
-            value={searchTerm}
-            onChange={(event) => setSearchTerm(event.target.value)}
-          />
-          {searchTerm && (
-            <button
-              type="button"
-              className="partners-search-clear"
-              aria-label="Clear partner search"
-              onClick={() => setSearchTerm('')}
-              style={{
-                display: 'grid',
-                placeItems: 'center',
-                width: '28px',
-                height: '28px',
-                flexShrink: 0,
-                border: 0,
-                borderRadius: '50%',
-                background: 'transparent',
-                color: 'var(--muted)',
-                cursor: 'pointer',
-              }}
-            >
-              <X size={15} />
-            </button>
-          )}
+      <section id="partners-directory" className="partners-directory">
+        <div className="partners-toolbar">
+          <div id="partners-search" className="partners-searchbar">
+            <Search size={17} aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Search partners"
+              placeholder="Search partners, contacts, type, or status"
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+            />
+            {searchTerm && (
+              <button type="button" aria-label="Clear partner search" onClick={() => setSearchTerm('')}>
+                <X size={15} />
+              </button>
+            )}
+          </div>
+          <span role="status" className="partners-count">
+            {filteredPartners.length === overview.partners.length
+              ? `${overview.partners.length} ${overview.partners.length === 1 ? 'partner' : 'partners'}`
+              : `${filteredPartners.length} of ${overview.partners.length} partners`}
+          </span>
         </div>
-        <span
-          role="status"
-          style={{ color: 'var(--muted)', fontSize: '11px', fontWeight: 600 }}
-        >
-          {filteredPartners.length === overview.partners.length
-            ? `${overview.partners.length} ${overview.partners.length === 1 ? 'partner' : 'partners'}`
-            : `${filteredPartners.length} of ${overview.partners.length} partners`}
-        </span>
-      </div>
 
-      {/* Partners & MOUs Data Table Container */}
-      <section
-        style={{
-          background: 'var(--surface)',
-          borderRadius: '16px',
-          border: '1px solid var(--border)',
-          boxShadow: '0 1px 3px rgba(0, 0, 0, 0.02)',
-          overflow: 'hidden',
-        }}
-      >
-        <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-          <table
-            style={{
-              width: '100%',
-              minWidth: '640px',
-              borderCollapse: 'collapse',
-              textAlign: 'left',
-            }}
-          >
+        <div className="partners-chips" role="group" aria-label="Filter by status">
+          {[
+            { key: 'all', label: 'All', count: overview.partners.length },
+            { key: 'active', label: 'Active', count: statusCounts.active ?? 0 },
+            { key: 'renewal-due', label: 'Renewal due', count: statusCounts['renewal-due'] ?? 0 },
+            { key: 'expiring-soon', label: 'Expiring soon', count: statusCounts['expiring-soon'] ?? 0 },
+            { key: 'expired', label: 'Expired', count: statusCounts.expired ?? 0 },
+          ].filter((chip) => chip.key === 'all' || chip.count > 0 || statusFilter === chip.key).map((chip) => (
+            <button
+              key={chip.key}
+              type="button"
+              className={`partners-chip${statusFilter === chip.key ? ' is-active' : ''}`}
+              data-status={chip.key}
+              aria-pressed={statusFilter === chip.key}
+              onClick={() => setStatusFilter(chip.key)}
+            >
+              {chip.label}<b>{chip.count}</b>
+            </button>
+          ))}
+        </div>
+
+        <div className="partners-table-scroll">
+          <table className="partners-table">
             <thead>
-              <tr style={{ borderBottom: '1px solid var(--border-soft)' }}>
-                <th
-                  style={{
-                    fontSize: '10px',
-                    fontWeight: 700,
-                    letterSpacing: '0.08em',
-                    color: 'var(--muted)',
-                    textTransform: 'uppercase',
-                    padding: '16px 24px',
-                    width: '35%',
-                  }}
-                >
-                  PARTNER
-                </th>
-                <th
-                  style={{
-                    fontSize: '10px',
-                    fontWeight: 700,
-                    letterSpacing: '0.08em',
-                    color: 'var(--muted)',
-                    textTransform: 'uppercase',
-                    padding: '16px 24px',
-                    width: '25%',
-                  }}
-                >
-                  TYPE
-                </th>
-                <th
-                  style={{
-                    fontSize: '10px',
-                    fontWeight: 700,
-                    letterSpacing: '0.08em',
-                    color: 'var(--muted)',
-                    textTransform: 'uppercase',
-                    padding: '16px 24px',
-                    width: '20%',
-                  }}
-                >
-                  RENEWAL
-                </th>
-                <th
-                  style={{
-                    fontSize: '10px',
-                    fontWeight: 700,
-                    letterSpacing: '0.08em',
-                    color: 'var(--muted)',
-                    textTransform: 'uppercase',
-                    padding: '16px 24px',
-                    width: '20%',
-                  }}
-                >
-                  STATUS
-                </th>
+              <tr>
+                <th scope="col">PARTNER</th>
+                <th scope="col">TYPE</th>
+                <th scope="col">RENEWAL</th>
+                <th scope="col">STATUS</th>
+                <th scope="col"><span className="sr-only">Action</span></th>
               </tr>
             </thead>
             <tbody>
               {filteredPartners.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan={4}
-                    style={{
-                      padding: '32px 24px',
-                      color: 'var(--muted)',
-                      fontSize: '12px',
-                      textAlign: 'center',
-                    }}
-                  >
-                    {normalizedSearch
-                      ? `No partners match “${searchTerm.trim()}”.`
-                      : 'No partners are recorded yet.'}
+                  <td colSpan={5} className="partners-table__empty">
+                    <Handshake size={26} aria-hidden="true" />
+                    <span>
+                      {normalizedSearch
+                        ? `No partners match “${searchTerm.trim()}”.`
+                        : statusFilter !== 'all'
+                          ? 'No partners have this status.'
+                          : 'No partners are recorded yet.'}
+                    </span>
                   </td>
                 </tr>
-              ) : filteredPartners.map((partner, index) => {
-                const statusStyle = getStatusStyle(partner.status);
-                const isLast = index === filteredPartners.length - 1;
+              ) : filteredPartners.map((partner) => {
+                const status = normalizePartnerStatus(partner.status);
+                const renewal = renewalInfo(partner.renewalDate);
+                const TypeIcon = TYPE_ICONS[partner.type] ?? Building2;
 
                 return (
                   <tr
                     key={partner.id}
                     data-testid={`partner-row-${partner.id}`}
+                    data-status={statusSlug(partner.status)}
+                    className="partners-table__row"
                     onClick={() => {
                       setSelectedPartner(partner);
                       setRenewalFormDate('');
@@ -574,76 +434,37 @@ export function PartnersMousPage({ token, roles = [] }) {
                       setRenewalFormAttempted(false);
                       setIsRenewalDateOpen(false);
                       renewMutation.reset();
-                    }}
-                    style={{
-                      borderBottom: isLast ? 'none' : '1px solid var(--border-soft)',
-                      cursor: 'pointer',
-                      transition: 'background-color 0.12s ease',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.backgroundColor = 'var(--surface-raised)';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.backgroundColor = 'transparent';
+                      deletePartnerMutation.reset();
                     }}
                   >
-                    <td
-                      style={{
-                        padding: '16px 24px',
-                        fontSize: '13px',
-                        fontWeight: 600,
-                        color: 'var(--ink)',
-                      }}
-                    >
-                      {partner.name}
-                    </td>
-                    <td
-                      style={{
-                        padding: '16px 24px',
-                        fontSize: '12px',
-                        color: 'var(--muted)',
-                      }}
-                    >
-                      {partner.type}
-                    </td>
-                    <td
-                      style={{
-                        padding: '16px 24px',
-                        fontSize: '12px',
-                        color: 'var(--muted)',
-                      }}
-                    >
-                      {partner.renewalDate ?? '—'}
-                    </td>
-                    <td
-                      style={{
-                        padding: '16px 24px',
-                      }}
-                    >
-                      <span
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          background: statusStyle.bg,
-                          color: statusStyle.color,
-                          borderRadius: '9999px',
-                          padding: '4px 10px',
-                          fontSize: '11px',
-                          fontWeight: 600,
-                        }}
-                      >
-                        <span
-                          style={{
-                            width: 6,
-                            height: 6,
-                            borderRadius: '50%',
-                            background: statusStyle.dotColor,
-                            display: 'inline-block',
-                          }}
-                        />
-                        {normalizePartnerStatus(partner.status)}
+                    <td>
+                      <span className="partners-name">
+                        <i className={`is-${avatarTone(partner.name)}`} aria-hidden="true">{partner.name.trim().charAt(0).toUpperCase()}</i>
+                        <span className="partners-name__copy">
+                          <b>{partner.name}</b>
+                          <small>{partner.contactPerson || partner.contactEmail || 'No contact on record'}</small>
+                        </span>
                       </span>
+                    </td>
+                    <td data-label="Type">
+                      <span className="partners-type"><TypeIcon size={13} aria-hidden="true" />{partnerTypeLabel(partner.type)}</span>
+                    </td>
+                    <td data-label="Renewal">
+                      <span className={`partners-renewal is-${renewal.tone}`}>
+                        <b>{partner.renewalDate ? formatLongDate(partner.renewalDate) : '—'}</b>
+                        <small>{renewal.text}</small>
+                      </span>
+                    </td>
+                    <td data-label="Status">
+                      <span className="partners-status" data-status={statusSlug(partner.status)}>
+                        {status}
+                      </span>
+                    </td>
+                    <td className="partners-table__action">
+                      {/* The click bubbles to the row, which opens the details. */}
+                      <button type="button" className="partners-view" aria-label={`View ${partner.name}`}>
+                        <Eye size={14} aria-hidden="true" />View<ArrowUpRight size={13} aria-hidden="true" />
+                      </button>
                     </td>
                   </tr>
                 );
@@ -653,464 +474,311 @@ export function PartnersMousPage({ token, roles = [] }) {
         </div>
       </section>
 
-      {/* Partner Detail Modal */}
-      {selectedPartner && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0, 0, 0, 0.45)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 9999,
-            padding: '16px',
-          }}
-          onClick={() => setSelectedPartner(null)}
-        >
+      {/* Partner detail window */}
+      {selectedPartner && (() => {
+        const partner = selectedPartner;
+        const renewal = renewalInfo(partner.renewalDate);
+        const TypeIcon = TYPE_ICONS[partner.type] ?? Building2;
+        const runway = renewal.days === null ? 0 : Math.max(0, Math.min(1, renewal.days / 365));
+        const needsRenewal = canManagePartner && normalizePartnerStatus(partner.status) !== 'Active';
+        const close = () => { setSelectedPartner(null); setCopied(false); };
+        return (
           <div
-            style={{
-              background: 'var(--surface)',
-              borderRadius: '16px',
-              maxWidth: '520px',
-              width: '100%',
-              padding: '24px',
-              boxShadow: '0 20px 40px rgba(0, 0, 0, 0.15)',
-            }}
-            onClick={(e) => e.stopPropagation()}
+            className="pv-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="partner-view-title"
+            onClick={close}
+            onKeyDown={(event) => { if (event.key === 'Escape') close(); }}
           >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                justifyContent: 'space-between',
-                marginBottom: '16px',
-              }}
-            >
-              <div>
-                <span
-                  style={{
-                    display: 'inline-block',
-                    fontSize: '10px',
-                    fontWeight: 700,
-                    textTransform: 'uppercase',
-                    color: 'var(--green)',
-                    marginBottom: '4px',
-                    letterSpacing: '0.08em',
-                  }}
-                >
-                  {selectedPartner.type}
-                </span>
-                <h3
-                  style={{
-                    fontFamily: 'var(--font-serif)',
-                    fontSize: '22px',
-                    fontWeight: 600,
-                    margin: 0,
-                    color: 'var(--ink)',
-                  }}
-                >
-                  {selectedPartner.name}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedPartner(null)}
-                style={{
-                  border: 'none',
-                  background: 'var(--surface-raised)',
-                  borderRadius: '50%',
-                  width: '30px',
-                  height: '30px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  color: 'var(--ink-soft)',
-                }}
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div style={{ display: 'flex', gap: '8px', marginBottom: '20px' }}>
-              <span
-                style={{
-                  ...getStatusStyle(selectedPartner.status),
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  borderRadius: '9999px',
-                  padding: '4px 10px',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                }}
-              >
-                <span
-                  style={{
-                    width: 6,
-                    height: 6,
-                    borderRadius: '50%',
-                    background: getStatusStyle(selectedPartner.status).dotColor,
-                  }}
-                />
-                {normalizePartnerStatus(selectedPartner.status)}
-              </span>
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  background: 'var(--surface-raised)',
-                  color: 'var(--ink-soft)',
-                  borderRadius: '9999px',
-                  padding: '4px 10px',
-                  fontSize: '11px',
-                }}
-              >
-                <CalendarIcon size={12} />
-                Renewal: {selectedPartner.renewalDate ?? '—'}
-              </span>
-            </div>
-
-            <div
-              style={{
-                background: 'var(--surface-raised)',
-                borderRadius: '12px',
-                padding: '14px',
-                border: '1px solid var(--border)',
-                marginBottom: '16px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '10px',
-              }}
-            >
-              {selectedPartner.contactPerson && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: 'var(--ink-soft)' }}>
-                  <User size={14} color="#7a847b" />
-                  <span>
-                    <strong>Contact:</strong> {selectedPartner.contactPerson}
+            <div className="pv-window" onClick={(event) => event.stopPropagation()}>
+              <header className="pv-hero" data-status={statusSlug(partner.status)}>
+                <span className={`pv-avatar is-${avatarTone(partner.name)}`} aria-hidden="true">{partner.name.trim().charAt(0).toUpperCase()}</span>
+                <div className="pv-hero__copy">
+                  <p><TypeIcon size={13} aria-hidden="true" />{partnerTypeLabel(partner.type)}</p>
+                  <h3 id="partner-view-title">{partner.name}</h3>
+                  <span className="pv-pill" data-status={statusSlug(partner.status)}>
+                    <i aria-hidden="true" />{normalizePartnerStatus(partner.status)}
                   </span>
                 </div>
-              )}
-              {selectedPartner.contactEmail && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: 'var(--ink-soft)' }}>
-                  <Mail size={14} color="#7a847b" />
-                  <span>
-                    <strong>Email:</strong> {selectedPartner.contactEmail}
-                  </span>
-                </div>
-              )}
-              {selectedPartner.notes && (
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '12px', color: 'var(--ink-soft)' }}>
-                  <FileText size={14} color="#7a847b" style={{ marginTop: '2px', flexShrink: 0 }} />
-                  <span>
-                    <strong>MOU Scope:</strong> {selectedPartner.notes}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {canManagePartner && normalizePartnerStatus(selectedPartner.status) !== 'Active' ? (
-              <form
-                className="partners-renewal-form"
-                onSubmit={(event) => submitRenewal(event, selectedPartner.id)}
-              >
-                <div className="form-grid">
-                  <PartnerDatePicker
-                    id="partner-mou-renewal-date"
-                    label="New renewal date *"
-                    value={renewalFormDate}
-                    onChange={(date) => {
-                      setRenewalFormDate(date);
-                      setRenewalFormAttempted(false);
-                    }}
-                    open={isRenewalDateOpen}
-                    onOpenChange={setIsRenewalDateOpen}
-                    required
-                  />
-                  <label className="form-field">
-                    Signed MOU reference
-                    <input
-                      name="documentReference"
-                      maxLength={500}
-                      value={renewalDocumentReference}
-                      placeholder="Reference or document ID"
-                      onChange={(event) => setRenewalDocumentReference(event.target.value)}
-                    />
-                    <small className="field-note">
-                      Leave blank to clear any saved reference.
-                    </small>
-                  </label>
-                </div>
-
-                {renewalFormAttempted && !renewalFormDate && (
-                  <p className="api-error" role="alert">
-                    Choose a new renewal date before submitting.
-                  </p>
-                )}
-                {renewMutation.isError && (
-                  <p className="api-error" role="alert">
-                    {renewMutation.error instanceof Error
-                      ? renewMutation.error.message
-                      : 'Could not renew the MOU.'}
-                  </p>
-                )}
-
-                <div className="form-actions">
-                  <button
-                    type="button"
-                    className="btn btn-outline"
-                    onClick={() => setSelectedPartner(null)}
-                  >
-                    Close
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary"
-                    disabled={renewMutation.isPending}
-                  >
-                    <CheckCircle2 size={13} />
-                    {renewMutation.isPending ? 'Renewing…' : 'Renew MOU'}
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                <button
-                  type="button"
-                  className="btn btn-outline"
-                  onClick={() => setSelectedPartner(null)}
-                >
-                  Close
+                <button type="button" className="pv-close" aria-label="Close partner details" onClick={close} autoFocus>
+                  <X size={18} />
                 </button>
+              </header>
+
+              <div className="pv-body">
+                <section className="pv-card pv-renewal" data-tone={renewal.tone} aria-label="MOU renewal">
+                  <div className="pv-card__title"><CalendarIcon size={15} aria-hidden="true" />MOU renewal</div>
+                  <div className="pv-renewal__row">
+                    <div>
+                      <span>Renewal date</span>
+                      <strong>{formatLongDate(partner.renewalDate)}</strong>
+                    </div>
+                    <span className="pv-countdown"><Clock3 size={14} aria-hidden="true" />{renewal.text}</span>
+                  </div>
+                  <div className="pv-runway" aria-hidden="true"><i style={{ width: `${runway * 100}%` }} /></div>
+                  <small>{renewal.days === null ? 'Set a renewal date to start tracking this MOU.' : 'Bar shows how much of a year is left before renewal.'}</small>
+                </section>
+
+                <div className="pv-grid">
+                  <section className="pv-card" aria-label="Contact">
+                    <div className="pv-card__title"><User size={15} aria-hidden="true" />Contact person</div>
+                    {partner.contactPerson ? (
+                      <p className="pv-value">{partner.contactPerson}</p>
+                    ) : (
+                      <p className="pv-empty">No contact person recorded.</p>
+                    )}
+                  </section>
+                  <section className="pv-card" aria-label="Email">
+                    <div className="pv-card__title"><Mail size={15} aria-hidden="true" />Email</div>
+                    {partner.contactEmail ? (
+                      <div className="pv-email">
+                        <a href={`mailto:${partner.contactEmail}`}>{partner.contactEmail}</a>
+                        <button
+                          type="button"
+                          aria-label="Copy email address"
+                          onClick={() => {
+                            void navigator.clipboard?.writeText(partner.contactEmail);
+                            setCopied(true);
+                            window.setTimeout(() => setCopied(false), 1600);
+                          }}
+                        >
+                          {copied ? <CheckCircle2 size={14} /> : <Copy size={14} />}
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="pv-empty">No email recorded.</p>
+                    )}
+                  </section>
+                </div>
+
+                <section className="pv-card" aria-label="MOU scope">
+                  <div className="pv-card__title"><FileText size={15} aria-hidden="true" />MOU scope &amp; notes</div>
+                  {partner.notes ? <p className="pv-notes">{partner.notes}</p> : <p className="pv-empty">No notes were added for this partner.</p>}
+                </section>
+
+                {needsRenewal && (
+                  <form className="partners-renewal-form pv-renew" onSubmit={(event) => submitRenewal(event, partner.id)}>
+                    <div className="pv-card__title"><RefreshCw size={15} aria-hidden="true" />Renew this agreement</div>
+                    <div className="pv-renew__grid">
+                      <PartnerDatePicker
+                        id="partner-mou-renewal-date"
+                        label="New renewal date *"
+                        value={renewalFormDate}
+                        onChange={(date) => {
+                          setRenewalFormDate(date);
+                          setRenewalFormAttempted(false);
+                        }}
+                        open={isRenewalDateOpen}
+                        onOpenChange={setIsRenewalDateOpen}
+                        required
+                      />
+                      <label className="form-field">
+                        Signed MOU reference
+                        <input
+                          name="documentReference"
+                          maxLength={500}
+                          value={renewalDocumentReference}
+                          placeholder="Reference or document ID"
+                          onChange={(event) => setRenewalDocumentReference(event.target.value)}
+                        />
+                        <small className="field-note">Leave blank to clear any saved reference.</small>
+                      </label>
+                    </div>
+                    {renewalFormAttempted && !renewalFormDate && (
+                      <p className="api-error" role="alert">Choose a new renewal date before submitting.</p>
+                    )}
+                    {renewMutation.isError && (
+                      <p className="api-error" role="alert">
+                        {renewMutation.error instanceof Error ? renewMutation.error.message : 'Could not renew the MOU.'}
+                      </p>
+                    )}
+                    <button type="submit" className="btn btn-primary pv-renew__submit" disabled={renewMutation.isPending}>
+                      <CheckCircle2 size={14} />
+                      {renewMutation.isPending ? 'Renewing…' : 'Renew MOU'}
+                    </button>
+                  </form>
+                )}
+
+                {deletePartnerMutation.isError && (
+                  <p className="api-error" role="alert">
+                    {deletePartnerMutation.error instanceof Error ? deletePartnerMutation.error.message : 'Could not delete the partner.'}
+                  </p>
+                )}
               </div>
-            )}
+
+              <footer className="pv-foot">
+                {canManagePartner && (
+                  <button type="button" className="pv-danger" onClick={deletePartner} disabled={deletePartnerMutation.isPending}>
+                    <Trash2 size={14} />{deletePartnerMutation.isPending ? 'Deleting…' : 'Delete partner'}
+                  </button>
+                )}
+                <button type="button" className="btn btn-outline pv-close-btn" onClick={close}>Close</button>
+              </footer>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
         </>
       )}
       {isCreateOpen && canManagePartner && (
         <div
+          className="pm-overlay"
           role="dialog"
           aria-modal="true"
           aria-labelledby="create-partner-title"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 10000,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '16px',
-            background: 'rgba(0, 0, 0, 0.45)',
-          }}
           onClick={() => setIsCreateOpen(false)}
+          onKeyDown={(event) => { if (event.key === 'Escape') setIsCreateOpen(false); }}
         >
-          <div
-            style={{
-              width: '100%',
-              maxWidth: '620px',
-              maxHeight: 'calc(100vh - 32px)',
-              overflowY: 'auto',
-              padding: '24px',
-              borderRadius: '16px',
-              background: 'var(--surface)',
-              boxShadow: '0 20px 40px rgba(0, 0, 0, 0.15)',
-            }}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '16px',
-                marginBottom: '20px',
-              }}
-            >
+          <div className="pm-modal" onClick={(event) => event.stopPropagation()}>
+            <header className="pm-head">
+              <span className="pm-head__icon" aria-hidden="true"><Handshake size={24} /></span>
               <div>
-                <p
-                  style={{
-                    margin: '0 0 5px',
-                    color: 'var(--green)',
-                    fontSize: '10px',
-                    fontWeight: 700,
-                    letterSpacing: '0.08em',
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  Partner directory
-                </p>
-                <h2
-                  id="create-partner-title"
-                  style={{
-                    margin: 0,
-                    color: 'var(--ink)',
-                    fontFamily: 'var(--font-serif)',
-                    fontSize: '24px',
-                    fontWeight: 600,
-                  }}
-                >
-                  Add a partner
-                </h2>
+                <p>Partner directory</p>
+                <h2 id="create-partner-title">Add a partner</h2>
+                <small>Record an organisation and the details of its MOU.</small>
               </div>
-              <button
-                type="button"
-                aria-label="Close add partner form"
-                onClick={() => setIsCreateOpen(false)}
-                style={{
-                  display: 'grid',
-                  placeItems: 'center',
-                  width: '34px',
-                  height: '34px',
-                  flexShrink: 0,
-                  border: 0,
-                  borderRadius: '50%',
-                  background: 'var(--surface-raised)',
-                  color: 'var(--ink-soft)',
-                  cursor: 'pointer',
-                }}
-              >
-                <X size={16} />
+              <button type="button" className="pm-close" aria-label="Close add partner form" onClick={() => setIsCreateOpen(false)}>
+                <X size={18} />
               </button>
-            </div>
+            </header>
 
-            <form className="partners-create-form" onSubmit={submitCreatePartner}>
-              <label className="form-field">
-                Partner name *
-                <input
-                  name="name"
-                  autoFocus
-                  required
-                  maxLength={255}
-                  value={createPartnerForm.name}
-                  onChange={(event) =>
-                    setCreatePartnerForm((form) => ({ ...form, name: event.target.value }))
-                  }
-                />
-              </label>
-
-              <div className="form-grid">
-                <div className="form-field">
-                  <span id="partner-type-label">Partner type *</span>
-                  <Select
-                    value={createPartnerForm.type}
-                    onValueChange={(type) =>
-                      setCreatePartnerForm((form) => ({ ...form, type }))
-                    }
-                  >
-                    <SelectTrigger
-                      aria-labelledby="partner-type-label"
-                      className="partners-create-select-trigger"
+            <form className="partners-create-form pm-form" onSubmit={submitCreatePartner}>
+              <div className="pm-body">
+                <fieldset className="pm-section">
+                  <legend><Building2 size={14} aria-hidden="true" />Organisation</legend>
+                  <div className="pm-field pm-span-2">
+                    <label htmlFor="partner-name">Partner name *</label>
+                    <input
+                      id="partner-name"
+                      name="name"
+                      autoFocus
+                      required
+                      maxLength={255}
+                      placeholder="e.g. Stanbic Bank Uganda"
+                      value={createPartnerForm.name}
+                      onChange={(event) =>
+                        setCreatePartnerForm((form) => ({ ...form, name: event.target.value }))
+                      }
+                    />
+                  </div>
+                  <div className="pm-field">
+                    <span id="partner-type-label" className="pm-label">Partner type *</span>
+                    <Select
+                      value={createPartnerForm.type}
+                      onValueChange={(type) =>
+                        setCreatePartnerForm((form) => ({ ...form, type }))
+                      }
                     >
-                      <SelectValue placeholder="Choose a partner type" />
-                    </SelectTrigger>
-                    <SelectContent
-                      className="partners-create-select-menu"
-                      style={{
-                        zIndex: 10001,
-                        border: '1px solid var(--border)',
-                        borderRadius: '14px',
-                        background: 'var(--surface)',
-                        padding: '5px',
-                        boxShadow: '0 12px 30px rgba(20, 32, 24, 0.16)',
-                      }}
-                    >
-                      <SelectItem value="INDUSTRY PARTNER">Industry partner</SelectItem>
-                      <SelectItem value="FUNDER">Funder</SelectItem>
-                      <SelectItem value="ACADEMIC_PARTNER">Academic partner</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <PartnerDatePicker
-                  id="partner-create-renewal-date"
-                  label="Renewal date"
-                  value={createPartnerForm.renewalDate}
-                  onChange={(renewalDate) =>
-                    setCreatePartnerForm((form) => ({ ...form, renewalDate }))
-                  }
-                  open={isCreateDateOpen}
-                  onOpenChange={setIsCreateDateOpen}
-                />
-              </div>
-
-              <div className="form-grid">
-                <label className="form-field">
-                  Contact person
-                  <input
-                    name="contactPerson"
-                    maxLength={255}
-                    value={createPartnerForm.contactPerson}
-                    onChange={(event) =>
-                      setCreatePartnerForm((form) => ({ ...form, contactPerson: event.target.value }))
+                      <SelectTrigger aria-labelledby="partner-type-label" className="partners-create-select-trigger">
+                        <SelectValue placeholder="Choose a partner type" />
+                      </SelectTrigger>
+                      <SelectContent
+                        className="partners-create-select-menu"
+                        style={{
+                          zIndex: 10001,
+                          border: '1px solid var(--border)',
+                          borderRadius: '14px',
+                          background: 'var(--surface)',
+                          padding: '5px',
+                          boxShadow: '0 12px 30px rgba(20, 32, 24, 0.16)',
+                        }}
+                      >
+                        <SelectItem value="INDUSTRY_PARTNER">Industry partner</SelectItem>
+                        <SelectItem value="FUNDER">Funder</SelectItem>
+                        <SelectItem value="ACADEMIC_PARTNER">Academic partner</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <PartnerDatePicker
+                    id="partner-create-renewal-date"
+                    label="Renewal date"
+                    value={createPartnerForm.renewalDate}
+                    onChange={(renewalDate) =>
+                      setCreatePartnerForm((form) => ({ ...form, renewalDate }))
                     }
+                    open={isCreateDateOpen}
+                    onOpenChange={setIsCreateDateOpen}
                   />
-                </label>
-                <label className="form-field">
-                  Contact email
-                  <input
-                    name="contactEmail"
-                    type="email"
-                    maxLength={254}
-                    value={createPartnerForm.contactEmail}
-                    onChange={(event) =>
-                      setCreatePartnerForm((form) => ({ ...form, contactEmail: event.target.value }))
-                    }
-                  />
-                </label>
+                </fieldset>
+
+                <fieldset className="pm-section">
+                  <legend><User size={14} aria-hidden="true" />Primary contact</legend>
+                  <div className="pm-field">
+                    <label htmlFor="partner-contact-person">Contact person</label>
+                    <div className="pm-input">
+                      <User size={16} aria-hidden="true" />
+                      <input
+                        id="partner-contact-person"
+                        name="contactPerson"
+                        maxLength={255}
+                        placeholder="Full name"
+                        value={createPartnerForm.contactPerson}
+                        onChange={(event) =>
+                          setCreatePartnerForm((form) => ({ ...form, contactPerson: event.target.value }))
+                        }
+                      />
+                    </div>
+                  </div>
+                  <div className="pm-field">
+                    <label htmlFor="partner-contact-email">Contact email</label>
+                    <div className="pm-input">
+                      <Mail size={16} aria-hidden="true" />
+                      <input
+                        id="partner-contact-email"
+                        name="contactEmail"
+                        type="email"
+                        maxLength={254}
+                        placeholder="name@organisation.com"
+                        value={createPartnerForm.contactEmail}
+                        onChange={(event) =>
+                          setCreatePartnerForm((form) => ({ ...form, contactEmail: event.target.value }))
+                        }
+                      />
+                    </div>
+                  </div>
+                </fieldset>
+
+                <fieldset className="pm-section">
+                  <legend><FileText size={14} aria-hidden="true" />Notes <em>Optional</em></legend>
+                  <div className="pm-field pm-span-2">
+                    <label htmlFor="partner-notes" className="pm-sr">Notes</label>
+                    <textarea
+                      id="partner-notes"
+                      name="notes"
+                      rows={3}
+                      maxLength={2000}
+                      value={createPartnerForm.notes}
+                      placeholder="Agreement scope, collaboration details, or other important context…"
+                      onChange={(event) =>
+                        setCreatePartnerForm((form) => ({ ...form, notes: event.target.value }))
+                      }
+                    />
+                    <small className="pm-count">{createPartnerForm.notes.length}/2000 characters</small>
+                  </div>
+                </fieldset>
+
+                {createPartnerMutation.isError && (
+                  <p className="api-error" role="alert">
+                    {createPartnerMutation.error instanceof Error
+                      ? createPartnerMutation.error.message
+                      : 'Could not create partner.'}
+                  </p>
+                )}
               </div>
 
-              <label className="form-field partners-notes-field">
-                <span>
-                  Notes <span className="partners-notes-optional">Optional</span>
-                </span>
-                <textarea
-                  name="notes"
-                  rows={4}
-                  maxLength={2000}
-                  value={createPartnerForm.notes}
-                  placeholder="Add agreement scope, collaboration details, or other important context…"
-                  onChange={(event) =>
-                    setCreatePartnerForm((form) => ({ ...form, notes: event.target.value }))
-                  }
-                />
-                <small className="partners-notes-count">
-                  {createPartnerForm.notes.length}/2000 characters
-                </small>
-              </label>
-
-              {createPartnerMutation.isError && (
-                <p className="api-error" role="alert">
-                  {createPartnerMutation.error instanceof Error
-                    ? createPartnerMutation.error.message
-                    : 'Could not create partner.'}
-                </p>
-              )}
-
-              <div className="form-actions">
-                <button
-                  type="button"
-                  className="btn btn-outline"
-                  onClick={() => setIsCreateOpen(false)}
-                >
-                  Cancel
+              <footer className="pm-foot">
+                <p><span aria-hidden="true">*</span> Required</p>
+                <button type="button" className="btn btn-outline" onClick={() => setIsCreateOpen(false)}>Cancel</button>
+                <button type="submit" className="btn btn-primary" disabled={createPartnerMutation.isPending}>
+                  <Plus size={15} aria-hidden="true" />{createPartnerMutation.isPending ? 'Adding…' : 'Create partner'}
                 </button>
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={createPartnerMutation.isPending}
-                >
-                  {createPartnerMutation.isPending ? 'Adding…' : 'Create partner'}
-                </button>
-              </div>
+              </footer>
             </form>
           </div>
         </div>
       )}
+      <PageGuide guide={guide} steps={guideSteps} label="Partners" titleId="partners-guide-tour" />
     </div>
   );
 }

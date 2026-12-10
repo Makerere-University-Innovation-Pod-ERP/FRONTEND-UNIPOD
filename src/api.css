@@ -33,7 +33,7 @@
 .global-search-trigger{height:36px;display:inline-flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:9999px;background:var(--surface);padding:0 14px;color:var(--muted);font-size:11px;cursor:pointer;box-shadow:var(--shadow)}.global-search-trigger:hover{border-color:var(--ink-soft);background:var(--surface-raised)}.global-search-trigger kbd{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--border);background:var(--surface-raised);border-radius:9999px;padding:2px 6px;color:var(--muted);font:9px var(--font-mono);margin-left:4px}
 .top-circle-btn{width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--ink-soft);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:var(--shadow);transition:background .15s,border-color .15s,color .15s}.top-circle-btn:hover{background:var(--surface-raised);border-color:var(--ink-soft);color:var(--forest)}
 .notification-btn{position:relative}.notification-count{position:absolute;top:-5px;right:-6px;min-width:18px;height:18px;padding:0 4px;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--surface);border-radius:999px;background:var(--rose);color:#fff;font-size:9px;font-weight:800;line-height:1}
-.top-register{height:36px;display:inline-flex;align-items:center;gap:10px;background:var(--forest);color:#ffffff;text-decoration:none;border-radius:9999px !important;padding:0 5px 0 16px;font-size:11px;font-weight:700;box-shadow:0 1px 3px rgba(23,107,82,.2);transition:background .16s}.top-register:hover{background:var(--forest-dim)}.register-plus{width:26px;height:26px;background:var(--lime);color:var(--lime-ink);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600}
+.top-register{height:36px;display:inline-flex;align-items:center;gap:10px;background:#0C3025;color:#ffffff;text-decoration:none;border-radius:9999px !important;padding:0 5px 0 16px;font-size:11px;font-weight:700;box-shadow:0 1px 3px color-mix(in srgb, #0C3025 20%, transparent);transition:background .16s}.top-register:hover{background:#0C3025}.register-plus{width:26px;height:26px;background:#F0CC59;color:var(--lime-ink);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600}
 
 .partners-create-form .form-field input,
 .partners-create-form .form-field textarea,
@@ -190,23 +190,15 @@
 @media(max-width:720px){.case-stepper{overflow-x:auto}.case-stepper ol{min-width:620px}.detail-heading-actions{align-self:flex-start;flex-wrap:wrap}}
 .income-bar-chart{display:flex;align-items:flex-end;gap:12px;min-height:110px;margin-top:12px;padding:8px 0}.income-bar-column{flex:1;min-width:0;height:100px;display:grid;grid-template-rows:auto 1fr auto;justify-items:center;gap:5px}.income-bar-column>b{font-size:8px;color:#58635a}.income-bar-track{width:100%;height:100%;display:flex;align-items:flex-end;background:#f0f2ec;border-radius:4px 4px 0 0;overflow:hidden}.income-bar-track span{width:100%;min-height:2px;background:#8aa358;border-radius:4px 4px 0 0}.income-bar-column small{font-size:8px;color: var(--muted);white-space:nowrap}
 :root{
-  --bg:#f6f7f2; --surface:#ffffff; --surface-raised:#eef2e7; --surface-sunk:#e7ecdf;
-  --border:#dde3d4; --border-soft:#e9ede1; --ink:#182019; --ink-soft:#49554a; --muted:#73826f;
-  --forest:#176b52; --forest-dim:#1f8162; --forest-deep:#0f2d24; --forest-700:#123e30;
-  --lime:#d7ef67; --lime-ink:#293c1c;
-  --green:#215f43; --green-bg:#e4efe6;
-  --amber:#9c6a1d; --amber-bg:#f6ecd8; --blue:#3f6478; --blue-bg:#e7eff2; --rose:#9a463a; --rose-bg:#f4e2de;
-  --sidebar-a:#0d2a20; --sidebar-b:#15523f; --sidebar-ink:#eef3ea; --sidebar-muted:#9db2a2; --sidebar-active:#1d4435; --sidebar-active-ink:#eaf7cf;
-  --shadow:0 1px 2px rgba(15,33,22,.04), 0 10px 28px rgba(15,33,22,.07);
-  /* Makerere brand tokens â€” see styles/tokens.css for source + contrast notes. */
   /* Makerere brand tokens — see styles/tokens.css for source + contrast notes. */
   --bg:#f8f8f7; --surface:#ffffff; --surface-raised:#f1f2f3; --surface-sunk:#e9eaeb;
   --border:#dcdee0; --border-soft:#e7e8e9; --ink:#231f20; --ink-soft:#4b4849; --muted:#67686b;
   --forest:#c81b1d; --forest-dim:#b11116; --forest-deep:#231f20; --forest-700:#94070a;
-  --lime:#fdb515; --lime-ink:#231f20;
+  --lime:#d7ef67; --lime-ink:#173b2a;
   --green:#006e34; --green-bg:#e3f3e8;
   --amber:#8a5a14; --amber-bg:#fdecc9; --blue:#3e3e3f; --blue-bg:#e7e8e9; --rose:#94070a; --rose-bg:#fbe4e3;
-  --sidebar-a:#1c1818; --sidebar-b:#2c2425; --sidebar-ink:#f5f1ee; --sidebar-muted:#b8adac; --sidebar-active:#3a1414; --sidebar-active-ink:#f5e9c9;
+  --purple:#80527d; --purple-bg:#f5edf6; --sky:#4a6390; --sky-bg:#edf2fb;
+  --sidebar-a:#0d2f22; --sidebar-b:#103b2b; --sidebar-ink:#ffffff; --sidebar-muted:#8ea998; --sidebar-active:#092419; --sidebar-active-ink:#ffffff;
   --shadow:0 1px 2px rgba(20,16,16,.05), 0 10px 28px rgba(20,16,16,.08);
   --skeleton-base:#231f20; --skeleton-sheen:rgba(255,255,255,.26); --skeleton-line:rgba(35,31,32,.16);
   --r-xs:7px; --r-sm:10px; --r-md:14px; --r-lg:18px; --r-xl:24px;
@@ -217,11 +209,12 @@
   :root:not([data-theme="light"]){
     --bg:#15120f; --surface:#1c1817; --surface-raised:#241f1e; --surface-sunk:#120f0d;
     --border:#4d4440; --border-soft:#3a332f; --ink:#f1ece9; --ink-soft:#c9c0bc; --muted:#9c938f;
-    --forest:#e2585a; --forest-dim:#ea7a7b; --forest-deep:#f1ece9; --forest-700:#f0a0a1;
+    --forest:#c81b1d; --forest-dim:#b11116; --forest-deep:#f1ece9; --forest-700:#f0a0a1;
     --lime:#fdc950; --lime-ink:#1c1817;
     --green:#5fc98c; --green-bg:#1a2b20;
     --amber:#e3b765; --amber-bg:#2e2515; --blue:#c9c0bc; --blue-bg:#282221; --rose:#e38f8a; --rose-bg:#2e1b19;
-    --sidebar-a:#0c0a09; --sidebar-b:#1a1515; --sidebar-ink:#f1ece9; --sidebar-muted:#a69c99; --sidebar-active:#3a1414; --sidebar-active-ink:#fdc950;
+    --purple:#d79ad4; --purple-bg:#2b1f2a; --sky:#a3b7dc; --sky-bg:#19202e;
+    --sidebar-a:#081f16; --sidebar-b:#0b261b; --sidebar-ink:#ffffff; --sidebar-muted:#7a9c87; --sidebar-active:#05140e; --sidebar-active-ink:#ffffff;
     --shadow:0 1px 2px rgba(0,0,0,.3), 0 10px 28px rgba(0,0,0,.35);
     --skeleton-base:#565150; --skeleton-sheen:rgba(255,255,255,.14); --skeleton-line:rgba(241,236,233,.14);
     color-scheme:dark;
@@ -230,11 +223,12 @@
 :root[data-theme="dark"]{
   --bg:#15120f; --surface:#1c1817; --surface-raised:#241f1e; --surface-sunk:#120f0d;
   --border:#4d4440; --border-soft:#3a332f; --ink:#f1ece9; --ink-soft:#c9c0bc; --muted:#9c938f;
-  --forest:#e2585a; --forest-dim:#ea7a7b; --forest-deep:#f1ece9; --forest-700:#f0a0a1;
+  --forest:#c81b1d; --forest-dim:#b11116; --forest-deep:#f1ece9; --forest-700:#f0a0a1;
   --lime:#fdc950; --lime-ink:#1c1817;
   --green:#5fc98c; --green-bg:#1a2b20;
   --amber:#e3b765; --amber-bg:#2e2515; --blue:#c9c0bc; --blue-bg:#282221; --rose:#e38f8a; --rose-bg:#2e1b19;
-  --sidebar-a:#0c0a09; --sidebar-b:#1a1515; --sidebar-ink:#f1ece9; --sidebar-muted:#a69c99; --sidebar-active:#3a1414; --sidebar-active-ink:#fdc950;
+  --purple:#d79ad4; --purple-bg:#2b1f2a; --sky:#a3b7dc; --sky-bg:#19202e;
+  --sidebar-a:#081f16; --sidebar-b:#0b261b; --sidebar-ink:#ffffff; --sidebar-muted:#7a9c87; --sidebar-active:#05140e; --sidebar-active-ink:#ffffff;
   --shadow:0 1px 2px rgba(0,0,0,.3), 0 10px 28px rgba(0,0,0,.35);
   --skeleton-base:#565150; --skeleton-sheen:rgba(255,255,255,.14); --skeleton-line:rgba(241,236,233,.14);
   color-scheme:dark;
@@ -304,7 +298,7 @@
 .live-nav-link{height:40px;padding:0 11px;display:flex;align-items:center;gap:12px;border-radius:9px;color:#c6d4c9;text-decoration:none;font-size:12px;font-weight:650;position:relative}
 .live-nav-link:hover{background:rgba(255,255,255,.07);color:#fff}
 .live-nav-link.active{background:var(--sidebar-active);color:var(--sidebar-active-ink);font-weight:750}
-.live-nav-link.active:before{content:"";position:absolute;left:-3px;top:7px;bottom:7px;width:3px;border-radius:0 3px 3px 0;background:var(--lime)}
+.live-nav-link.active:before{display:none}
 .live-connection{margin:auto 5px 12px;padding:12px 10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:var(--r-sm);color:var(--sidebar-ink);font-size:10px;font-weight:700;display:grid;grid-template-columns:9px 1fr;align-items:center;column-gap:7px}
 .live-connection small{grid-column:2;color:var(--sidebar-muted);font-size:9px;font-weight:500;margin-top:4px}
 .connection-dot{width:7px;height:7px;border-radius:50%;background:var(--amber)}
@@ -1001,7 +995,7 @@
 .dashboard-page .overview-metric-card.card-default,
 .dashboard-page .overview-panel-card {
   background: var(--surface);
-  border-color: var(--dashboard-border);
+  border-color: transparent;
   box-shadow: var(--shadow);
 }
 
@@ -1093,6 +1087,915 @@
   border-radius: 16px;
   padding: 22px 24px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+}
+
+.overview-income-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.overview-income-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.overview-income-heading h2 {
+  margin: 0;
+  color: var(--dashboard-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.overview-income-heading span {
+  flex: none;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: var(--dashboard-positive-bg);
+  color: var(--dashboard-positive);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.overview-income-total {
+  margin-top: 16px;
+  color: var(--dashboard-ink);
+  font-family: var(--mak-font-display);
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.overview-income-chart {
+  display: flex;
+  flex: 1;
+  min-height: 120px;
+  max-height: 220px;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 20px 0 16px;
+  padding: 0 2px;
+  border-bottom: 1px solid var(--dashboard-border);
+}
+
+.overview-income-bar {
+  flex: 1;
+  min-width: 3px;
+  border-radius: 4px 4px 0 0;
+  background: var(--dashboard-border);
+}
+
+.overview-income-bar.is-positive {
+  background: var(--dashboard-positive);
+}
+
+.overview-income-caption {
+  margin: auto 0 0;
+  color: var(--dashboard-muted);
+  font-size: 12px;
+}
+
+.finance-overview-hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, .7fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 56px);
+  min-height: 220px;
+  margin-bottom: 24px;
+  padding: 30px clamp(24px, 4vw, 42px);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse at 82% 18%, rgba(147, 219, 171, .22), transparent 34%),
+    radial-gradient(ellipse at 100% 100%, rgba(217, 239, 139, .12), transparent 34%),
+    linear-gradient(118deg, #0b3026 0%, #10513f 56%, #176b52 100%);
+  box-shadow: 0 20px 46px rgba(13, 57, 43, .16);
+  color: #fff;
+}
+
+.finance-overview-hero::before,
+.finance-overview-hero::after {
+  position: absolute;
+  z-index: -1;
+  border: 1px solid rgba(226, 249, 218, .12);
+  border-radius: 50%;
+  content: "";
+  pointer-events: none;
+}
+
+.finance-overview-hero::before {
+  top: -190px;
+  right: 3%;
+  width: 390px;
+  height: 390px;
+}
+
+.finance-overview-hero::after {
+  right: -80px;
+  bottom: -240px;
+  width: 430px;
+  height: 430px;
+}
+
+.finance-overview-hero-copy {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.finance-overview-hero-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 16px;
+  color: #d9ef8b;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+
+.finance-overview-hero-mark,
+.finance-overview-hero-art-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background: #d9ef8b;
+  box-shadow: 0 0 0 4px rgba(217, 239, 139, .13);
+}
+
+.finance-overview-hero-divider {
+  width: 1px;
+  height: 13px;
+  margin: 0 2px;
+  background: rgba(255, 255, 255, .3);
+}
+
+.finance-overview-hero-context {
+  color: rgba(255, 255, 255, .64);
+  font-size: 9px;
+  letter-spacing: .12em;
+}
+
+.finance-overview-hero h1 {
+  max-width: 760px;
+  margin: 0;
+  color: #fff;
+  font: 500 clamp(34px, 4vw, 48px)/1.08 var(--font-serif);
+  letter-spacing: -.035em;
+}
+
+.finance-overview-hero-subtitle {
+  max-width: 620px;
+  margin: 12px 0 0;
+  color: rgba(255, 255, 255, .76);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.finance-overview-hero-caption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 21px;
+  color: rgba(255, 255, 255, .82);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.finance-overview-hero-caption-icon {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 1px solid rgba(217, 239, 139, .3);
+  border-radius: 8px;
+  background: rgba(217, 239, 139, .11);
+  color: #d9ef8b;
+}
+
+.finance-overview-hero-caption-separator {
+  color: rgba(255, 255, 255, .48);
+}
+
+.finance-overview-hero-art {
+  position: relative;
+  display: flex;
+  width: min(100%, 310px);
+  min-height: 150px;
+  flex-direction: column;
+  justify-self: end;
+  justify-content: space-between;
+  overflow: hidden;
+  padding: 16px 18px 14px;
+  border: 1px solid rgba(255, 255, 255, .2);
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .045));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 18px 40px rgba(0, 0, 0, .12);
+  backdrop-filter: blur(8px);
+}
+
+.finance-overview-hero-art-header,
+.finance-overview-hero-art-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.finance-overview-hero-art-header > span:first-child {
+  color: rgba(255, 255, 255, .76);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .14em;
+}
+
+.finance-overview-hero-art-icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid rgba(217, 239, 139, .24);
+  border-radius: 10px;
+  background: rgba(217, 239, 139, .12);
+  color: #d9ef8b;
+}
+
+.finance-overview-hero-art-chart {
+  position: relative;
+  display: flex;
+  height: 59px;
+  align-items: flex-end;
+  gap: 9px;
+  padding: 0 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, .2);
+  background: repeating-linear-gradient(to top, transparent 0 18px, rgba(255, 255, 255, .09) 19px 20px);
+}
+
+.finance-overview-hero-art-chart > span {
+  z-index: 1;
+  width: 9px;
+  flex: 1;
+  border: 1px solid rgba(226, 249, 218, .22);
+  border-bottom: 0;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(to top, rgba(217, 239, 139, .22), rgba(217, 239, 139, .62));
+}
+
+.finance-overview-hero-art-chart > span:nth-child(1) { height: 30%; }
+.finance-overview-hero-art-chart > span:nth-child(2) { height: 52%; }
+.finance-overview-hero-art-chart > span:nth-child(3) { height: 41%; }
+.finance-overview-hero-art-chart > span:nth-child(4) { height: 68%; }
+.finance-overview-hero-art-chart > span:nth-child(5) { height: 57%; }
+.finance-overview-hero-art-chart > span:nth-child(6) { height: 86%; }
+
+.finance-overview-hero-art-chart svg {
+  position: absolute;
+  inset: 0 0 -1px;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.finance-overview-hero-art-chart path {
+  fill: none;
+  stroke: #e7f7b2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.finance-overview-hero-art-footer {
+  color: rgba(255, 255, 255, .85);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.finance-overview-section-card {
+  color: var(--ink);
+  background: var(--surface);
+  border-color: var(--border);
+  box-shadow: var(--shadow);
+}
+
+.finance-overview-section-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.finance-overview-section-heading h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.finance-overview-section-eyebrow {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  line-height: 1.2;
+}
+
+.finance-overview-section-description {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.finance-pipeline-card,
+.finance-attention-card {
+  min-height: 300px;
+}
+
+.finance-pipeline-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 18px;
+}
+
+.finance-reports-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--green);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+
+.finance-reports-link:hover {
+  transform: translateY(-1px);
+  border-color: var(--green);
+  background: var(--surface);
+}
+
+.finance-reports-link:focus-visible,
+.finance-attention-item:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+}
+
+.finance-pipeline-stage {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 13px;
+  min-width: 0;
+  min-height: 82px;
+  padding: 13px;
+  border-color: var(--border);
+  background: var(--surface-raised);
+  transition: border-color 140ms ease, transform 140ms ease;
+}
+
+.finance-pipeline-stage:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--green) 38%, var(--border));
+}
+
+.finance-pipeline-stage-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.finance-pipeline-stage-label {
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.07em;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+.finance-pipeline-stage-count {
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.finance-pipeline-stage-meter {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.finance-pipeline-stage-meter > span {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  border-radius: inherit;
+  background: var(--green);
+  transition: width 220ms ease;
+}
+
+.finance-attention-heading {
+  margin-bottom: 14px;
+}
+
+.finance-attention-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  padding: 7px 9px;
+  border: 1px solid color-mix(in srgb, var(--amber) 25%, var(--border));
+  border-radius: 999px;
+  background: var(--amber-bg);
+  color: var(--amber);
+  font-size: 10px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.finance-attention-list {
+  display: grid;
+  gap: 7px;
+  max-height: 320px;
+  overflow: auto;
+  padding: 2px 4px 2px 1px;
+}
+
+.finance-attention-item {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+
+.finance-attention-item:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--green) 40%, var(--border));
+  background: color-mix(in srgb, var(--green) 7%, var(--surface-raised));
+}
+
+.finance-attention-index {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--green);
+  font-size: 10px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.finance-attention-copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.finance-attention-title,
+.finance-attention-subtext {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.finance-attention-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.finance-attention-subtext {
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.finance-attention-chevron {
+  color: var(--muted);
+  transition: color 140ms ease, transform 140ms ease;
+}
+
+.finance-attention-item:hover .finance-attention-chevron {
+  transform: translateX(2px);
+  color: var(--green);
+}
+
+.finance-activity-card {
+  min-height: 320px;
+}
+
+.finance-activity-heading {
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.finance-activity-clock {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-raised);
+  color: var(--green);
+}
+
+.finance-activity-list {
+  display: grid;
+  max-height: 300px;
+  overflow: auto;
+  margin: 0;
+  padding: 0 4px 0 0;
+  list-style: none;
+}
+
+.finance-activity-item {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 0;
+}
+
+.finance-activity-item + .finance-activity-item {
+  border-top: 1px solid var(--border);
+}
+
+.finance-activity-marker {
+  position: relative;
+  display: block;
+  width: 14px;
+}
+
+.finance-activity-marker::before {
+  position: absolute;
+  top: 5px;
+  left: 3px;
+  z-index: 1;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 0 1px var(--green);
+  content: "";
+}
+
+.finance-activity-marker::after {
+  position: absolute;
+  top: 13px;
+  bottom: -11px;
+  left: 6px;
+  width: 1px;
+  background: var(--border);
+  content: "";
+}
+
+.finance-activity-item:last-child .finance-activity-marker::after {
+  display: none;
+}
+
+.finance-activity-copy {
+  min-width: 0;
+}
+
+.finance-activity-copy p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.finance-activity-copy strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.finance-activity-copy time {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.3;
+}
+
+.finance-insight-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-width: 0;
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--mak-green-600) 20%, var(--border));
+  background:
+    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--mak-green-tint) 72%, transparent), transparent 44%),
+    linear-gradient(145deg, var(--surface), color-mix(in srgb, var(--surface) 88%, var(--mak-green-tint)));
+  box-shadow: 0 12px 30px color-mix(in srgb, var(--ink) 7%, transparent);
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+
+.finance-insight-card:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--mak-green-600) 42%, var(--border));
+  box-shadow: 0 18px 38px color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .finance-reports-link:hover,
+  .finance-pipeline-stage:hover,
+  .finance-attention-item:hover,
+  .finance-attention-item:hover .finance-attention-chevron,
+  .finance-insight-card:hover {
+    transform: none;
+  }
+}
+
+.finance-insight-card:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--mak-green-500) 55%, transparent);
+  outline-offset: 3px;
+}
+
+.finance-income-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+
+.finance-insight-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.finance-insight-kicker {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .14em;
+}
+
+.finance-insight-heading h2 {
+  margin: 0;
+  color: var(--ink);
+  font: 600 17px/1.2 var(--font-serif);
+  letter-spacing: -.025em;
+}
+
+.finance-insight-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--mak-green-600) 20%, var(--border));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--mak-green-tint) 72%, var(--surface));
+  color: var(--mak-green-600);
+}
+
+.finance-income-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.finance-income-amount {
+  color: var(--ink);
+  font: 600 clamp(28px, 3vw, 36px)/1 var(--font-serif);
+  letter-spacing: -.045em;
+}
+
+.finance-income-period {
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  color: var(--muted);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  white-space: nowrap;
+}
+
+.finance-income-chart {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  height: 126px;
+  padding: 11px 12px 8px;
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  background:
+    linear-gradient(to top, color-mix(in srgb, var(--border) 55%, transparent) 1px, transparent 1px);
+  background-size: 100% 33.333%;
+  background-color: color-mix(in srgb, var(--surface-raised) 72%, transparent);
+}
+
+.finance-income-column {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
+
+.finance-income-column-track {
+  display: flex;
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.finance-income-bar {
+  display: block;
+  width: min(100%, 24px);
+  min-height: 3px;
+  border-radius: 8px 8px 3px 3px;
+  background: linear-gradient(180deg, var(--mak-green-500), var(--mak-green-600));
+  box-shadow: 0 3px 9px color-mix(in srgb, var(--mak-green-600) 20%, transparent);
+  transition: height .2s ease, filter .2s ease;
+}
+
+.finance-income-column:hover .finance-income-bar {
+  filter: brightness(1.12);
+}
+
+.finance-income-bar--current {
+  background: linear-gradient(180deg, var(--mak-gold-500), var(--mak-gold-700));
+}
+
+.finance-income-bar--empty {
+  min-height: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.finance-income-column-label {
+  color: var(--muted);
+  font-size: 8px;
+  font-weight: 750;
+  line-height: 1;
+}
+
+.finance-insight-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 550;
+  line-height: 1.5;
+}
+
+.finance-insight-link {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  color: var(--mak-green-600);
+  font-size: 9px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.finance-facilities-card {
+  display: flex;
+  min-height: 330px;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.finance-facility-list {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 1px 5px 1px 1px;
+  scrollbar-color: var(--border) transparent;
+  scrollbar-width: thin;
+}
+
+.finance-facility-row {
+  display: block;
+  width: 100%;
+  flex: 0 0 auto;
+  padding: 11px 12px 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 75%, transparent);
+  color: var(--ink);
+  text-align: left;
+  transition: border-color .16s ease, background-color .16s ease, transform .16s ease;
+}
+
+.finance-facility-row:hover {
+  transform: translateX(2px);
+  border-color: color-mix(in srgb, var(--mak-green-600) 42%, var(--border));
+  background: color-mix(in srgb, var(--mak-green-tint) 50%, var(--surface));
+}
+
+.finance-facility-row-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 9px;
+}
+
+.finance-facility-name {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.finance-facility-bookings {
+  flex: 0 0 auto;
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--mak-green-tint) 75%, var(--surface));
+  color: var(--mak-green-600);
+  font-size: 8px;
+  font-weight: 800;
+}
+
+.finance-facility-progress {
+  display: block;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+.finance-facility-progress-value {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--mak-green-600), var(--mak-green-500));
+  transition: width .2s ease;
+}
+
+.finance-facility-caption {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 8px;
+  font-weight: 650;
 }
 
 .pipeline-panel-card {
@@ -1264,7 +2167,7 @@
 }
 
 .telecoms-requests-page{
-  --requests-accent:#176b52;
+  --requests-accent:var(--forest);
   --requests-accent-soft:#eaf5ef;
 }
 .telecoms-requests-page>.live-page-heading{
@@ -1296,8 +2199,8 @@
   box-shadow:0 6px 16px color-mix(in srgb,var(--requests-accent) 20%,transparent);
 }
 .telecoms-requests-page .heading-actions .btn-primary:hover:not(:disabled){
-  border-color:#11563f;
-  background:#11563f;
+  border-color:var(--forest-dim);
+  background:var(--forest-dim);
   color:#fff;
 }
 .telecoms-requests-page .telecoms-requests-page__guide-trigger{
@@ -1433,7 +2336,7 @@
   pointer-events:none;
 }
 .telecoms-requests-guide{
-  --requests-accent:#176b52;
+  --requests-accent:var(--forest);
   --requests-accent-soft:#eaf5ef;
   --surface:#fff;
   --ink:#0f172a;
@@ -1441,7 +2344,7 @@
   --muted:#64748b;
   --border:#cbd5e1;
   --border-soft:#e2e8f0;
-  --forest-dim:#11563f;
+  --forest-dim:#b11116;
   position:fixed;
   z-index:2000;
   right:20px;
@@ -1624,12 +2527,258 @@
   .telecoms-requests-guide__heading h2{font-size:14px}
 }
 
+.telecoms-requests-page{
+  --requests-accent:var(--forest);
+  --requests-accent-soft:color-mix(in srgb,var(--forest) 10%,var(--surface));
+}
+.telecoms-requests-page>.live-page-heading{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  min-height:238px;
+  align-items:flex-end;
+  margin-bottom:22px!important;
+  padding:clamp(28px,4vw,48px);
+  border:1px solid color-mix(in srgb,var(--forest) 48%,transparent);
+  border-radius:24px;
+  background:
+    radial-gradient(ellipse at 86% 16%,color-mix(in srgb,var(--mak-gold-500) 18%,transparent),transparent 37%),
+    linear-gradient(112deg,var(--forest-deep),var(--forest) 68%,color-mix(in srgb,var(--forest-deep) 82%,var(--forest)));
+  box-shadow:0 20px 46px color-mix(in srgb,var(--forest-deep) 17%,transparent);
+}
+.telecoms-requests-page>.live-page-heading::before{
+  position:absolute;
+  z-index:-1;
+  inset:0;
+  background-image:
+    linear-gradient(color-mix(in srgb,var(--mak-green-500) 12%,transparent) 1px,transparent 1px),
+    linear-gradient(90deg,color-mix(in srgb,var(--mak-green-500) 12%,transparent) 1px,transparent 1px);
+  background-size:34px 34px;
+  content:"";
+  mask-image:linear-gradient(90deg,transparent 8%,#000 100%);
+  pointer-events:none;
+}
+.telecoms-requests-page>.live-page-heading::after{
+  position:absolute;
+  z-index:-1;
+  top:-138px;
+  right:4%;
+  width:390px;
+  aspect-ratio:1;
+  border:1px solid color-mix(in srgb,var(--mak-gold-500) 26%,transparent);
+  border-radius:50%;
+  background:
+    radial-gradient(circle,transparent 0 34%,color-mix(in srgb,var(--mak-gold-500) 12%,transparent) 34.2% 34.5%,transparent 34.7% 55%,color-mix(in srgb,var(--mak-gold-500) 18%,transparent) 55.2% 55.5%,transparent 55.7%),
+    radial-gradient(circle,color-mix(in srgb,var(--mak-green-500) 20%,transparent),transparent 70%);
+  box-shadow:0 0 0 28px color-mix(in srgb,var(--mak-gold-500) 4%,transparent),0 0 0 68px color-mix(in srgb,var(--mak-gold-500) 3%,transparent);
+  content:"";
+  pointer-events:none;
+}
+.telecoms-requests-page>.live-page-heading>div{
+  position:relative;
+  z-index:1;
+}
+.telecoms-requests-page>.live-page-heading .eyebrow,
+.telecoms-theme .telecoms-requests-page>.live-page-heading .eyebrow{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  color:var(--mak-gold-500)!important;
+  font-size:10px;
+  letter-spacing:.19em;
+}
+.telecoms-requests-page>.live-page-heading .eyebrow::before{
+  width:20px;
+  height:1px;
+  background:var(--mak-gold-500);
+  content:"";
+}
+.telecoms-requests-page>.live-page-heading h1,
+.telecoms-theme .telecoms-requests-page>.live-page-heading h1{
+  position:relative;
+  margin:16px 0 10px!important;
+  color:#fff!important;
+  font-size:clamp(34px,4.4vw,52px)!important;
+  letter-spacing:-.055em!important;
+  text-wrap:balance;
+}
+.telecoms-requests-page>.live-page-heading p:not(.eyebrow),
+.telecoms-theme .telecoms-requests-page>.live-page-heading p:not(.eyebrow){
+  max-width:560px;
+  color:color-mix(in srgb,#fff 78%,var(--mak-green-500))!important;
+  font-size:13px;
+}
+.telecoms-requests-page .heading-actions{
+  position:relative;
+  z-index:1;
+  gap:10px;
+}
+.telecoms-requests-page .heading-actions .btn{
+  min-height:44px;
+  border-radius:12px;
+  transition:transform .18s ease,background .18s ease,border-color .18s ease,box-shadow .18s ease;
+}
+.telecoms-requests-page .heading-actions .btn-primary{
+  border-color:var(--mak-gold-500);
+  background:var(--mak-gold-500);
+  color:var(--mak-black-900);
+  box-shadow:0 8px 22px color-mix(in srgb,var(--mak-gold-500) 18%,transparent);
+}
+.telecoms-requests-page .heading-actions .btn-primary:hover:not(:disabled){
+  transform:translateY(-2px);
+  border-color:color-mix(in srgb,var(--mak-gold-500) 82%,white);
+  background:color-mix(in srgb,var(--mak-gold-500) 88%,white);
+  color:var(--mak-black-900);
+  box-shadow:0 12px 26px color-mix(in srgb,var(--mak-gold-500) 23%,transparent);
+}
+.telecoms-requests-page .telecoms-requests-page__guide-trigger{
+  border-color:color-mix(in srgb,#fff 32%,transparent);
+  background:color-mix(in srgb,#fff 7%,transparent);
+  color:#fff;
+  backdrop-filter:blur(8px);
+}
+.telecoms-requests-page .telecoms-requests-page__guide-trigger:hover{
+  transform:translateY(-2px);
+  border-color:color-mix(in srgb,var(--mak-gold-500) 68%,transparent);
+  background:color-mix(in srgb,var(--mak-gold-500) 12%,transparent);
+  color:#fff;
+}
+.telecoms-theme .telecoms-requests-page .heading-actions .telecoms-requests-page__guide-trigger--compact{
+  width:34px!important;
+  min-width:34px!important;
+  max-width:34px!important;
+  height:34px!important;
+  min-height:34px!important;
+  flex:0 0 34px!important;
+  padding:0!important;
+  border-radius:10px!important;
+  gap:0!important;
+}
+.telecoms-theme .telecoms-requests-page .heading-actions .telecoms-requests-page__guide-trigger--compact svg{
+  width:14px;
+  height:14px;
+}
+.telecoms-theme .telecoms-requests-page .heading-actions .telecoms-requests-page__guide-trigger--compact .telecoms-requests-page__guide-label{
+  display:none;
+}
+.telecoms-requests-page__panel{
+  padding:20px;
+  border:1px solid color-mix(in srgb,var(--forest) 12%,var(--border));
+  border-radius:20px;
+  background:var(--surface);
+  box-shadow:0 18px 42px color-mix(in srgb,var(--forest-deep) 8%,transparent);
+}
+.telecoms-requests-page__search{
+  width:min(100%,560px);
+  margin-bottom:18px;
+}
+.telecoms-requests-page__search input{
+  min-height:48px;
+  padding:0 16px;
+  border-color:color-mix(in srgb,var(--forest) 17%,var(--border));
+  border-radius:13px;
+  background:var(--surface-raised);
+  font-size:12px;
+}
+.telecoms-requests-page__search input:focus{
+  border-color:var(--forest);
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--forest) 12%,transparent);
+}
+.telecoms-requests-page .live-table-wrap{
+  border:1px solid var(--border-soft);
+  border-radius:15px!important;
+}
+.telecoms-requests-page #telecoms-requests-table .live-table{
+  min-width:940px;
+}
+.telecoms-requests-page #telecoms-requests-table .live-table th{
+  padding:15px 16px!important;
+  background:color-mix(in srgb,var(--mak-gold-500) 10%,var(--surface-raised))!important;
+  color:var(--ink-soft)!important;
+  font-size:9px!important;
+  letter-spacing:.13em!important;
+}
+.telecoms-requests-page #telecoms-requests-table .live-table td{
+  padding:16px!important;
+  transition:background .18s ease;
+}
+.telecoms-requests-page #telecoms-requests-table .telecoms-requests-page__row{
+  cursor:pointer;
+}
+.telecoms-requests-page #telecoms-requests-table .telecoms-requests-page__row:focus-visible td{
+  box-shadow:inset 0 2px var(--forest),inset 0 -2px var(--forest);
+}
+.telecoms-requests-page #telecoms-requests-table .telecoms-requests-page__row:focus-visible td:first-child{
+  box-shadow:inset 2px 0 var(--forest),inset 0 2px var(--forest),inset 0 -2px var(--forest);
+}
+.telecoms-requests-page #telecoms-requests-table .telecoms-requests-page__row:focus-visible td:last-child{
+  box-shadow:inset -2px 0 var(--forest),inset 0 2px var(--forest),inset 0 -2px var(--forest);
+}
+.telecoms-requests-page #telecoms-requests-table .live-table tbody tr:nth-child(even) td{
+  background:color-mix(in srgb,var(--forest) 2%,var(--surface));
+}
+.telecoms-requests-page #telecoms-requests-table .live-table tbody tr:hover td{
+  background:color-mix(in srgb,var(--mak-gold-500) 8%,var(--surface))!important;
+}
+.telecoms-requests-page .live-table .tx-mono b{
+  border-color:color-mix(in srgb,var(--forest) 14%,var(--border));
+  border-radius:7px;
+  background:color-mix(in srgb,var(--forest) 5%,var(--surface));
+  color:var(--forest);
+  font-size:10px;
+  letter-spacing:.025em;
+}
+.telecoms-requests-page .live-table .btn-sm{
+  min-height:34px;
+  padding:0 14px;
+  border-radius:10px;
+}
+.telecoms-requests-page .live-table .btn-sm:hover{
+  transform:translateY(-1px);
+  box-shadow:0 5px 12px color-mix(in srgb,var(--forest) 10%,transparent);
+}
+@media(max-width:980px){
+  .telecoms-requests-page>.live-page-heading{
+    align-items:flex-start;
+  }
+}
+@media(max-width:720px){
+  .telecoms-requests-page>.live-page-heading{
+    align-items:flex-start;
+    min-height:0;
+    padding:27px 21px;
+    border-radius:20px;
+  }
+  .telecoms-requests-page>.live-page-heading::after{
+    top:-115px;
+    right:-185px;
+    width:310px;
+  }
+  .telecoms-requests-page>.live-page-heading h1{
+    font-size:clamp(32px,9vw,42px)!important;
+  }
+  .telecoms-requests-page>.live-page-heading p:not(.eyebrow){
+    max-width:38ch;
+  }
+  .telecoms-requests-page__panel{
+    padding:13px;
+    border-radius:16px;
+  }
+}
+
 @media(max-width: 900px) {
   .overview-metric-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .overview-middle-grid {
     grid-template-columns: 1fr;
+  }
+  .finance-overview-hero {
+    grid-template-columns: minmax(0, 1fr) minmax(220px, .65fr);
+    gap: 24px;
+  }
+  .finance-overview-hero-art {
+    min-height: 138px;
   }
 }
 
@@ -1643,6 +2792,31 @@
   .pipeline-panel-card {
     height: auto;
     min-height: 410px;
+  }
+  .finance-overview-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+    min-height: 0;
+    padding: 24px 20px;
+    border-radius: 20px;
+  }
+  .finance-overview-hero-eyebrow {
+    flex-wrap: wrap;
+    row-gap: 7px;
+    font-size: 9px;
+  }
+  .finance-overview-hero-context {
+    font-size: 8px;
+  }
+  .finance-overview-hero h1 {
+    font-size: clamp(32px, 9vw, 40px);
+  }
+  .finance-overview-hero-subtitle {
+    font-size: 13px;
+  }
+  .finance-overview-hero-art {
+    width: 100%;
+    min-height: 130px;
   }
 }
 
@@ -1872,7 +3046,7 @@ td.tx-negative{color:var(--rose)}
 .ops-modal-facts{background:var(--surface-raised);border-radius:var(--r-sm);padding:14px;border:1px solid var(--border-soft);margin-bottom:16px;display:grid;gap:8px}
 .ops-modal-fact{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink-soft)}
 .ops-modal-desc{font-size:12px;color:var(--muted);line-height:1.5;margin:0 0 16px}
-.ops-modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+.ops-modal-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:20px}
 @media(max-width:720px){.ops-board{grid-template-columns:repeat(4,minmax(220px,78vw));scroll-snap-type:x mandatory}.ops-column{scroll-snap-align:start}}
 .partner-status{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:600;background:var(--surface-raised);color:var(--muted);border:none;font-family:inherit;cursor:default}
 button.partner-status{cursor:pointer}
@@ -2183,12 +3357,12 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 
 .curved-select-option:hover,
 .curved-select-option:focus-visible {
-  background: #f1f7f3;
-  color: var(--forest-deep);
+  background: var(--surface-raised);
+  color: var(--ink);
 }
 
 .curved-select-option.is-selected {
-  background: #e2f4ea;
+  background: var(--green-bg);
   color: var(--forest-deep);
   font-weight: 700;
 }
@@ -2202,7 +3376,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   font-size: 11px;
   padding: 2px 8px;
   border-radius: 9999px;
-  background: #e2f4ea;
+  background: var(--green-bg);
   color: var(--forest-deep);
   font-weight: 700;
 }
@@ -2298,7 +3472,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 }
 
 .side-card-icon.accent-green {
-  background: #e2f4ea;
+  background: var(--green-bg);
   color: #0d6e43;
 }
 
@@ -2586,7 +3760,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 }
 
 .queue-row.active {
-  border-color: #0b3426;
+  border-color: var(--forest-deep);
   background: var(--surface);
   box-shadow: 0 4px 18px rgba(11, 52, 38, 0.12);
   outline: 2px solid rgba(11, 52, 38, 0.2);
@@ -3143,7 +4317,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 }
 
 .review-queue-card.active {
-  border-color: #0b3426;
+  border-color: var(--forest-deep);
   background: var(--surface);
   box-shadow: 0 4px 18px rgba(11, 52, 38, 0.12);
   outline: 2px solid rgba(11, 52, 38, 0.2);
@@ -3680,83 +4854,14 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   }
 }
 
-/* =====================================================================
- * Telecoms Domain Theme & Typography Overhauls (Clear & High Contrast)
- * ===================================================================== */
-.telecoms-theme {
-  --bg: #f8fafc;
-  --surface: #ffffff;
-  --surface-raised: #f1f5f9;
-  --surface-sunk: #e2e8f0;
-  --border: #cbd5e1;
-  --border-soft: #e2e8f0;
-  --ink: #0f172a;
-  --ink-soft: #334155;
-  --muted: #64748b;
-  --forest: #176b52;
-  --forest-dim: #11563f;
-  --forest-deep: #0b3426;
-  --forest-700: #0a2e22;
-  --green: #15803d;
-  --green-bg: #dcfce7;
-  --amber: #b45309;
-  --amber-bg: #fef3c7;
-  --blue: #1d4ed8;
-  --blue-bg: #dbeafe;
-  --rose: #b91c1c;
-  --rose-bg: #fee2e2;
-  font-family: var(--font-sans, 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .telecoms-theme {
-    --bg: #15120f;
-    --surface: #1c1817;
-    --surface-raised: #241f1e;
-    --surface-sunk: #120f0d;
-    --border: #4d4440;
-    --border-soft: #3a332f;
-    --ink: #f1ece9;
-    --ink-soft: #c9c0bc;
-    --muted: #9c938f;
-    --forest: #5fc98c;
-    --forest-dim: #75d7a4;
-    --forest-deep: #f1ece9;
-    --forest-700: #b7e5c7;
-    --green: #5fc98c;
-    --green-bg: #1a2b20;
-    --amber: #e3b765;
-    --amber-bg: #2e2515;
-    --blue: #91b7f4;
-    --blue-bg: #1e2b43;
-    --rose: #e38f8a;
-    --rose-bg: #2e1b19;
-  }
-}
-
-:root[data-theme="dark"] .telecoms-theme {
-  --bg: #15120f;
-  --surface: #1c1817;
-  --surface-raised: #241f1e;
-  --surface-sunk: #120f0d;
-  --border: #4d4440;
-  --border-soft: #3a332f;
-  --ink: #f1ece9;
-  --ink-soft: #c9c0bc;
-  --muted: #9c938f;
-  --forest: #5fc98c;
-  --forest-dim: #75d7a4;
-  --forest-deep: #f1ece9;
-  --forest-700: #b7e5c7;
-  --green: #5fc98c;
-  --green-bg: #1a2b20;
-  --amber: #e3b765;
-  --amber-bg: #2e2515;
-  --blue: #91b7f4;
-  --blue-bg: #1e2b43;
-  --rose: #e38f8a;
-  --rose-bg: #2e1b19;
-}
+/* Telecoms Requests has had its own scoped slate/green theme here
+   (.telecoms-theme), overriding bg/surface/ink/border/forest/green/amber/
+   blue/rose with a non-Makerere palette (actual blue, actual green primary
+   buttons) plus a light+dark variant of its own. Removed so Telecoms
+   inherits the same Makerere red/black/green/gold/silver tokens, and the
+   same light/dark theme handling, as every other domain — see the same
+   decision already made for Textile earlier in this file. If this reappears, raise
+   it with the Telecoms owner rather than re-deleting it silently. */
 
 /* Page Spacing & Title */
 .telecoms-theme .live-content {
@@ -3793,24 +4898,24 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 /* Primary and Outline Buttons */
 .telecoms-theme .btn-primary,
 .telecoms-theme .topbar-action-btn {
-  background: #176b52 !important;
-  border-color: #176b52 !important;
+  background: var(--forest) !important;
+  border-color: var(--forest) !important;
   color: #ffffff !important;
   font-size: 13.5px !important;
   font-weight: 700 !important;
   padding: 8px 18px !important;
   min-height: 40px !important;
   border-radius: 8px !important;
-  box-shadow: 0 1px 2px rgba(23, 107, 82, 0.2);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--forest) 20%, transparent);
   transition: all 0.18s ease-in-out !important;
 }
 
 .telecoms-theme .btn-primary:hover:not(:disabled),
 .telecoms-theme .topbar-action-btn:hover:not(:disabled) {
-  background: #11563f !important;
-  border-color: #11563f !important;
+  background: var(--forest-dim) !important;
+  border-color: var(--forest-dim) !important;
   transform: translateY(-1px);
-  box-shadow: 0 4px 14px rgba(23, 107, 82, 0.25);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--forest) 25%, transparent);
 }
 
 .telecoms-theme .btn-outline {
@@ -3939,35 +5044,35 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   color: var(--green) !important;
   border: 1.5px solid color-mix(in srgb, var(--green) 35%, var(--border)) !important;
 }
-.telecoms-theme .tx-status.tx-positive i { background: #16a34a !important; }
+.telecoms-theme .tx-status.tx-positive i { background: var(--green) !important; }
 
 .telecoms-theme .tx-status.tx-attention {
   background: var(--amber-bg) !important;
   color: var(--amber) !important;
   border: 1.5px solid color-mix(in srgb, var(--amber) 35%, var(--border)) !important;
 }
-.telecoms-theme .tx-status.tx-attention i { background: #d97706 !important; }
+.telecoms-theme .tx-status.tx-attention i { background: var(--amber) !important; }
 
 .telecoms-theme .tx-status.tx-danger {
   background: var(--rose-bg) !important;
   color: var(--rose) !important;
   border: 1.5px solid color-mix(in srgb, var(--rose) 35%, var(--border)) !important;
 }
-.telecoms-theme .tx-status.tx-danger i { background: #dc2626 !important; }
+.telecoms-theme .tx-status.tx-danger i { background: var(--rose) !important; }
 
 .telecoms-theme .tx-status.tx-progress {
   background: var(--blue-bg) !important;
   color: var(--blue) !important;
   border: 1.5px solid color-mix(in srgb, var(--blue) 35%, var(--border)) !important;
 }
-.telecoms-theme .tx-status.tx-progress i { background: #2563eb !important; }
+.telecoms-theme .tx-status.tx-progress i { background: var(--blue) !important; }
 
 .telecoms-theme .tx-status.tx-neutral {
   background: var(--surface-raised) !important;
   color: var(--ink-soft) !important;
   border: 1.5px solid var(--border) !important;
 }
-.telecoms-theme .tx-status.tx-neutral i { background: #64748b !important; }
+.telecoms-theme .tx-status.tx-neutral i { background: var(--muted) !important; }
 
 /* Panels and Form Fields */
 .telecoms-theme .live-panel {
@@ -4017,7 +5122,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 .telecoms-theme .tx-form textarea:focus {
   border-color: var(--forest) !important;
   outline: none !important;
-  box-shadow: 0 0 0 3px rgba(23, 107, 82, 0.2) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--forest) 20%, transparent) !important;
 }
 
 .ui-skeleton {
@@ -4357,7 +5462,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   display: flex;
   align-items: center;
   gap: 7px;
-  color: #176b52 !important;
+  color: var(--forest) !important;
   font-size: 9px !important;
   letter-spacing: 0.13em;
 }
@@ -4383,17 +5488,17 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   flex: none;
   min-height: 44px !important;
   padding-inline: 17px !important;
-  border-color: #176b52 !important;
-  background: #176b52 !important;
+  border-color: var(--forest) !important;
+  background: var(--forest) !important;
   color: #fff !important;
   border-radius: 12px !important;
-  box-shadow: 0 7px 16px rgba(23, 107, 82, 0.16) !important;
+  box-shadow: 0 7px 16px color-mix(in srgb, var(--forest) 16%, transparent) !important;
   font-size: 11px !important;
 }
 
 .telecoms-equipment-hero__action:hover:not(:disabled) {
-  border-color: #11563f !important;
-  background: #11563f !important;
+  border-color: var(--forest-dim) !important;
+  background: var(--forest-dim) !important;
 }
 .login-screen--framed .signup-card .login-brand{margin-bottom:22px}
 .login-screen--framed .signup-card .brand-crest{
@@ -4410,7 +5515,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   position: absolute;
   right: 12%;
   bottom: -34px;
-  color: #176b52;
+  color: var(--forest);
   opacity: 0.055;
   pointer-events: none;
 }
@@ -4465,7 +5570,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   place-items: center;
   border-radius: 10px;
   background: #edf6ef;
-  color: #176b52;
+  color: var(--forest);
 }
 
 .telecoms-equipment-metric p {
@@ -4584,7 +5689,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 .telecoms-equipment-search:focus-within,
 .telecoms-equipment-filter:focus-within {
   border-color: #72a58a;
-  box-shadow: 0 0 0 3px rgba(23, 107, 82, 0.1);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--forest) 10%, transparent);
 }
 
 .telecoms-equipment-filter select {
@@ -4646,7 +5751,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   border: 1px solid #dcebe0;
   border-radius: 12px;
   background: #eff7f1;
-  color: #176b52;
+  color: var(--forest);
 }
 
 .telecoms-equipment-card__copy {
@@ -4813,7 +5918,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   display: flex;
   align-items: center;
   gap: 7px;
-  color: #176b52 !important;
+  color: var(--forest) !important;
   font-size: 9px !important;
   letter-spacing: 0.13em;
 }
@@ -4839,24 +5944,24 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   flex: none;
   min-height: 44px !important;
   padding-inline: 17px !important;
-  border-color: #176b52 !important;
-  background: #176b52 !important;
+  border-color: var(--forest) !important;
+  background: var(--forest) !important;
   color: #fff !important;
   border-radius: 12px !important;
-  box-shadow: 0 7px 16px rgba(23, 107, 82, 0.16) !important;
+  box-shadow: 0 7px 16px color-mix(in srgb, var(--forest) 16%, transparent) !important;
   font-size: 11px !important;
 }
 
 .telecoms-equipment-hero__action:hover:not(:disabled) {
-  border-color: #11563f !important;
-  background: #11563f !important;
+  border-color: var(--forest-dim) !important;
+  background: var(--forest-dim) !important;
 }
 
 .telecoms-equipment-hero__stamp {
   position: absolute;
   right: 12%;
   bottom: -34px;
-  color: #176b52;
+  color: var(--forest);
   opacity: 0.055;
   pointer-events: none;
 }
@@ -4911,7 +6016,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   place-items: center;
   border-radius: 10px;
   background: #edf6ef;
-  color: #176b52;
+  color: var(--forest);
 }
 .login-screen--framed{
   min-height:100vh;
@@ -5108,7 +6213,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 .telecoms-equipment-search:focus-within,
 .telecoms-equipment-filter:focus-within {
   border-color: #72a58a;
-  box-shadow: 0 0 0 3px rgba(23, 107, 82, 0.1);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--forest) 10%, transparent);
 }
 
 .telecoms-equipment-filter select {
@@ -5180,7 +6285,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   border: 1px solid #dcebe0;
   border-radius: 12px;
   background: #eff7f1;
-  color: #176b52;
+  color: var(--forest);
 }
 
 .telecoms-equipment-card__copy {
@@ -5403,8 +6508,8 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 }
 
 .telecoms-equipment-fault .tx-actions .btn-primary {
-  border-color: #176b52 !important;
-  background: #176b52 !important;
+  border-color: var(--forest) !important;
+  background: var(--forest) !important;
   color: #fff !important;
 }
 
@@ -6291,6 +7396,39 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 .my-submissions-table .case-title b{font-size:11px}
 .my-submissions-table .case-title small{font-size:9px}
 .my-submissions-response{display:inline-flex;margin-top:7px;text-decoration:none}
+.my-submissions-delete{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  margin-top:7px;
+  margin-left:8px;
+  padding:4px 9px;
+  border:1px solid hsl(var(--border));
+  border-radius:var(--r-xs);
+  background:var(--surface);
+  color:var(--muted);
+  font:650 9px var(--font-sans);
+  cursor:pointer;
+  transition:border-color .15s ease,color .15s ease,background .15s ease;
+}
+.my-submissions-delete:hover{color:#b42318;border-color:color-mix(in srgb,#b42318 35%,var(--border));background:color-mix(in srgb,#b42318 7%,var(--surface))}
+.my-submissions-delete:disabled{opacity:.6;cursor:progress}
+.my-submissions-delete--danger{background:#b42318;border-color:#b42318;color:#fff}
+.my-submissions-delete--danger:hover{background:#971c13;border-color:#971c13;color:#fff}
+.my-submissions-delete-confirm{display:inline-flex;align-items:center;gap:8px;margin-top:7px;margin-left:8px;white-space:normal}
+.my-submissions-delete-confirm>span{color:var(--muted);font-size:9px}
+.my-submissions-delete-confirm .my-submissions-delete{margin:0}
+.my-submissions-notice{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:11px 14px;
+  border:1px solid #bfe3cd;
+  border-radius:12px;
+  background:#eef8f1;
+  color:#277348;
+  font-size:11px;
+}
 .my-submissions-category{
   display:inline-flex;
   align-items:center;
@@ -6470,6 +7608,128 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   .submitter-service-request__pagination button{flex:1}
 }
 .submitter-hub__tips{padding:21px;border-top:3px solid var(--hub-hero-b)}
+.submitter-hub--requests .submitter-service-requests{gap:13px;padding:20px 22px 22px}
+.submitter-hub--requests .submitter-service-requests__search{height:46px;gap:10px;padding:0 13px;border-radius:13px;transition:border-color .18s ease,box-shadow .18s ease,background .18s ease}
+.submitter-hub--requests .submitter-service-requests__search:focus-within{border-color:color-mix(in srgb,var(--hub-hero-b) 60%,var(--border));background:color-mix(in srgb,var(--hub-hero-b) 3%,var(--surface));box-shadow:0 0 0 4px color-mix(in srgb,var(--hub-hero-b) 12%,transparent)}
+.submitter-hub--requests .submitter-service-requests__search input{font-size:11px}
+.submitter-hub--requests .submitter-service-requests__search button{width:28px;height:28px;border-radius:9px;transition:background .15s ease,color .15s ease}
+.submitter-hub--requests .submitter-service-requests__search button:hover{background:var(--surface-raised);color:var(--ink)}
+.submitter-hub--requests .submitter-service-requests__count{width:fit-content;padding:6px 10px;border:1px solid color-mix(in srgb,var(--hub-hero-b) 16%,var(--border-soft));border-radius:999px;background:color-mix(in srgb,var(--hub-hero-b) 6%,var(--surface));color:var(--ink-soft);font-weight:650}
+.submitter-hub--requests .submitter-service-requests__state{min-height:210px;border:1px dashed hsl(var(--border));border-radius:17px;background:color-mix(in srgb,var(--hub-hero-b) 3%,var(--surface))}
+.submitter-hub--requests .submitter-service-requests__state h3{font-size:14px}
+.submitter-hub--requests .submitter-service-requests__state p{max-width:340px;font-size:10px}
+.submitter-hub--requests .submitter-service-requests__list{gap:14px}
+.submitter-hub--requests .submitter-service-request{position:relative;min-width:0;gap:13px;overflow:hidden;padding:19px;border:1px solid hsl(var(--border));border-radius:17px;background:linear-gradient(155deg,var(--surface),color-mix(in srgb,var(--hub-hero-b) 3%,var(--surface)));box-shadow:0 6px 20px rgba(27,45,38,.045);transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.submitter-hub--requests .submitter-service-request::before{position:absolute;top:0;left:19px;width:48px;height:3px;border-radius:0 0 4px 4px;background:var(--hub-hero-b);content:"";opacity:.75}
+.submitter-hub--requests .submitter-service-request:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--hub-hero-b) 30%,var(--border));box-shadow:0 12px 26px rgba(27,45,38,.09)}
+.submitter-hub--requests .submitter-service-request__top{gap:10px 14px}
+.submitter-hub--requests .submitter-service-request__identity{display:grid;flex:1 1 190px;gap:4px}
+.submitter-hub--requests .submitter-service-request__reference{width:fit-content;padding:4px 7px;border:1px solid color-mix(in srgb,var(--hub-hero-b) 16%,var(--border-soft));border-radius:7px;background:color-mix(in srgb,var(--hub-hero-b) 6%,var(--surface));font-size:8px;letter-spacing:.07em}
+.submitter-hub--requests .submitter-service-request__identity h3{margin:3px 0 0;font-size:15px;line-height:1.35;letter-spacing:-.02em}
+.submitter-hub--requests .submitter-service-request__identity>p:last-child:not(.submitter-service-request__reference){font-size:10px}
+.submitter-hub--requests .submitter-service-request__status{padding:6px 10px;border:1px solid color-mix(in srgb,var(--hub-hero-b) 15%,transparent);background:color-mix(in srgb,var(--hub-hero-b) 9%,var(--surface));color:var(--hub-hero-b);font-size:9px}
+.submitter-hub--requests .submitter-service-request__status--submitted,
+.submitter-hub--requests .submitter-service-request__status--in-progress{background:color-mix(in srgb,#2b8174 10%,var(--surface));color:#287166}
+.submitter-hub--requests .submitter-service-request__status--completed,
+.submitter-hub--requests .submitter-service-request__status--resolved{background:color-mix(in srgb,#2e8a57 11%,var(--surface));color:#28724a}
+.submitter-hub--requests .submitter-service-request__status--rejected,
+.submitter-hub--requests .submitter-service-request__status--declined{background:color-mix(in srgb,#b42318 9%,var(--surface));color:#a12b24}
+.submitter-hub--requests .submitter-service-request__purpose{padding:11px 12px;border-left:2px solid color-mix(in srgb,var(--hub-hero-b) 55%,transparent);border-radius:0 10px 10px 0;background:color-mix(in srgb,var(--hub-hero-b) 4%,var(--surface));line-height:1.65}
+.submitter-hub--requests .submitter-service-request__meta{gap:7px}
+.submitter-hub--requests .submitter-service-request__meta span{display:inline-flex;align-items:center;padding:5px 8px;border:1px solid hsl(var(--border-soft));border-radius:8px;background:color-mix(in srgb,var(--surface-raised) 72%,var(--surface));line-height:1.25}
+.submitter-hub--requests .submitter-service-request__link{min-height:36px;gap:7px;padding:0 12px;border:1px solid color-mix(in srgb,var(--hub-hero-b) 20%,var(--border-soft));border-radius:10px;background:color-mix(in srgb,var(--hub-hero-b) 7%,var(--surface));transition:background .16s ease,color .16s ease,transform .16s ease}
+.submitter-hub--requests .submitter-service-request__link:hover{transform:translateY(-1px);background:var(--hub-hero-b);color:#fff;text-decoration:none}
+.submitter-hub--requests .submitter-service-request__link:focus-visible,
+.submitter-hub--requests .submitter-service-requests__search button:focus-visible,
+.submitter-hub--requests .submitter-service-requests__pagination button:focus-visible{outline:3px solid color-mix(in srgb,var(--hub-hero-b) 32%,transparent);outline-offset:2px}
+.submitter-hub--requests .submitter-service-requests__pagination{padding-top:13px;font-size:9px}
+.submitter-hub--requests .submitter-service-requests__pagination button{min-height:34px;padding:0 12px;border-radius:9px;font-size:9px;transition:border-color .15s ease,background .15s ease,color .15s ease}
+.submitter-hub--requests .submitter-service-requests__pagination button:not(:disabled):hover{border-color:color-mix(in srgb,var(--hub-hero-b) 35%,var(--border));background:color-mix(in srgb,var(--hub-hero-b) 6%,var(--surface));color:var(--hub-hero-b)}
+.submitter-hub--requests .submitter-service-requests__filters{display:flex;flex-wrap:wrap;gap:7px}
+.submitter-hub--requests .submitter-service-requests__filters button{min-height:35px;padding:0 13px;border:1px solid hsl(var(--border-soft));border-radius:10px;background:var(--surface);color:var(--ink-soft);font:650 9px var(--font-sans);cursor:pointer;transition:background .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease}
+.submitter-hub--requests .submitter-service-requests__filters button:hover{border-color:color-mix(in srgb,var(--hub-hero-b) 38%,var(--border));color:var(--hub-hero-b)}
+.submitter-hub--requests .submitter-service-requests__filters button.is-active{border-color:var(--hub-hero-b);background:var(--hub-hero-b);color:#fff;box-shadow:0 4px 12px color-mix(in srgb,var(--hub-hero-b) 20%,transparent)}
+.submitter-hub--requests .submitter-service-requests__table-wrap{overflow-x:auto;border:1px solid hsl(var(--border-soft));border-radius:16px;background:var(--surface);box-shadow:0 6px 20px rgba(27,45,38,.04)}
+.submitter-hub--requests .submitter-service-requests__table{width:100%;min-width:760px;border-collapse:separate;border-spacing:0;text-align:left}
+.submitter-hub--requests .submitter-service-requests__table th{padding:12px 14px;border-bottom:1px solid hsl(var(--border-soft));background:color-mix(in srgb,var(--hub-hero-b) 4%,var(--surface));color:var(--muted);font-size:8px;font-weight:750;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap}
+.submitter-hub--requests .submitter-service-requests__table td{padding:13px 14px;border-bottom:1px solid hsl(var(--border-soft));color:var(--ink-soft);font-size:9px;line-height:1.5;vertical-align:middle}
+.submitter-hub--requests .submitter-service-requests__table tbody tr:last-child td{border-bottom:0}
+.submitter-hub--requests .submitter-service-requests__table tbody tr{cursor:pointer;transition:background .15s ease}
+.submitter-hub--requests .submitter-service-requests__table tbody tr:hover td{background:color-mix(in srgb,var(--hub-hero-b) 4%,var(--surface))}
+.submitter-hub--requests .submitter-service-requests__table tbody tr:focus-visible{outline:3px solid color-mix(in srgb,var(--hub-hero-b) 35%,transparent);outline-offset:-3px}
+.submitter-hub--requests .submitter-service-requests__table td:first-child{min-width:190px}
+.submitter-hub--requests .submitter-service-requests__table td:first-child strong{display:block;color:var(--ink);font-size:10px;font-weight:700;overflow-wrap:anywhere}
+.submitter-hub--requests .submitter-service-requests__reference{display:block;margin-bottom:4px;color:var(--hub-hero-b);font-size:8px;font-weight:800;letter-spacing:.055em}
+.submitter-hub--requests .submitter-service-requests__table td:nth-child(2){min-width:125px;color:var(--ink);font-weight:650}
+.submitter-hub--requests .submitter-service-requests__table td:nth-child(3){min-width:120px}
+.submitter-hub--requests .submitter-service-requests__table td:nth-child(4){min-width:100px;white-space:nowrap}
+.submitter-hub--requests .submitter-service-requests__table td:nth-child(5),
+.submitter-hub--requests .submitter-service-requests__table td:last-child{white-space:nowrap}
+.submitter-hub--requests .submitter-service-request__status--submitted,
+.submitter-hub--requests .submitter-service-request__status--forwarded{background:color-mix(in srgb,#d08d22 12%,var(--surface));color:var(--ink)}
+.submitter-hub--requests .submitter-service-request__status--in-progress{background:color-mix(in srgb,#2b8174 12%,var(--surface));color:var(--ink)}
+.submitter-hub--requests .submitter-service-request__status--completed,
+.submitter-hub--requests .submitter-service-request__status--resolved{background:color-mix(in srgb,#2e8a57 11%,var(--surface));color:var(--ink)}
+.submitter-hub--requests .submitter-service-request__link{min-height:34px;gap:6px;padding:0 10px;border:1px solid color-mix(in srgb,var(--hub-hero-b) 20%,var(--border));border-radius:9px;background:color-mix(in srgb,var(--hub-hero-b) 6%,var(--surface));color:var(--hub-hero-b);font:700 10px var(--font-sans);transition:background .16s ease,color .16s ease,border-color .16s ease}
+.submitter-hub--requests .submitter-service-request__link:hover{border-color:var(--hub-hero-b);background:var(--hub-hero-b);color:#fff}
+.submitter-service-request-details-overlay{position:fixed;z-index:80;inset:0;background:rgba(12,31,24,.52);backdrop-filter:blur(4px);animation:submitter-service-request-fade .18s ease-out}
+.submitter-service-request-details{--request-accent:#176e62;position:fixed;z-index:81;top:50%;left:50%;display:flex;width:min(680px,calc(100vw - 28px));max-height:min(88vh,780px);flex-direction:column;overflow:hidden;transform:translate(-50%,-50%);border:1px solid hsl(var(--border));border-radius:22px;background:var(--surface);color:var(--ink);box-shadow:0 28px 90px rgba(8,31,20,.3);animation:submitter-service-request-dialog-in .2s ease-out}
+:root[data-theme="dark"] .submitter-service-request-details,:root.dark .submitter-service-request-details{--request-accent:#61c7ad}
+.submitter-service-request-details__header{display:flex;align-items:flex-start;gap:12px;padding:20px 21px 17px;border-bottom:1px solid hsl(var(--border-soft));background:linear-gradient(135deg,color-mix(in srgb,var(--request-accent) 7%,var(--surface)),var(--surface) 66%)}
+.submitter-service-request-details__icon{display:grid;width:42px;height:42px;flex:none;place-items:center;border:1px solid color-mix(in srgb,var(--request-accent) 16%,transparent);border-radius:14px;background:color-mix(in srgb,var(--request-accent) 11%,var(--surface));color:var(--request-accent)}
+.submitter-service-request-details__header>div{display:grid;min-width:0;gap:4px;padding-top:1px}
+.submitter-service-request-details__header .submitter-hub__eyebrow{color:var(--request-accent);font-size:8px;letter-spacing:.11em}
+.submitter-service-request-details__title{margin:0;color:var(--ink);font-size:19px;font-weight:760;line-height:1.25;overflow-wrap:anywhere}
+.submitter-service-request-details__description{color:var(--muted);font-size:10px}
+.submitter-service-request-details__close{display:grid;width:34px;height:34px;flex:none;place-items:center;margin-left:auto;border:1px solid hsl(var(--border-soft));border-radius:10px;background:var(--surface);color:var(--ink-soft);cursor:pointer}
+.submitter-service-request-details__close:focus-visible,
+.submitter-service-request-details__dismiss:focus-visible,
+.submitter-service-request-details__full-link:focus-visible{outline:3px solid color-mix(in srgb,var(--request-accent) 32%,transparent);outline-offset:2px}
+.submitter-service-request-details__body{display:grid;gap:13px;overflow-y:auto;padding:17px 21px 20px}
+.submitter-service-request-details__summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 13px;border:1px solid color-mix(in srgb,var(--request-accent) 16%,hsl(var(--border-soft)));border-radius:13px;background:color-mix(in srgb,var(--request-accent) 5%,var(--surface))}
+.submitter-service-request-details__summary>span:first-child{color:var(--muted);font-size:8px;font-weight:750;letter-spacing:.06em;text-transform:uppercase}
+.submitter-service-request-details__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:0}
+.submitter-service-request-details__grid>div{display:grid;min-width:0;align-content:start;gap:5px;padding:11px 12px;border:1px solid hsl(var(--border-soft));border-radius:12px;background:var(--surface)}
+.submitter-service-request-details__grid dt,
+.submitter-service-request-details__note h3{margin:0;color:var(--muted);font-size:8px;font-weight:750;letter-spacing:.06em;text-transform:uppercase}
+.submitter-service-request-details__grid dd{margin:0;color:var(--ink);font-size:10px;font-weight:680;line-height:1.45;overflow-wrap:anywhere}
+.submitter-service-request-details__note{display:grid;gap:6px;padding:12px 13px;border:1px solid hsl(var(--border-soft));border-radius:12px;background:var(--surface-raised)}
+.submitter-service-request-details__note p{margin:0;color:var(--ink-soft);font-size:10px;line-height:1.65;overflow-wrap:anywhere;white-space:pre-wrap}
+.submitter-service-request-details__note--attention{border-color:color-mix(in srgb,#d08d22 38%,var(--border));background:color-mix(in srgb,#d08d22 7%,var(--surface))}
+.submitter-service-request-details__footer{display:flex;min-height:62px;align-items:center;justify-content:space-between;gap:12px;padding:11px 21px;border-top:1px solid hsl(var(--border-soft));background:var(--surface)}
+.submitter-service-request-details__full-link,
+.submitter-service-request-details__dismiss{display:inline-flex;min-height:36px;align-items:center;justify-content:center;gap:7px;padding:0 13px;border:1px solid hsl(var(--border));border-radius:10px;background:var(--surface);color:var(--ink-soft);font:700 9px var(--font-sans);text-decoration:none;cursor:pointer}
+.submitter-service-request-details__full-link{border-color:var(--request-accent);background:var(--request-accent);color:#fff}
+.submitter-service-request-details__full-link:hover{filter:brightness(1.08)}
+@keyframes submitter-service-request-fade{from{opacity:0}to{opacity:1}}
+@keyframes submitter-service-request-dialog-in{from{opacity:0;transform:translate(-50%,-48%) scale(.98)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@media(max-width:760px){
+  .submitter-hub--requests .submitter-service-requests{gap:12px;padding:15px}
+  .submitter-hub--requests .submitter-service-requests__search{height:46px;padding:0 12px}
+  .submitter-hub--requests .submitter-service-requests__search input{font-size:12px}
+  .submitter-hub--requests .submitter-service-requests__pagination{align-items:flex-start;flex-direction:column;gap:10px}
+  .submitter-hub--requests .submitter-service-requests__pagination>div{width:100%;justify-content:space-between}
+  .submitter-hub--requests .submitter-service-requests__pagination button{min-height:40px;padding:0 14px;font-size:10px}
+  .submitter-service-request-details{max-height:90vh;border-radius:18px}
+  .submitter-service-request-details__header{padding:16px}
+  .submitter-service-request-details__body{padding:14px 16px 16px}
+  .submitter-service-request-details__footer{padding:10px 16px}
+  .submitter-service-request-details__grid{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:480px){
+  .submitter-hub--requests .submitter-service-requests{padding:13px}
+  .submitter-hub--requests .submitter-service-requests__pagination button{flex:1}
+  .submitter-service-request-details__footer{align-items:stretch;flex-direction:column}
+  .submitter-service-request-details__full-link,
+  .submitter-service-request-details__dismiss{width:100%}
+}
+@media(prefers-reduced-motion:reduce){
+  .submitter-hub--requests .submitter-service-requests__filters button,
+  .submitter-hub--requests .submitter-service-requests__table tbody tr,
+  .submitter-hub--requests .submitter-service-request__link{transition:none}
+  .submitter-service-request-details-overlay,
+  .submitter-service-request-details{animation:none}
+}
 .submitter-hub__tips-heading{display:flex;align-items:center;gap:10px}
 .submitter-hub__tips-heading>span{display:grid;width:34px;height:34px;place-items:center;border-radius:11px;background:color-mix(in srgb,var(--hub-hero-b) 11%,var(--surface));color:var(--hub-hero-b)}
 .submitter-hub__tips-heading .submitter-hub__eyebrow{color:var(--hub-hero-b);font-size:7px}
@@ -8255,7 +9515,8 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 
 /* =====================================================================
  * New Telecoms Request — refined intake experience.
- * Scoped to the two-column request screen; keeps the telecoms palette.
+ * Scoped to the two-column request screen; uses the shared Makerere
+ * palette (var(--forest) etc.), same as every other domain.
  * ===================================================================== */
 .live-page:has(.telecoms-request-layout) {
   isolation: isolate;
@@ -8271,7 +9532,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   width: 420px;
   height: 300px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(23, 107, 82, 0.12) 0%, rgba(23, 107, 82, 0) 70%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--forest) 12%, transparent) 0%, transparent 70%);
   pointer-events: none;
 }
 
@@ -8284,7 +9545,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
-  border: 1px solid rgba(23, 107, 82, 0.18);
+  border: 1px solid color-mix(in srgb, var(--forest) 18%, transparent);
   border-radius: 999px;
   background: var(--green-bg);
   color: var(--forest) !important;
@@ -8422,7 +9683,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 
 .telecoms-request-layout .tx-form .form-field input,
 .telecoms-request-layout .tx-form .form-field textarea {
-  border: 1.5px solid var(--border) !important;
+  border: 1.5px solid color-mix(in srgb, var(--ink-soft) 45%, var(--border)) !important;
   border-radius: 12px !important;
   background: var(--surface-sunk) !important;
   padding: 12px 15px !important;
@@ -8454,13 +9715,13 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 .telecoms-request-layout .tx-form .form-field textarea:focus {
   border-color: var(--forest) !important;
   background: var(--surface) !important;
-  box-shadow: 0 0 0 4px rgba(23, 107, 82, 0.14) !important;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--forest) 14%, transparent) !important;
   transform: translateY(-1px);
 }
 
 .telecoms-request-layout .curved-select-trigger {
   min-height: 48px;
-  border-color: var(--border);
+  border-color: color-mix(in srgb, var(--ink-soft) 45%, var(--border));
   border-radius: 12px;
   background: var(--surface-sunk);
   padding: 0 15px;
@@ -8477,7 +9738,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 .telecoms-request-layout .curved-select-trigger:focus-visible {
   border-color: var(--forest);
   background: var(--surface);
-  box-shadow: 0 0 0 4px rgba(23, 107, 82, 0.14);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--forest) 14%, transparent);
 }
 
 .telecoms-request-layout .curved-select-popup {
@@ -8509,21 +9770,21 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 }
 
 .telecoms-request-layout .form-bottom-actions .btn-primary {
-  background: linear-gradient(120deg, #176b52, #11563f) !important;
-  border-color: #176b52 !important;
+  background: linear-gradient(120deg, var(--forest), var(--forest-dim)) !important;
+  border-color: var(--forest) !important;
   color: #ffffff !important;
   min-height: 44px !important;
   padding: 10px 22px !important;
   border-radius: 11px !important;
-  box-shadow: 0 6px 16px rgba(23, 107, 82, 0.22) !important;
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--forest) 22%, transparent) !important;
   letter-spacing: 0.01em;
 }
 
 .telecoms-request-layout .form-bottom-actions .btn-primary:hover:not(:disabled) {
-  background: linear-gradient(120deg, #11563f, #0b3426) !important;
-  border-color: #11563f !important;
+  background: linear-gradient(120deg, var(--forest-dim), var(--forest-deep)) !important;
+  border-color: var(--forest-dim) !important;
   transform: translateY(-2px);
-  box-shadow: 0 12px 24px rgba(23, 107, 82, 0.28) !important;
+  box-shadow: 0 12px 24px color-mix(in srgb, var(--forest) 28%, transparent) !important;
 }
 
 .telecoms-request-layout .form-bottom-actions .btn-primary::after {
@@ -8594,7 +9855,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   border-radius: 14px;
   background: var(--green-bg) !important;
   color: var(--forest) !important;
-  box-shadow: inset 0 0 0 1px rgba(23, 107, 82, 0.12), 0 6px 14px rgba(23, 107, 82, 0.12);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--forest) 12%, transparent), 0 6px 14px color-mix(in srgb, var(--forest) 12%, transparent);
 }
 
 .telecoms-request-layout .side-card-icon.accent-green {
@@ -8656,7 +9917,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 .telecoms-request-layout .rules-accept-box:has(input:checked) {
   border-color: var(--forest) !important;
   background: linear-gradient(120deg, var(--green-bg), var(--surface)) !important;
-  box-shadow: 0 0 0 4px rgba(23, 107, 82, 0.1);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--forest) 10%, transparent);
 }
 
 .telecoms-request-layout .rules-accept-box .tx-check input {
@@ -8736,15 +9997,15 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 }
 
 .telecoms-request-layout .step-pipeline li.active-step .step-num {
-  background: linear-gradient(135deg, #176b52, #11563f) !important;
-  border-color: #176b52 !important;
+  background: linear-gradient(135deg, var(--forest), var(--forest-dim)) !important;
+  border-color: var(--forest) !important;
   color: #ffffff !important;
   animation: tx-step-pulse 2.4s ease-in-out infinite;
 }
 
 @keyframes tx-step-pulse {
-  0%, 100% { box-shadow: 0 0 0 4px #e2f4ea, 0 6px 14px rgba(23, 107, 82, 0.22); }
-  50% { box-shadow: 0 0 0 7px rgba(226, 244, 234, 0.55), 0 6px 14px rgba(23, 107, 82, 0.22); }
+  0%, 100% { box-shadow: 0 0 0 4px var(--green-bg), 0 6px 14px color-mix(in srgb, var(--forest) 22%, transparent); }
+  50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--green-bg) 55%, transparent), 0 6px 14px color-mix(in srgb, var(--forest) 22%, transparent); }
 }
 
 .telecoms-request-layout .step-pipeline li b {
@@ -12030,8 +13291,8 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 }
 
 .telecoms-lending-page{
-  --lending-accent:#176b52;
-  --lending-accent-strong:#11563f;
+  --lending-accent:var(--forest);
+  --lending-accent-strong:var(--forest-dim);
   --lending-accent-soft:#eaf5ef;
   --lending-field-border:#28352e;
   --lending-field-border-focus:#16231b;
@@ -12599,8 +13860,8 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 }
 
 .telecoms-bootcamps-page{
-  --bootcamp-accent:#176b52;
-  --bootcamp-accent-strong:#11563f;
+  --bootcamp-accent:var(--forest);
+  --bootcamp-accent-strong:var(--forest-dim);
   --bootcamp-accent-soft:#eaf5ef;
 }
 .telecoms-bootcamps-page>.live-page-heading{
@@ -12652,7 +13913,6 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   background:var(--bootcamp-accent-strong)!important;
   transform:translateY(-1px);
 }
-.telecoms-bootcamps-page__create-panel,
 .telecoms-bootcamps-page__session-panel{
   min-width:0;
   border:1px solid var(--border-soft)!important;
@@ -12660,27 +13920,273 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   background:var(--surface)!important;
   box-shadow:0 12px 30px rgba(20,35,25,.06)!important;
 }
-.telecoms-bootcamps-page__create-panel{
-  margin-bottom:18px!important;
-  padding:22px!important;
-}
-.telecoms-bootcamps-page__create-panel>.tx-panel-title{
-  margin:0 0 17px;
-  padding-bottom:13px;
-  border-bottom:1px solid var(--border-soft);
+
+.telecoms-bootcamp-create-dialog{
+  --bootcamp-accent:var(--forest);
+  --bootcamp-accent-strong:var(--forest-dim);
+  --bootcamp-field-border:#829789;
+  position:fixed;
+  top:50%;
+  left:50%;
+  z-index:121;
+  display:flex;
+  width:min(760px,calc(100vw - 32px));
+  max-height:min(92vh,820px);
+  flex-direction:column;
+  overflow:hidden;
+  transform:translate(-50%,-50%);
+  border:1px solid var(--border);
+  border-radius:24px;
+  outline:0;
+  background:var(--surface);
   color:var(--ink);
-  font:750 17px/1.35 var(--font-sans);
+  box-shadow:0 30px 90px rgba(6,17,10,.34);
+  animation:telecoms-bootcamp-dialog-in .2s cubic-bezier(.2,.8,.2,1);
 }
-.telecoms-bootcamps-page__create-panel .tx-form{
-  gap:14px;
+.telecoms-bootcamp-create-dialog__overlay{
+  position:fixed;
+  inset:0;
+  z-index:120;
+  background:rgba(13,24,17,.62);
+  backdrop-filter:blur(6px);
+  animation:telecoms-bootcamp-dialog-fade .18s ease-out;
 }
-.telecoms-bootcamps-page__create-panel .form-field label,
+.telecoms-bootcamp-create-dialog__header{
+  display:grid;
+  grid-template-columns:46px minmax(0,1fr) 36px;
+  align-items:start;
+  gap:15px;
+  padding:24px 27px 20px;
+  border-bottom:1px solid var(--border-soft);
+  background:linear-gradient(125deg,color-mix(in srgb,var(--bootcamp-accent) 7%,var(--surface)),var(--surface) 72%);
+}
+.telecoms-bootcamp-create-dialog__icon{
+  display:grid;
+  width:46px;
+  height:46px;
+  place-items:center;
+  border:1px solid color-mix(in srgb,var(--bootcamp-accent) 24%,var(--border));
+  border-radius:15px;
+  background:color-mix(in srgb,var(--bootcamp-accent) 10%,var(--surface));
+  color:var(--bootcamp-accent);
+}
+.telecoms-bootcamp-create-dialog__heading{min-width:0}
+.telecoms-bootcamp-create-dialog__eyebrow{
+  margin:0 0 5px;
+  color:var(--bootcamp-accent);
+  font-size:9px;
+  font-weight:850;
+  letter-spacing:.14em;
+}
+.telecoms-bootcamp-create-dialog__title{
+  margin:0;
+  color:var(--ink);
+  font:760 clamp(20px,3vw,25px)/1.2 var(--font-sans);
+  letter-spacing:-.035em;
+}
+.telecoms-bootcamp-create-dialog__description{
+  display:block;
+  max-width:540px;
+  margin-top:7px;
+  color:var(--ink-soft);
+  font-size:11px;
+  line-height:1.55;
+}
+.telecoms-bootcamp-create-dialog__close{
+  display:grid;
+  width:36px;
+  height:36px;
+  place-items:center;
+  border:1px solid var(--border-soft);
+  border-radius:11px;
+  background:var(--surface-raised);
+  color:var(--ink-soft);
+  cursor:pointer;
+  transition:background .15s ease,color .15s ease,border-color .15s ease;
+}
+.telecoms-bootcamp-create-dialog__close:hover:not(:disabled){
+  border-color:color-mix(in srgb,var(--bootcamp-accent) 30%,var(--border));
+  background:color-mix(in srgb,var(--bootcamp-accent) 8%,var(--surface));
+  color:var(--bootcamp-accent);
+}
+.telecoms-bootcamp-create-dialog__body{
+  overflow-y:auto;
+  padding:22px 27px 24px;
+}
+.telecoms-bootcamp-create-dialog__form{
+  display:grid;
+  gap:17px;
+  margin-top:2px;
+}
+.telecoms-bootcamp-create-dialog__section-heading{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  padding-bottom:12px;
+  border-bottom:1px solid var(--border-soft);
+}
+.telecoms-bootcamp-create-dialog__section-heading h3{
+  margin:0;
+  color:var(--ink);
+  font-size:13px;
+  font-weight:800;
+}
+.telecoms-bootcamp-create-dialog__section-heading p{
+  margin:4px 0 0;
+  color:var(--muted);
+  font-size:10px;
+}
+.telecoms-bootcamp-create-dialog__section-heading>span{
+  flex:none;
+  padding:6px 10px;
+  border:1px solid color-mix(in srgb,var(--bootcamp-accent) 20%,var(--border));
+  border-radius:999px;
+  background:color-mix(in srgb,var(--bootcamp-accent) 6%,var(--surface));
+  color:var(--bootcamp-accent);
+  font-size:9px;
+  font-weight:800;
+}
+.telecoms-bootcamp-create-dialog__grid,
+.telecoms-bootcamp-create-dialog__bottom-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:15px;
+}
+.telecoms-bootcamp-create-dialog__schedule-grid{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:15px;
+}
+.telecoms-bootcamp-create-dialog .form-field{
+  min-width:0;
+  gap:7px;
+  margin:0;
+  align-content:start;
+}
+.telecoms-bootcamp-create-dialog .form-field label{
+  color:var(--ink-soft);
+  font-size:10px;
+  font-weight:760;
+}
+.telecoms-bootcamp-create-dialog .form-field input{
+  width:100%;
+  height:48px!important;
+  min-height:48px!important;
+  box-sizing:border-box;
+  padding:0 12px!important;
+  border:1.5px solid var(--bootcamp-field-border)!important;
+  border-radius:12px!important;
+  background:var(--surface-raised)!important;
+  color:var(--ink);
+  font:550 11px/1.45 var(--font-sans);
+  transition:border-color .15s ease,box-shadow .15s ease,background .15s ease;
+}
+.telecoms-bootcamp-create-dialog input[type="date"]::-webkit-calendar-picker-indicator{
+  padding:4px;
+  border-radius:7px;
+  background-color:color-mix(in srgb,var(--bootcamp-accent) 10%,transparent);
+  cursor:pointer;
+  opacity:.85;
+}
+.telecoms-bootcamp-create-dialog input[type="date"]::-webkit-calendar-picker-indicator:hover{
+  background-color:color-mix(in srgb,var(--bootcamp-accent) 17%,transparent);
+  opacity:1;
+}
+.telecoms-bootcamp-create-dialog .form-field input:focus{
+  border-color:var(--bootcamp-accent)!important;
+  outline:0!important;
+  background:var(--surface)!important;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--bootcamp-accent) 15%,transparent)!important;
+}
+.telecoms-bootcamp-create-dialog__venue{
+  display:flex;
+  min-width:0;
+  align-items:center;
+  gap:11px;
+  padding:11px 13px;
+  border:1px solid color-mix(in srgb,var(--bootcamp-accent) 17%,var(--border-soft));
+  border-radius:13px;
+  background:color-mix(in srgb,var(--bootcamp-accent) 5%,var(--surface));
+  color:var(--bootcamp-accent);
+}
+.telecoms-bootcamp-create-dialog__venue>span{
+  display:grid;
+  min-width:0;
+  gap:3px;
+}
+.telecoms-bootcamp-create-dialog__venue b{
+  color:var(--ink);
+  font-size:10px;
+}
+.telecoms-bootcamp-create-dialog__venue small{
+  color:var(--ink-soft);
+  font-size:9px;
+  line-height:1.4;
+}
+.telecoms-bootcamp-create-dialog__footer{
+  position:sticky;
+  bottom:-24px;
+  z-index:1;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:18px;
+  margin:0 -27px -24px;
+  padding:15px 27px 24px;
+  border-top:1px solid var(--border-soft);
+  background:var(--surface);
+  box-shadow:0 -10px 24px color-mix(in srgb,var(--surface) 92%,transparent);
+}
+.telecoms-bootcamp-create-dialog__footer>span{
+  color:var(--muted);
+  font-size:9px;
+}
+.telecoms-bootcamp-create-dialog__actions{
+  display:flex;
+  flex:none;
+  justify-content:flex-end;
+  gap:9px;
+}
+.telecoms-bootcamp-create-dialog__actions .btn{
+  min-height:39px;
+  padding:0 15px;
+  border-radius:11px;
+  font-size:10px;
+  font-weight:780;
+}
+.telecoms-bootcamp-create-dialog__actions .btn-primary{
+  border-color:var(--bootcamp-accent);
+  background:var(--bootcamp-accent);
+  color:#fff;
+}
+.telecoms-bootcamp-create-dialog__actions .btn-primary:hover:not(:disabled){
+  border-color:var(--bootcamp-accent-strong);
+  background:var(--bootcamp-accent-strong);
+}
+.telecoms-bootcamp-create-dialog__actions .btn-outline{
+  border-color:var(--border);
+  background:var(--surface);
+  color:var(--ink-soft);
+}
+.telecoms-bootcamp-create-dialog__actions .btn-outline:hover:not(:disabled){
+  border-color:color-mix(in srgb,var(--bootcamp-accent) 32%,var(--border));
+  background:color-mix(in srgb,var(--bootcamp-accent) 6%,var(--surface));
+  color:var(--bootcamp-accent);
+}
+@keyframes telecoms-bootcamp-dialog-fade{
+  from{opacity:0}
+  to{opacity:1}
+}
+@keyframes telecoms-bootcamp-dialog-in{
+  from{opacity:0;transform:translate(-50%,-48%) scale(.98)}
+  to{opacity:1;transform:translate(-50%,-50%) scale(1)}
+}
 .telecoms-bootcamps-page__enroll-panel .form-field label{
   color:var(--ink-soft);
   font-size:11px;
   font-weight:750;
 }
-.telecoms-bootcamps-page__create-panel .form-field input,
 .telecoms-bootcamps-page__enroll-panel .form-field input{
   min-height:43px;
   padding:10px 12px;
@@ -12690,7 +14196,6 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   color:var(--ink);
   font:500 11px/1.45 var(--font-sans);
 }
-.telecoms-bootcamps-page__create-panel .form-field input:focus,
 .telecoms-bootcamps-page__enroll-panel .form-field input:focus{
   border-color:var(--bootcamp-accent);
   outline:0;
@@ -12962,12 +14467,16 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 :root[data-theme="dark"] .telecoms-bootcamps-page>.live-page-heading p:not(.eyebrow){color:#d0ddd4!important}
 :root.dark .telecoms-bootcamps-page .btn-primary,
 :root[data-theme="dark"] .telecoms-bootcamps-page .btn-primary{color:#13231a!important}
-:root.dark .telecoms-bootcamps-page__create-panel,
 :root.dark .telecoms-bootcamps-page__session-panel,
-:root[data-theme="dark"] .telecoms-bootcamps-page__create-panel,
 :root[data-theme="dark"] .telecoms-bootcamps-page__session-panel{
   border-color:#3a4b3f!important;
   box-shadow:0 12px 30px rgba(0,0,0,.16)!important;
+}
+:root.dark .telecoms-bootcamp-create-dialog,
+:root[data-theme="dark"] .telecoms-bootcamp-create-dialog{
+  --bootcamp-accent:#72d99b;
+  --bootcamp-accent-strong:#9be8b6;
+  --bootcamp-field-border:#6f8b79;
 }
 @media(prefers-color-scheme:dark){
   :root:not([data-theme="light"]) .telecoms-bootcamps-page{
@@ -12984,10 +14493,14 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   :root:not([data-theme="light"]) .telecoms-bootcamps-page>.live-page-heading .eyebrow{color:#b9e8c7!important}
   :root:not([data-theme="light"]) .telecoms-bootcamps-page>.live-page-heading p:not(.eyebrow){color:#d0ddd4!important}
   :root:not([data-theme="light"]) .telecoms-bootcamps-page .btn-primary{color:#13231a!important}
-  :root:not([data-theme="light"]) .telecoms-bootcamps-page__create-panel,
   :root:not([data-theme="light"]) .telecoms-bootcamps-page__session-panel{
     border-color:#3a4b3f!important;
     box-shadow:0 12px 30px rgba(0,0,0,.16)!important;
+  }
+  :root:not([data-theme="light"]) .telecoms-bootcamp-create-dialog{
+    --bootcamp-accent:#72d99b;
+    --bootcamp-accent-strong:#9be8b6;
+    --bootcamp-field-border:#6f8b79;
   }
 }
 @media(max-width:1024px){
@@ -13002,7 +14515,6 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   }
   .telecoms-bootcamps-page>.live-page-heading .heading-actions{width:100%}
   .telecoms-bootcamps-page>.live-page-heading .heading-actions .btn{width:100%;justify-content:center}
-  .telecoms-bootcamps-page__create-panel,
   .telecoms-bootcamps-page__session-panel{padding:16px!important;border-radius:17px!important}
   .telecoms-bootcamps-page__session-panel .live-panel-heading{flex-direction:column}
   .telecoms-bootcamps-page__session-panel .live-panel-heading>div:last-child{width:100%}
@@ -13012,6 +14524,29 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 @media(max-width:460px){
   .telecoms-bootcamps-page__stats{grid-template-columns:minmax(0,1fr)}
   .telecoms-bootcamps-page__workspace .queue-row{padding:13px}
+}
+
+@media(max-width:620px){
+  .telecoms-bootcamp-create-dialog{
+    width:calc(100vw - 18px);
+    max-height:94vh;
+    border-radius:19px;
+  }
+  .telecoms-bootcamp-create-dialog__header{grid-template-columns:40px minmax(0,1fr) 34px;padding:18px 17px 15px;gap:11px}
+  .telecoms-bootcamp-create-dialog__icon{width:40px;height:40px;border-radius:13px}
+  .telecoms-bootcamp-create-dialog__close{width:34px;height:34px}
+  .telecoms-bootcamp-create-dialog__body{padding:18px 17px 20px}
+  .telecoms-bootcamp-create-dialog__grid,
+  .telecoms-bootcamp-create-dialog__schedule-grid,
+  .telecoms-bootcamp-create-dialog__bottom-grid{grid-template-columns:minmax(0,1fr)}
+  .telecoms-bootcamp-create-dialog__footer{
+    align-items:flex-start;
+    flex-direction:column;
+    margin:0 -17px -20px;
+    padding:14px 17px 20px;
+  }
+  .telecoms-bootcamp-create-dialog__actions{width:100%}
+  .telecoms-bootcamp-create-dialog__actions .btn{flex:1}
 }
 
 .telecoms-stock-page{
@@ -13781,7 +15316,7 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
 }
 
 .telecoms-request-board-page{
-  --request-board-accent:#176b52;
+  --request-board-accent:var(--forest);
   --request-board-new:#2d795c;
   --request-board-scheduled:#537ba7;
   --request-board-progress:#b27d32;
@@ -14052,6 +15587,683 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
   .telecoms-request-board-page .tx-board{grid-auto-columns:min(320px,82vw);gap:12px}
 }
 
+.telecoms-theme .telecoms-request-board-page>.live-page-heading{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  min-height:242px;
+  align-items:flex-end;
+  margin-bottom:24px;
+  padding:clamp(28px,4vw,46px);
+  border-color:color-mix(in srgb,var(--forest) 48%,transparent);
+  border-radius:24px;
+  background:
+    radial-gradient(ellipse at 86% 14%,color-mix(in srgb,var(--mak-gold-500) 18%,transparent),transparent 38%),
+    linear-gradient(112deg,var(--forest-deep),var(--forest) 66%,color-mix(in srgb,var(--forest-deep) 82%,var(--forest)));
+  box-shadow:0 20px 46px color-mix(in srgb,var(--forest-deep) 18%,transparent);
+}
+.telecoms-theme .telecoms-request-board-page>.live-page-heading::before{
+  position:absolute;
+  z-index:-1;
+  inset:0;
+  background-image:
+    linear-gradient(color-mix(in srgb,var(--mak-green-500) 12%,transparent) 1px,transparent 1px),
+    linear-gradient(90deg,color-mix(in srgb,var(--mak-green-500) 12%,transparent) 1px,transparent 1px);
+  background-size:34px 34px;
+  content:"";
+  mask-image:linear-gradient(90deg,transparent 7%,#000 100%);
+  pointer-events:none;
+}
+.telecoms-theme .telecoms-request-board-page>.live-page-heading::after{
+  position:absolute;
+  z-index:-1;
+  top:-150px;
+  right:2%;
+  width:430px;
+  aspect-ratio:1;
+  border:1px solid color-mix(in srgb,var(--mak-gold-500) 26%,transparent);
+  border-radius:50%;
+  background:
+    radial-gradient(circle,transparent 0 34%,color-mix(in srgb,var(--mak-gold-500) 11%,transparent) 34.2% 34.5%,transparent 34.7% 55%,color-mix(in srgb,var(--mak-gold-500) 18%,transparent) 55.2% 55.5%,transparent 55.7%),
+    radial-gradient(circle,color-mix(in srgb,var(--mak-green-500) 20%,transparent),transparent 70%);
+  box-shadow:0 0 0 30px color-mix(in srgb,var(--mak-gold-500) 4%,transparent),0 0 0 72px color-mix(in srgb,var(--mak-gold-500) 3%,transparent);
+  content:"";
+  pointer-events:none;
+}
+.telecoms-request-board-page>.live-page-heading>div{
+  position:relative;
+  z-index:1;
+}
+.telecoms-theme .telecoms-request-board-page>.live-page-heading .eyebrow{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  color:var(--mak-gold-500)!important;
+  font-size:10px!important;
+  letter-spacing:.19em!important;
+}
+.telecoms-theme .telecoms-request-board-page>.live-page-heading .eyebrow::before{
+  width:20px;
+  height:1px;
+  background:var(--mak-gold-500);
+  content:"";
+}
+.telecoms-theme .telecoms-request-board-page>.live-page-heading h1{
+  margin:16px 0 10px!important;
+  color:#fff!important;
+  font:600 clamp(34px,4.4vw,52px)/1.08 var(--font-serif)!important;
+  letter-spacing:-.055em!important;
+  text-wrap:balance;
+}
+.telecoms-theme .telecoms-request-board-page>.live-page-heading>div:first-child>p:last-child{
+  max-width:620px;
+  color:color-mix(in srgb,#fff 80%,var(--mak-green-500))!important;
+  font-size:13px!important;
+}
+.telecoms-theme .telecoms-request-board-page>.live-page-heading .btn-primary{
+  min-height:44px!important;
+  padding:0 18px!important;
+  border:1px solid var(--mak-gold-500)!important;
+  border-radius:12px!important;
+  background:var(--mak-gold-500)!important;
+  color:#17251d!important;
+  font-size:11px!important;
+  box-shadow:0 8px 22px color-mix(in srgb,var(--mak-gold-500) 18%,transparent);
+}
+.telecoms-theme .telecoms-request-board-page>.live-page-heading .btn-primary:hover{
+  transform:translateY(-2px);
+  background:color-mix(in srgb,var(--mak-gold-500) 88%,white)!important;
+  box-shadow:0 12px 26px color-mix(in srgb,var(--mak-gold-500) 24%,transparent);
+}
+.telecoms-request-board-page .tx-board{
+  gap:16px;
+  padding:4px 2px 12px;
+  scrollbar-color:color-mix(in srgb,var(--forest) 48%,var(--border)) transparent;
+  scrollbar-width:thin;
+}
+.telecoms-request-board-page .tx-column{
+  position:relative;
+  isolation:isolate;
+  gap:14px;
+  min-height:270px;
+  padding:16px;
+  border:1px solid color-mix(in srgb,var(--column-accent) 28%,var(--border));
+  border-top:3px solid var(--column-accent);
+  border-radius:19px;
+  background:
+    radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--column-accent) 12%,transparent),transparent 38%),
+    linear-gradient(160deg,color-mix(in srgb,var(--column-accent) 5%,var(--surface-raised)),var(--surface) 58%);
+  box-shadow:0 14px 32px color-mix(in srgb,var(--forest-deep) 14%,transparent);
+}
+.telecoms-request-board-page .tx-column h2{
+  position:relative;
+  gap:10px;
+  color:var(--ink);
+  font-size:10px;
+  letter-spacing:.13em;
+}
+.telecoms-request-board-page .tx-column h2::before{
+  width:8px;
+  height:8px;
+  flex:none;
+  border-radius:50%;
+  background:var(--column-accent);
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--column-accent) 13%,transparent),0 0 15px color-mix(in srgb,var(--column-accent) 45%,transparent);
+  content:"";
+}
+.telecoms-request-board-page .tx-column h2 span{
+  min-width:28px;
+  height:28px;
+  border-color:color-mix(in srgb,var(--column-accent) 28%,var(--border));
+  background:color-mix(in srgb,var(--column-accent) 12%,var(--surface));
+  font-size:10px;
+}
+.telecoms-request-board-page .tx-column-empty{
+  min-height:144px;
+  border-color:color-mix(in srgb,var(--column-accent) 30%,var(--border));
+  border-radius:15px;
+  background:
+    radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--column-accent) 10%,transparent),transparent 43%),
+    linear-gradient(90deg,color-mix(in srgb,var(--column-accent) 4%,transparent) 1px,transparent 1px),
+    linear-gradient(color-mix(in srgb,var(--column-accent) 4%,transparent) 1px,transparent 1px);
+  background-size:auto,22px 22px,22px 22px;
+  color:var(--ink-soft);
+  font-size:10px;
+}
+.telecoms-request-board-page .tx-card{
+  gap:9px;
+  padding:15px 14px 14px 16px;
+  border-color:color-mix(in srgb,var(--column-accent) 18%,var(--border));
+  border-radius:15px;
+  background:
+    linear-gradient(145deg,color-mix(in srgb,var(--column-accent) 7%,var(--surface)),var(--surface) 58%);
+  box-shadow:0 5px 14px color-mix(in srgb,var(--forest-deep) 10%,transparent);
+}
+.telecoms-request-board-page .tx-card::before{
+  width:4px;
+  background:linear-gradient(180deg,var(--column-accent),color-mix(in srgb,var(--column-accent) 18%,transparent));
+}
+.telecoms-request-board-page .tx-card::after{
+  position:absolute;
+  z-index:0;
+  top:-40px;
+  right:-32px;
+  width:112px;
+  aspect-ratio:1;
+  border-radius:50%;
+  background:radial-gradient(circle,color-mix(in srgb,var(--column-accent) 12%,transparent),transparent 70%);
+  content:"";
+  pointer-events:none;
+}
+.telecoms-request-board-page .tx-card>*{
+  position:relative;
+  z-index:1;
+}
+.telecoms-request-board-page .tx-card b{
+  font-size:12px;
+  line-height:1.5;
+}
+.telecoms-request-board-page .tx-card small{
+  font-size:10px;
+}
+.telecoms-request-board-page .tx-card small.tx-mono{
+  border-color:color-mix(in srgb,var(--column-accent) 20%,var(--border));
+  background:color-mix(in srgb,var(--column-accent) 9%,var(--surface));
+  color:var(--column-accent);
+  font-size:9px;
+}
+.telecoms-request-board-page .tx-card-tags{
+  margin-top:5px;
+  padding-top:11px;
+}
+.telecoms-request-board-page .tx-card-tags .tx-status{
+  padding:6px 9px;
+  font-size:9px;
+}
+.telecoms-request-board-page .tx-card:hover,
+.telecoms-request-board-page .tx-card:focus-visible{
+  transform:translateY(-3px);
+  border-color:color-mix(in srgb,var(--column-accent) 55%,var(--border));
+  box-shadow:0 16px 28px color-mix(in srgb,var(--column-accent) 15%,transparent);
+}
+@media(max-width:720px){
+  .telecoms-theme .telecoms-request-board-page>.live-page-heading{
+    align-items:flex-start;
+    min-height:0;
+    padding:27px 21px;
+    border-radius:20px;
+  }
+  .telecoms-theme .telecoms-request-board-page>.live-page-heading::after{
+    top:-115px;
+    right:-185px;
+    width:310px;
+  }
+  .telecoms-theme .telecoms-request-board-page>.live-page-heading h1{
+    font-size:clamp(32px,9vw,42px)!important;
+  }
+  .telecoms-request-board-page .tx-board{gap:12px}
+  .telecoms-request-board-page .tx-column{
+    min-height:245px;
+    padding:14px;
+    border-radius:17px;
+  }
+}
+
+.telecoms-theme .live-page:has(.telecoms-request-layout)>.live-page-heading{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  min-height:0;
+  align-items:flex-start;
+  margin:0 0 18px!important;
+  padding:18px 22px 20px;
+  border:1px solid color-mix(in srgb,#ffd166 24%,var(--forest));
+  border-radius:20px;
+  background:
+    radial-gradient(ellipse at 84% 8%,color-mix(in srgb,#ffd166 18%,transparent),transparent 38%),
+    linear-gradient(112deg,var(--forest-deep),var(--forest) 67%,var(--forest-deep))!important;
+  box-shadow:0 16px 36px color-mix(in srgb,var(--forest-deep) 18%,transparent);
+}
+.telecoms-theme .live-page:has(.telecoms-request-layout)::before{
+  right:0;
+}
+.telecoms-theme .live-page:has(.telecoms-request-layout)>.live-page-heading::before{
+  position:absolute;
+  z-index:-1;
+  inset:0;
+  background-image:
+    linear-gradient(color-mix(in srgb,var(--mak-green-500) 12%,transparent) 1px,transparent 1px),
+    linear-gradient(90deg,color-mix(in srgb,var(--mak-green-500) 12%,transparent) 1px,transparent 1px);
+  background-size:28px 28px;
+  content:"";
+  mask-image:linear-gradient(90deg,transparent 4%,#000 100%);
+  pointer-events:none;
+}
+.telecoms-theme .live-page:has(.telecoms-request-layout)>.live-page-heading::after{
+  position:absolute;
+  z-index:-1;
+  top:-150px;
+  right:4%;
+  width:340px;
+  aspect-ratio:1;
+  border:1px solid color-mix(in srgb,#ffd166 24%,transparent);
+  border-radius:50%;
+  background:
+    radial-gradient(circle,transparent 0 35%,color-mix(in srgb,#ffd166 12%,transparent) 35.2% 35.5%,transparent 35.7% 56%,color-mix(in srgb,#ffd166 17%,transparent) 56.2% 56.5%,transparent 56.7%),
+    radial-gradient(circle,color-mix(in srgb,var(--mak-green-500) 18%,transparent),transparent 70%);
+  box-shadow:0 0 0 24px color-mix(in srgb,#ffd166 4%,transparent),0 0 0 58px color-mix(in srgb,#ffd166 3%,transparent);
+  content:"";
+  pointer-events:none;
+}
+.telecoms-theme .live-page:has(.telecoms-request-layout)>.live-page-heading>div{
+  position:relative;
+  z-index:1;
+}
+.telecoms-theme .live-page:has(.telecoms-request-layout)>.live-page-heading .eyebrow{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  padding:0;
+  border:0;
+  background:transparent!important;
+  color:var(--mak-gold-500)!important;
+  font-size:9px!important;
+  letter-spacing:.18em!important;
+}
+.telecoms-theme .live-page:has(.telecoms-request-layout)>.live-page-heading .eyebrow::before{
+  width:7px;
+  height:7px;
+  background:var(--mak-gold-500);
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--mak-gold-500) 15%,transparent);
+}
+.telecoms-theme .live-page:has(.telecoms-request-layout)>.live-page-heading h1{
+  margin:8px 0 5px!important;
+  color:#fff!important;
+  font:600 clamp(24px,2.8vw,31px)/1.12 var(--font-serif)!important;
+  letter-spacing:-.045em!important;
+  background:none!important;
+  background-clip:border-box!important;
+  -webkit-background-clip:border-box!important;
+  -webkit-text-fill-color:#fff!important;
+  text-wrap:balance;
+}
+.telecoms-theme .live-page:has(.telecoms-request-layout)>.live-page-heading p:not(.eyebrow){
+  max-width:760px!important;
+  margin:0!important;
+  color:color-mix(in srgb,#fff 80%,var(--mak-green-500))!important;
+  font-size:11.5px!important;
+  line-height:1.55!important;
+}
+.telecoms-theme .telecoms-request-layout{
+  grid-template-columns:minmax(0,1fr);
+  gap:16px;
+  align-items:start;
+  min-width:0;
+}
+.telecoms-theme .telecoms-form-main,
+.telecoms-theme .telecoms-form-side{
+  min-width:0;
+  gap:12px;
+}
+.telecoms-theme .telecoms-form-side{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+}
+.telecoms-theme .telecoms-request-layout .tx-form{
+  --panel-accent:var(--mak-gold-500);
+  gap:14px;
+}
+.telecoms-theme .telecoms-request-layout .telecoms-side-card:first-child{
+  --panel-accent:var(--forest);
+}
+.telecoms-theme .telecoms-request-layout .telecoms-side-card:nth-child(2){
+  --panel-accent:var(--blue);
+}
+.telecoms-theme .telecoms-request-layout .live-panel{
+  border:1px solid color-mix(in srgb,var(--panel-accent) 20%,var(--border))!important;
+  border-radius:17px!important;
+  padding:19px 20px!important;
+  background:
+    radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--panel-accent) 8%,transparent),transparent 34%),
+    var(--surface)!important;
+  box-shadow:0 10px 28px color-mix(in srgb,var(--forest-deep) 12%,transparent)!important;
+}
+.telecoms-theme .telecoms-request-layout .tx-form::before,
+.telecoms-theme .telecoms-request-layout .telecoms-side-card::before{
+  left:20px;
+  right:20px;
+  height:2px;
+  background:linear-gradient(90deg,var(--panel-accent),color-mix(in srgb,var(--panel-accent) 18%,transparent));
+}
+.telecoms-theme .telecoms-request-layout .form-group-head{
+  padding-bottom:10px;
+}
+.telecoms-theme .telecoms-request-layout .form-group-head h2{
+  gap:10px;
+  margin:0 0 6px!important;
+  font-size:18px!important;
+  letter-spacing:-.025em;
+}
+.telecoms-theme .telecoms-request-layout .form-group-head h2::before{
+  width:8px;
+  height:8px;
+  border-radius:50%;
+  background:var(--mak-gold-500);
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--mak-gold-500) 14%,transparent);
+}
+.telecoms-theme .telecoms-request-layout .form-group-head p{
+  font-size:11px!important;
+  line-height:1.5;
+}
+.telecoms-theme .telecoms-request-layout .telecoms-form-hint{
+  display:flex;
+  align-items:flex-start;
+  gap:6px;
+  margin:4px 0 0;
+  color:var(--forest);
+  font-size:10px;
+  line-height:1.45;
+}
+.telecoms-theme .telecoms-request-layout .telecoms-form-hint svg{
+  flex:none;
+}
+.telecoms-theme .telecoms-request-layout .telecoms-form-rules{
+  display:grid;
+  gap:10px;
+  padding-top:16px;
+  border-top:1px solid var(--border-soft);
+}
+.telecoms-theme .telecoms-request-layout .telecoms-form-rules .side-card-header h3{
+  margin:0;
+  color:var(--ink);
+  font-size:13px;
+}
+.telecoms-theme .telecoms-request-layout .telecoms-form-rules .side-card-header small{
+  font-size:10px;
+}
+.telecoms-theme .telecoms-request-layout .tx-form .form-field label{
+  margin-bottom:0!important;
+  font-size:11px!important;
+  line-height:1.4;
+  letter-spacing:.005em;
+}
+.telecoms-theme .telecoms-request-layout .tx-form .form-field input,
+.telecoms-theme .telecoms-request-layout .tx-form .form-field textarea{
+  min-height:41px!important;
+  padding:9px 12px!important;
+  border-radius:10px!important;
+  font-size:12px!important;
+  line-height:1.45!important;
+}
+.telecoms-theme .telecoms-request-layout .submission-date-picker__trigger{
+  min-height:41px;
+  padding:9px 12px;
+  border-radius:10px;
+  font-size:12px;
+}
+.telecoms-theme .telecoms-request-layout .tx-form .form-field textarea{
+  min-height:100px!important;
+}
+.telecoms-theme .telecoms-request-layout .tx-form input[type=checkbox]{
+  width:16px!important;
+  height:16px!important;
+  min-height:16px!important;
+  margin:3px 0 0!important;
+  padding:0!important;
+  border-radius:4px!important;
+  accent-color:var(--forest);
+  flex:none;
+}
+.telecoms-theme .telecoms-request-layout .tx-form .form-field input:focus,
+.telecoms-theme .telecoms-request-layout .tx-form .form-field textarea:focus,
+.telecoms-theme .telecoms-request-layout .curved-select-container.is-open .curved-select-trigger,
+.telecoms-theme .telecoms-request-layout .curved-select-trigger:focus-visible{
+  border-color:var(--forest-dim)!important;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--forest-dim) 18%,transparent)!important;
+}
+.telecoms-theme .telecoms-request-layout .tx-form .form-field input::placeholder,
+.telecoms-theme .telecoms-request-layout .tx-form .form-field textarea::placeholder{
+  font-size:10.5px;
+  opacity:.72;
+}
+.telecoms-theme .telecoms-request-layout .curved-select-trigger{
+  min-height:41px;
+  padding:0 12px;
+  border-radius:10px;
+  font-size:12px;
+}
+.telecoms-theme .telecoms-request-layout .curved-select-popup{
+  border-radius:12px;
+}
+.telecoms-theme .telecoms-request-layout .form-bottom-actions{
+  gap:8px!important;
+  padding-top:14px!important;
+}
+.telecoms-theme .telecoms-request-layout .form-bottom-actions .btn{
+  min-height:39px!important;
+  padding:8px 13px!important;
+  border-radius:10px!important;
+  font-size:10.5px;
+}
+.telecoms-theme .telecoms-request-layout .telecoms-side-card{
+  gap:12px;
+  padding:16px 17px!important;
+}
+.telecoms-theme .telecoms-request-layout .telecoms-side-card-disclosure{
+  gap:0;
+  padding:15px 16px!important;
+}
+.telecoms-theme .telecoms-request-layout .telecoms-side-card-disclosure>summary{
+  list-style:none;
+  cursor:pointer;
+}
+.telecoms-theme .telecoms-request-layout .telecoms-side-card-disclosure>summary::-webkit-details-marker{
+  display:none;
+}
+.telecoms-theme .telecoms-request-layout .telecoms-side-card-disclosure>summary:focus-visible{
+  outline:2px solid var(--forest);
+  outline-offset:3px;
+  border-radius:9px;
+}
+.telecoms-theme .telecoms-request-layout .side-card-disclosure-chevron{
+  flex:none;
+  margin-left:auto;
+  color:var(--muted);
+  transition:transform .16s ease;
+}
+.telecoms-theme .telecoms-request-layout .telecoms-side-card-disclosure[open] .side-card-disclosure-chevron{
+  transform:rotate(180deg);
+}
+.telecoms-theme .telecoms-request-layout .side-card-disclosure-content{
+  display:grid;
+  gap:12px;
+  margin-top:12px;
+}
+.telecoms-theme .telecoms-request-layout .side-card-header{
+  gap:10px;
+}
+.telecoms-theme .telecoms-request-layout .side-card-icon{
+  width:38px;
+  height:38px;
+  flex:none;
+  border-radius:12px;
+}
+.telecoms-theme .telecoms-request-layout .side-card-icon svg{
+  width:17px;
+  height:17px;
+}
+.telecoms-theme .telecoms-request-layout .side-card-header h3{
+  font-size:13px!important;
+  line-height:1.35;
+}
+.telecoms-theme .telecoms-request-layout .side-card-header small{
+  font-size:10px;
+}
+.telecoms-theme .telecoms-request-layout .side-card-list{
+  gap:6px;
+}
+.telecoms-theme .telecoms-request-layout .side-card-list li{
+  gap:8px;
+  padding:8px 9px;
+  border-radius:9px;
+  font-size:10px;
+  line-height:1.5;
+}
+.telecoms-theme .telecoms-request-layout .bullet-icon{
+  width:18px;
+  height:18px;
+  flex:none;
+}
+.telecoms-theme .telecoms-request-layout .rules-accept-box{
+  padding:12px;
+  border-radius:11px;
+}
+.telecoms-theme .telecoms-request-layout .rules-accept-box .tx-check{
+  display:flex!important;
+  align-items:flex-start!important;
+  gap:9px;
+  font-size:10px;
+  line-height:1.5;
+}
+.telecoms-theme .telecoms-request-layout .rules-accept-box .tx-check input{
+  width:20px!important;
+  height:20px!important;
+  min-height:20px!important;
+  margin:1px 0 0!important;
+  padding:0!important;
+  border:1.5px solid var(--border)!important;
+  border-radius:6px!important;
+  accent-color:var(--forest);
+  flex:0 0 20px!important;
+}
+.telecoms-theme .telecoms-request-layout .rules-accept-box .tx-check input:focus-visible{
+  outline:3px solid color-mix(in srgb,var(--forest) 24%,transparent);
+  outline-offset:2px;
+}
+.telecoms-theme .telecoms-request-layout .rules-accept-box:focus-within{
+  border-color:color-mix(in srgb,var(--forest) 38%,var(--border))!important;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--forest) 10%,transparent);
+}
+.telecoms-theme .telecoms-request-layout .rules-accept-box .tx-check span{
+  min-width:0;
+  line-height:1.55;
+}
+.telecoms-theme .telecoms-request-layout .rules-accept-box .tx-check strong{
+  color:var(--ink);
+}
+.telecoms-theme .telecoms-request-layout .rules-acceptance-item .management-checkbox{
+  display:flex!important;
+  align-items:flex-start;
+  gap:9px;
+  line-height:1.5;
+}
+.telecoms-theme .telecoms-request-layout .rules-acceptance-item .management-checkbox input{
+  width:16px!important;
+  height:16px!important;
+  min-height:16px!important;
+  margin:2px 0 0!important;
+  padding:0!important;
+  flex:0 0 16px!important;
+}
+.telecoms-theme .telecoms-request-layout .capability-specs{
+  gap:6px;
+}
+.telecoms-theme .telecoms-request-layout .spec-item{
+  gap:9px;
+  padding:9px 10px;
+  border-radius:10px;
+}
+.telecoms-theme .telecoms-request-layout .spec-item>svg{
+  width:14px;
+  height:14px;
+  flex:none;
+}
+.telecoms-theme .telecoms-request-layout .spec-item strong{
+  font-size:10.5px;
+}
+.telecoms-theme .telecoms-request-layout .spec-item span{
+  font-size:9.5px;
+  line-height:1.45;
+}
+.telecoms-theme .telecoms-request-layout .side-card-footer-note{
+  gap:8px;
+  padding:10px;
+  border-radius:10px;
+  font-size:9.5px;
+  line-height:1.5;
+}
+.telecoms-theme .telecoms-request-layout .side-card-footer-note svg{
+  width:13px;
+  height:13px;
+  flex:none;
+}
+.telecoms-theme .telecoms-request-layout .step-pipeline{
+  gap:5px;
+}
+.telecoms-theme .telecoms-request-layout .step-pipeline::before{
+  left:12px;
+  top:20px;
+  bottom:20px;
+  width:1px;
+}
+.telecoms-theme .telecoms-request-layout .step-pipeline li{
+  gap:9px;
+  padding:7px 8px 7px 0;
+  border-radius:10px;
+}
+.telecoms-theme .telecoms-request-layout .step-num{
+  width:25px;
+  height:25px;
+  flex:none;
+  font-size:10px;
+}
+.telecoms-theme .telecoms-request-layout .step-pipeline li b{
+  font-size:10.5px;
+}
+.telecoms-theme .telecoms-request-layout .step-pipeline li p{
+  margin-top:3px;
+  font-size:9.5px;
+  line-height:1.45;
+}
+@media(max-width:900px){
+  .telecoms-theme .telecoms-request-layout{
+    grid-template-columns:minmax(0,1fr);
+  }
+}
+@media(max-width:720px){
+  .telecoms-theme .telecoms-form-side{
+    grid-template-columns:minmax(0,1fr);
+  }
+  .telecoms-theme .telecoms-request-layout .form-bottom-actions{
+    flex-wrap:wrap;
+  }
+  .telecoms-theme .telecoms-request-layout .form-bottom-actions .btn-primary{
+    flex:1 0 100%;
+  }
+  .telecoms-theme .telecoms-request-layout .form-bottom-actions .btn-outline{
+    flex:1 1 calc(50% - 8px);
+  }
+}
+@media(max-width:560px){
+  .telecoms-theme .live-page:has(.telecoms-request-layout)>.live-page-heading{
+    padding:16px 17px 18px;
+    border-radius:17px;
+  }
+  .telecoms-theme .telecoms-request-layout .live-panel{
+    padding:13px!important;
+  }
+  .telecoms-theme .live-page:has(.telecoms-request-layout)>.live-page-heading::after{
+    top:-115px;
+    right:-170px;
+    width:270px;
+  }
+  .telecoms-theme .live-page:has(.telecoms-request-layout)>.live-page-heading h1{
+    font-size:clamp(23px,7vw,28px)!important;
+  }
+  .telecoms-theme .telecoms-request-layout .live-panel{
+    padding:16px!important;
+  }
+}
+
 @supports (appearance: base-select){
   select:not(.curved-select-native){
     appearance:base-select !important;
@@ -14077,3 +16289,1245 @@ button.tx-slot:hover,.tx-slot.active{border-color:var(--forest)}
     color:var(--mak-red-700);
   }
 }
+
+.telecoms-theme .telecoms-form-rules__review{
+  flex:none;
+  min-height:34px;
+  margin-left:auto;
+  padding:7px 11px;
+  border-radius:9px;
+  font-size:10px;
+}
+.telecoms-theme .telecoms-rules-storage-warning{
+  margin:0;
+  color:var(--muted);
+  font-size:10px;
+  line-height:1.5;
+}
+.telecoms-theme .telecoms-rules-dialog{
+  width:min(760px,calc(100vw - 32px));
+  max-width:none;
+  max-height:min(88vh,820px);
+  margin:auto;
+  padding:0;
+  overflow:hidden;
+  border:1px solid color-mix(in srgb,var(--mak-green-500) 34%,var(--border));
+  border-radius:24px;
+  background:
+    radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--mak-gold-500) 13%,transparent),transparent 36%),
+    var(--surface);
+  color:var(--ink);
+  box-shadow:0 28px 90px color-mix(in srgb,#071a10 40%,transparent);
+  grid-template-rows:auto minmax(0,1fr) auto;
+}
+.telecoms-theme .telecoms-rules-dialog[open]{
+  display:grid;
+}
+.telecoms-theme .telecoms-rules-dialog::backdrop{
+  background:color-mix(in srgb,#071a10 72%,transparent);
+  backdrop-filter:blur(8px);
+}
+.telecoms-theme .telecoms-rules-dialog__header{
+  position:relative;
+  padding:28px 34px 22px;
+  border-bottom:1px solid var(--border-soft);
+  background:
+    radial-gradient(circle at 94% 8%,color-mix(in srgb,var(--mak-green-500) 15%,transparent),transparent 34%),
+    linear-gradient(135deg,color-mix(in srgb,var(--surface) 96%,var(--mak-green-500)),var(--surface));
+}
+.telecoms-theme .telecoms-rules-dialog__icon{
+  display:grid;
+  width:48px;
+  height:48px;
+  margin-bottom:15px;
+  place-items:center;
+  border:1px solid color-mix(in srgb,var(--mak-green-500) 32%,var(--border));
+  border-radius:15px;
+  background:color-mix(in srgb,var(--mak-green-500) 12%,var(--surface));
+  color:var(--forest);
+}
+.telecoms-theme .telecoms-rules-dialog__header .eyebrow{
+  margin:0 0 7px;
+  color:var(--forest);
+  font-size:9px;
+  font-weight:800;
+  letter-spacing:.16em;
+}
+.telecoms-theme .telecoms-rules-dialog__header h1{
+  margin:0;
+  color:var(--ink);
+  font:600 clamp(23px,4vw,32px)/1.15 var(--font-serif);
+  letter-spacing:-.035em;
+}
+.telecoms-theme .telecoms-rules-dialog__header>p:last-child{
+  max-width:590px;
+  margin:9px 0 0;
+  color:var(--muted);
+  font-size:12px;
+  line-height:1.6;
+}
+.telecoms-theme .telecoms-rules-dialog__body{
+  min-height:0;
+  overflow:auto;
+  padding:22px 34px;
+  overscroll-behavior:contain;
+}
+.telecoms-theme .telecoms-rules-dialog__notice{
+  margin:0 0 14px;
+  padding:10px 12px;
+  border:1px solid color-mix(in srgb,var(--mak-gold-500) 40%,var(--border));
+  border-radius:11px;
+  background:color-mix(in srgb,var(--mak-gold-500) 9%,var(--surface));
+  color:var(--ink-soft);
+  font-size:11px;
+  line-height:1.5;
+}
+.telecoms-theme .telecoms-rules-dialog__ready{
+  margin:14px 0 0;
+  color:var(--forest);
+  font-size:11px;
+  font-weight:650;
+  line-height:1.5;
+}
+.telecoms-theme .telecoms-rules-dialog__list{
+  display:grid;
+  gap:9px;
+  margin:0;
+  padding:0;
+  list-style:none;
+}
+.telecoms-theme .telecoms-rules-dialog__list li{
+  display:flex;
+  align-items:flex-start;
+  gap:11px;
+  padding:12px 14px;
+  border:1px solid var(--border-soft);
+  border-radius:13px;
+  background:color-mix(in srgb,var(--surface) 90%,var(--mak-green-500));
+  color:var(--ink-soft);
+  font-size:11px;
+  line-height:1.55;
+}
+.telecoms-theme .telecoms-rules-dialog__list svg{
+  flex:none;
+  margin-top:1px;
+  color:var(--forest);
+}
+.telecoms-theme .telecoms-rules-dialog__accept{
+  display:flex;
+  align-items:flex-start;
+  gap:12px;
+  margin-top:16px;
+  padding:15px;
+  border:1px solid color-mix(in srgb,var(--mak-green-500) 35%,var(--border));
+  border-radius:14px;
+  background:color-mix(in srgb,var(--mak-green-500) 7%,var(--surface));
+  color:var(--ink);
+  cursor:pointer;
+  font-size:12px;
+  font-weight:650;
+  line-height:1.5;
+}
+.telecoms-theme .telecoms-rules-dialog__accept input,
+.telecoms-theme .telecoms-rules-dialog .management-checkbox input{
+  width:19px;
+  height:19px;
+  min-width:19px;
+  min-height:19px;
+  margin:1px 0 0;
+  accent-color:var(--forest);
+  flex:none;
+}
+.telecoms-theme .telecoms-rules-dialog__accept input:focus-visible,
+.telecoms-theme .telecoms-rules-dialog .management-checkbox input:focus-visible{
+  outline:3px solid color-mix(in srgb,var(--mak-green-500) 36%,transparent);
+  outline-offset:3px;
+}
+.telecoms-theme .telecoms-rules-dialog .rules-acceptance-list{
+  gap:10px;
+}
+.telecoms-theme .telecoms-rules-dialog .rules-acceptance-item{
+  padding:14px;
+  border-color:var(--border-soft);
+  border-radius:13px;
+  background:color-mix(in srgb,var(--surface) 90%,var(--mak-green-500));
+}
+.telecoms-theme .telecoms-rules-dialog .rules-acceptance-item p{
+  font-size:11px;
+  line-height:1.55;
+}
+.telecoms-theme .telecoms-rules-dialog .management-checkbox{
+  align-items:flex-start;
+  margin:12px 0 0;
+  font-size:11px;
+  line-height:1.5;
+}
+.telecoms-theme .telecoms-rules-dialog__footer{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:16px 34px;
+  border-top:1px solid var(--border-soft);
+  background:var(--surface);
+}
+.telecoms-theme .telecoms-rules-dialog__footer .btn{
+  min-height:42px;
+  padding:10px 16px;
+  border-radius:11px;
+  font-size:11px;
+}
+.telecoms-theme .telecoms-rules-dialog__footer .btn-primary:disabled{
+  cursor:not-allowed;
+  opacity:.52;
+}
+@media(max-width:600px){
+  .telecoms-theme .telecoms-rules-dialog{
+    width:calc(100vw - 20px);
+    max-height:calc(100dvh - 20px);
+    border-radius:19px;
+  }
+  .telecoms-theme .telecoms-rules-dialog__header{
+    padding:21px 20px 17px;
+  }
+  .telecoms-theme .telecoms-rules-dialog__icon{
+    width:42px;
+    height:42px;
+    margin-bottom:12px;
+    border-radius:13px;
+  }
+  .telecoms-theme .telecoms-rules-dialog__body{
+    padding:16px 20px;
+  }
+  .telecoms-theme .telecoms-rules-dialog__footer{
+    align-items:stretch;
+    flex-direction:column-reverse;
+    padding:13px 20px 17px;
+  }
+  .telecoms-theme .telecoms-rules-dialog__footer .btn{
+    justify-content:center;
+    width:100%;
+  }
+  .telecoms-theme .telecoms-request-layout .telecoms-form-rules .side-card-header{
+    align-items:flex-start;
+    flex-wrap:wrap;
+  }
+  .telecoms-theme .telecoms-form-rules__review{
+    margin-left:48px;
+  }
+}
+
+.review-queue-header{
+  align-items:flex-start;
+}
+.review-queue-intro{
+  display:grid;
+  gap:4px;
+}
+.review-queue-helper{
+  margin:0;
+  color:var(--muted);
+  font-size:11px;
+  line-height:1.45;
+}
+.tx-review-progress{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:9px;
+  margin:0 0 18px;
+  padding:13px;
+  border:1px solid var(--border-soft);
+  border-radius:16px;
+  background:
+    linear-gradient(120deg,color-mix(in srgb,var(--forest) 4%,var(--surface)),var(--surface));
+  list-style:none;
+}
+.tx-review-progress__step{
+  display:grid;
+  grid-template-columns:28px minmax(0,1fr);
+  align-items:start;
+  gap:9px;
+  min-width:0;
+  padding:7px;
+  border-radius:11px;
+}
+.tx-review-progress__number{
+  display:grid;
+  width:27px;
+  height:27px;
+  place-items:center;
+  border:1px solid var(--border);
+  border-radius:50%;
+  background:var(--surface);
+  color:var(--muted);
+  font-size:11px;
+  font-weight:750;
+}
+.tx-review-progress__copy{
+  display:grid;
+  gap:4px;
+  min-width:0;
+}
+.tx-review-progress__copy b{
+  color:var(--ink-soft);
+  font-size:10px;
+  line-height:1.35;
+}
+.tx-review-progress__copy small{
+  color:var(--muted);
+  font-size:9px;
+  line-height:1.4;
+}
+.tx-review-progress__step.complete .tx-review-progress__number{
+  border-color:color-mix(in srgb,var(--forest) 32%,var(--border));
+  background:color-mix(in srgb,var(--forest) 10%,var(--surface));
+  color:var(--forest);
+}
+.tx-review-progress__step.current{
+  background:color-mix(in srgb,var(--mak-gold-500) 11%,var(--surface));
+}
+.tx-review-progress__step.current .tx-review-progress__number{
+  border-color:var(--mak-gold-500);
+  background:var(--mak-gold-500);
+  color:#fff;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--mak-gold-500) 18%,transparent);
+}
+.tx-review-progress__step.current .tx-review-progress__copy b{
+  color:var(--ink);
+}
+.tx-review-helper{
+  margin:-5px 0 0;
+  color:var(--muted);
+  font-size:11px;
+  line-height:1.5;
+}
+.tx-quote-card{
+  position:sticky;
+  top:16px;
+}
+.tx-quote-guidance{
+  margin:-8px 0 0;
+  color:var(--sidebar-muted);
+  font-size:11px;
+  line-height:1.5;
+}
+.tx-quote-amount.is-empty{
+  color:color-mix(in srgb,var(--sidebar-ink) 70%,transparent);
+  font-size:32px;
+}
+.tx-quote-readiness{
+  display:grid;
+  gap:7px;
+  margin:0;
+  padding:0;
+  list-style:none;
+}
+.tx-quote-readiness li{
+  display:grid;
+  grid-template-columns:17px minmax(0,1fr) auto;
+  align-items:center;
+  gap:8px;
+  min-width:0;
+  padding:8px 9px;
+  border:1px solid color-mix(in srgb,var(--sidebar-ink) 12%,transparent);
+  border-radius:9px;
+  background:color-mix(in srgb,var(--sidebar-ink) 5%,transparent);
+  color:var(--sidebar-ink);
+  font-size:10px;
+  line-height:1.35;
+}
+.tx-quote-readiness li>svg{
+  color:#a5e0bb;
+}
+.tx-quote-readiness li.pending>svg,
+.tx-quote-readiness li.blocked>svg{
+  color:var(--mak-gold-500);
+}
+.tx-quote-readiness li small{
+  color:var(--sidebar-muted);
+  font-size:9px;
+  white-space:nowrap;
+}
+.tx-quote-readiness__number{
+  display:grid;
+  width:17px;
+  height:17px;
+  place-items:center;
+  border:1px solid color-mix(in srgb,var(--sidebar-ink) 35%,transparent);
+  border-radius:50%;
+  color:var(--sidebar-muted);
+  font-size:9px;
+}
+.tx-quote-readiness__blocker{
+  margin:0;
+  padding:10px 12px;
+  border:1px solid color-mix(in srgb,var(--rose) 36%,transparent);
+  border-radius:10px;
+  background:color-mix(in srgb,var(--rose) 12%,transparent);
+  color:var(--sidebar-ink);
+  font-size:10px;
+  line-height:1.5;
+}
+@media(max-width:1024px){
+  .tx-quote-card{
+    position:static;
+  }
+}
+@media(max-width:720px){
+  .review-queue-header{
+    flex-direction:column;
+    gap:6px;
+  }
+  .tx-review-progress{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:5px;
+    padding:9px;
+  }
+  .tx-review-progress__step{
+    grid-template-columns:25px minmax(0,1fr);
+    gap:7px;
+    padding:6px 4px;
+  }
+  .tx-review-progress__number{
+    width:24px;
+    height:24px;
+  }
+}
+.telecoms-review-page>.live-page-heading{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  min-height:205px;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:24px;
+  margin-bottom:22px!important;
+  padding:clamp(28px,4vw,44px);
+  border:1px solid color-mix(in srgb,var(--forest) 48%,transparent);
+  border-radius:24px;
+  background:
+    radial-gradient(ellipse at 86% 16%,color-mix(in srgb,var(--mak-gold-500) 18%,transparent),transparent 37%),
+    linear-gradient(112deg,var(--forest-deep),var(--forest) 68%,color-mix(in srgb,var(--forest-deep) 82%,var(--forest)));
+  box-shadow:0 20px 46px color-mix(in srgb,var(--forest-deep) 17%,transparent);
+}
+.telecoms-review-page>.live-page-heading::before{
+  position:absolute;
+  z-index:-1;
+  inset:0;
+  background-image:
+    linear-gradient(color-mix(in srgb,var(--mak-green-500) 12%,transparent) 1px,transparent 1px),
+    linear-gradient(90deg,color-mix(in srgb,var(--mak-green-500) 12%,transparent) 1px,transparent 1px);
+  background-size:34px 34px;
+  content:"";
+  mask-image:linear-gradient(90deg,transparent 8%,#000 100%);
+  pointer-events:none;
+}
+.telecoms-review-page>.live-page-heading::after{
+  position:absolute;
+  z-index:-1;
+  top:-138px;
+  right:4%;
+  width:390px;
+  aspect-ratio:1;
+  border:1px solid color-mix(in srgb,var(--mak-gold-500) 26%,transparent);
+  border-radius:50%;
+  background:
+    radial-gradient(circle,transparent 0 34%,color-mix(in srgb,var(--mak-gold-500) 12%,transparent) 34.2% 34.5%,transparent 34.7% 55%,color-mix(in srgb,var(--mak-gold-500) 18%,transparent) 55.2% 55.5%,transparent 55.7%),
+    radial-gradient(circle,color-mix(in srgb,var(--mak-green-500) 20%,transparent),transparent 70%);
+  box-shadow:0 0 0 28px color-mix(in srgb,var(--mak-gold-500) 4%,transparent),0 0 0 68px color-mix(in srgb,var(--mak-gold-500) 3%,transparent);
+  content:"";
+  pointer-events:none;
+}
+.telecoms-review-page>.live-page-heading>div{
+  position:relative;
+  z-index:1;
+}
+.telecoms-review-page>.live-page-heading .eyebrow{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  color:var(--mak-gold-500)!important;
+  font-size:10px;
+  letter-spacing:.19em;
+}
+.telecoms-review-page>.live-page-heading .eyebrow::before{
+  width:20px;
+  height:1px;
+  background:var(--mak-gold-500);
+  content:"";
+}
+.telecoms-review-page>.live-page-heading h1{
+  position:relative;
+  margin:16px 0 10px!important;
+  color:#fff!important;
+  font-size:clamp(32px,4vw,48px)!important;
+  letter-spacing:-.055em!important;
+  text-wrap:balance;
+}
+.telecoms-review-page>.live-page-heading p:not(.eyebrow){
+  max-width:620px;
+  margin:0;
+  color:color-mix(in srgb,#fff 78%,var(--mak-green-500))!important;
+  font-size:13px;
+  line-height:1.55;
+}
+.telecoms-review-page .heading-actions{
+  position:relative;
+  z-index:1;
+}
+.telecoms-review-page__stats{
+  display:flex;
+  gap:10px;
+}
+.telecoms-review-page__stat{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-width:128px;
+  padding:12px 14px;
+  border:1px solid color-mix(in srgb,#fff 24%,transparent);
+  border-radius:14px;
+  background:color-mix(in srgb,#fff 8%,transparent);
+  color:#fff;
+  backdrop-filter:blur(8px);
+}
+.telecoms-review-page__stat>svg{
+  flex:none;
+  color:var(--mak-gold-500);
+}
+.telecoms-review-page__stat>span{
+  display:grid;
+  gap:2px;
+}
+.telecoms-review-page__stat strong{
+  font:600 22px/1 var(--font-serif);
+  color:#fff;
+}
+.telecoms-review-page__stat small{
+  color:color-mix(in srgb,#fff 76%,var(--mak-green-500));
+  font-size:9px;
+  font-weight:750;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+}
+.tx-review-subhead{
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.tx-review-subhead svg{
+  color:var(--forest);
+}
+@media(max-width:720px){
+  .telecoms-review-page>.live-page-heading{
+    min-height:0;
+    padding:25px 22px;
+    border-radius:20px;
+  }
+  .telecoms-review-page>.live-page-heading h1{
+    margin:10px 0 8px!important;
+    font-size:clamp(30px,8vw,40px)!important;
+  }
+  .telecoms-review-page>.live-page-heading p:not(.eyebrow){
+    font-size:12px;
+  }
+  .telecoms-review-page .heading-actions{
+    width:100%;
+  }
+  .telecoms-review-page__stats{
+    width:100%;
+  }
+  .telecoms-review-page__stat{
+    flex:1;
+    min-width:0;
+  }
+}
+@media(max-width:560px){
+  .telecoms-review-page>.live-page-heading{
+    padding:22px 18px;
+    border-radius:18px;
+  }
+  .telecoms-review-page>.live-page-heading::after{
+    top:-105px;
+    right:-165px;
+    width:275px;
+  }
+}
+.telecoms-review-page .tx-quote-date-field{
+  display:grid;
+  min-width:0;
+  gap:5px;
+}
+.telecoms-review-page .tx-quote-date-field .submission-date-picker__trigger{
+  min-height:36px;
+  padding:8px 10px;
+  border:1px solid color-mix(in srgb,var(--sidebar-ink) 22%,transparent);
+  border-radius:12px;
+  background:color-mix(in srgb,var(--sidebar-ink) 8%,transparent);
+  color:var(--sidebar-ink);
+  font-size:11px;
+  box-shadow:none;
+}
+.telecoms-review-page .tx-quote-date-field .submission-date-picker__trigger svg{
+  color:var(--mak-gold-500);
+}
+.telecoms-review-page .tx-quote-date-field .submission-date-picker__trigger:disabled{
+  opacity:.55;
+  cursor:not-allowed;
+}
+.telecoms-review-page .tx-quote-disabled-trigger{
+  position:relative;
+  display:flex;
+  width:100%;
+  cursor:not-allowed;
+}
+.telecoms-review-page .tx-quote-disabled-trigger::after{
+  position:absolute;
+  z-index:60;
+  bottom:calc(100% + 9px);
+  left:50%;
+  width:max-content;
+  max-width:min(320px,calc(100vw - 32px));
+  padding:8px 11px;
+  transform:translate(-50%,4px);
+  border:1px solid color-mix(in srgb,#fff 18%,transparent);
+  border-radius:9px;
+  background:var(--forest-deep);
+  color:#fff;
+  box-shadow:0 8px 22px color-mix(in srgb,var(--forest-deep) 24%,transparent);
+  content:attr(data-tooltip);
+  font-size:11px;
+  font-weight:600;
+  line-height:1.45;
+  text-align:center;
+  white-space:normal;
+  opacity:0;
+  visibility:hidden;
+  pointer-events:none;
+  transition:opacity .14s ease,transform .14s ease,visibility .14s linear;
+}
+.telecoms-review-page .tx-quote-disabled-trigger:hover::after,
+.telecoms-review-page .tx-quote-disabled-trigger:focus-visible::after{
+  transform:translate(-50%,0);
+  opacity:1;
+  visibility:visible;
+}
+.telecoms-review-page .tx-quote-disabled-trigger>button{
+  pointer-events:none;
+}
+.telecoms-review-page .tx-inline-form textarea{
+  border:1px solid color-mix(in srgb,var(--ink) 24%,var(--surface));
+  border-radius:12px;
+  background:var(--surface);
+  color:var(--ink);
+  padding:10px 12px;
+}
+.telecoms-review-page .tx-inline-form textarea:hover{
+  border-color:color-mix(in srgb,var(--ink) 38%,var(--surface));
+}
+.telecoms-review-page .tx-inline-form textarea:focus{
+  border-color:var(--forest);
+  outline:none;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--forest) 16%,transparent);
+}
+.telecoms-theme .telecoms-request-board-page>.live-page-heading{
+  align-items:flex-start;
+}
+.telecoms-request-board-table-panel{
+  margin-bottom:18px;
+  padding:18px;
+  border:1px solid var(--border);
+  border-radius:14px;
+  background:var(--surface);
+  box-shadow:0 8px 22px rgba(28,42,32,.05);
+}
+.telecoms-request-board-table-wrap{
+  overflow:auto;
+  border:1px solid var(--border);
+  border-radius:10px;
+  background:var(--surface);
+  scrollbar-color:var(--border) transparent;
+  scrollbar-width:thin;
+}
+.telecoms-theme .telecoms-request-board-page .telecoms-request-board-table{
+  width:100%;
+  min-width:920px;
+  table-layout:fixed;
+  border-collapse:separate;
+  border-spacing:0;
+}
+.telecoms-theme .telecoms-request-board-page .telecoms-request-board-table thead th{
+  position:sticky;
+  top:0;
+  z-index:2;
+  padding:11px 12px!important;
+  border:0!important;
+  border-right:1px solid var(--border)!important;
+  border-bottom:1px solid var(--border)!important;
+  background:var(--surface-raised)!important;
+  color:var(--ink-soft)!important;
+  font-size:9px!important;
+  font-weight:750!important;
+  letter-spacing:.06em!important;
+  text-align:left;
+  text-transform:uppercase!important;
+}
+.telecoms-request-board-table thead th:last-child{border-right:0!important}
+.telecoms-request-board-table thead th:nth-child(1){width:22%}
+.telecoms-request-board-table thead th:nth-child(2){width:14%}
+.telecoms-request-board-table thead th:nth-child(3){width:16%}
+.telecoms-request-board-table thead th:nth-child(4){width:13%}
+.telecoms-request-board-table thead th:nth-child(5){width:10%}
+.telecoms-request-board-table thead th:nth-child(6){width:11%}
+.telecoms-request-board-table thead th:nth-child(7){width:14%}
+.telecoms-theme .telecoms-request-board-page .telecoms-request-board-table td{
+  padding:12px!important;
+  border:0!important;
+  border-right:1px solid var(--border-soft)!important;
+  border-bottom:1px solid var(--border-soft)!important;
+  color:var(--ink-soft)!important;
+  font-size:10px!important;
+  line-height:1.55!important;
+  white-space:normal;
+  vertical-align:middle!important;
+  transition:background .14s ease;
+}
+.telecoms-theme .telecoms-request-board-page .telecoms-request-board-table tbody tr:hover td{
+  background:var(--surface-raised)!important;
+}
+.telecoms-theme .telecoms-request-board-page .telecoms-request-board-table tbody td:last-child{border-right:0!important}
+.telecoms-theme .telecoms-request-board-page .telecoms-request-board-table thead th:nth-child(7){
+  border-left:1px solid color-mix(in srgb,var(--forest) 24%,var(--border))!important;
+  background:color-mix(in srgb,var(--forest) 10%,var(--surface-raised))!important;
+  color:var(--forest)!important;
+}
+.telecoms-theme .telecoms-request-board-page .telecoms-request-board-table tbody td:nth-child(7){
+  border-left:1px solid var(--border-soft)!important;
+  background:color-mix(in srgb,var(--forest) 4%,var(--surface))!important;
+}
+.telecoms-theme .telecoms-request-board-page .telecoms-request-board-table tbody tr:hover td:nth-child(7){
+  background:color-mix(in srgb,var(--forest) 8%,var(--surface-raised))!important;
+}
+.telecoms-request-board-table tbody tr:not(.telecoms-request-board-table__empty):hover td:first-child{
+  box-shadow:inset 3px 0 var(--forest);
+}
+.telecoms-request-board-table td:nth-child(5){
+  color:var(--ink-soft);
+  font-weight:650;
+}
+.telecoms-theme .telecoms-request-board-page .telecoms-request-board-table__empty td{
+  padding:12px!important;
+  background:var(--surface)!important;
+  color:var(--muted)!important;
+  font-size:9px!important;
+  font-style:normal;
+}
+.telecoms-request-board-table__title,
+.telecoms-request-board-table__customer{
+  display:grid;
+  min-width:0;
+  gap:4px;
+  white-space:normal;
+}
+.telecoms-request-board-table__title{
+  color:var(--ink);
+  text-decoration:none;
+  transition:color .15s ease;
+}
+.telecoms-request-board-table__title:hover b{
+  color:var(--forest);
+}
+.telecoms-request-board-table__title b,
+.telecoms-request-board-table__customer b{
+  color:var(--ink);
+  font-size:10px;
+  font-weight:700;
+  line-height:1.45;
+}
+.telecoms-request-board-table__title small,
+.telecoms-request-board-table__customer small{
+  width:max-content;
+  max-width:100%;
+  color:var(--muted);
+  font-size:8px;
+}
+.telecoms-request-board-table__title small{
+  padding:2px 0;
+  color:var(--muted);
+  font-family:var(--font-mono);
+}
+.telecoms-request-board-table__customer small{
+  font-weight:500;
+}
+.telecoms-request-board-table__date{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  color:var(--ink-soft);
+  font-size:9px;
+  font-weight:700;
+  white-space:nowrap;
+}
+.telecoms-request-board-table__date svg{
+  color:var(--muted);
+}
+.telecoms-request-board-table__status{
+  display:flex;
+  flex-wrap:wrap;
+  gap:5px;
+}
+.telecoms-request-board-table__status .tx-status{
+  padding:4px 7px;
+  font-size:8px;
+}
+.telecoms-theme .telecoms-request-board-page .telecoms-request-board-table .telecoms-request-board-table__action{
+  min-height:32px!important;
+  gap:5px;
+  padding:0 9px!important;
+  border:1px solid color-mix(in srgb,var(--forest) 35%,var(--border))!important;
+  border-radius:7px!important;
+  background:color-mix(in srgb,var(--forest) 8%,var(--surface))!important;
+  color:var(--forest)!important;
+  font-size:9px!important;
+  font-weight:700!important;
+  transition:background .15s ease,border-color .15s ease,color .15s ease;
+}
+.telecoms-theme .telecoms-request-board-page .telecoms-request-board-table .telecoms-request-board-table__action:hover:not(:disabled){
+  border-color:var(--forest)!important;
+  background:var(--forest)!important;
+  color:#fff!important;
+}
+@media(max-width:720px){
+  .telecoms-request-board-table-panel{padding:13px;border-radius:12px}
+}
+
+.telecoms-request-detail-overlay{
+  position:fixed;
+  z-index:2400;
+  inset:0;
+  display:grid;
+  place-items:center;
+  padding:24px;
+  background:rgba(12,27,21,.62);
+  backdrop-filter:blur(5px);
+}
+.telecoms-request-detail-dialog{
+  display:flex;
+  width:min(1120px,100%);
+  max-height:min(92vh,960px);
+  flex-direction:column;
+  overflow:hidden;
+  border:1px solid color-mix(in srgb,var(--forest) 16%,var(--border));
+  border-radius:20px;
+  background:var(--surface);
+  box-shadow:0 28px 90px rgba(7,20,15,.34);
+}
+.telecoms-request-detail-dialog:focus{outline:none}
+.telecoms-request-detail-dialog__header{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:20px;
+  padding:22px 26px;
+  border-top:4px solid var(--forest);
+  border-bottom:1px solid var(--border-soft);
+  background:var(--surface-raised);
+}
+.telecoms-request-detail-dialog__heading{
+  min-width:0;
+}
+.telecoms-request-detail-dialog__heading>p{
+  margin:0 0 7px;
+  color:var(--forest);
+  font-size:9px;
+  font-weight:800;
+  letter-spacing:.13em;
+}
+.telecoms-request-detail-dialog__heading h2{
+  margin:0;
+  color:var(--ink);
+  font-size:clamp(20px,2.2vw,27px);
+  font-weight:750;
+  line-height:1.2;
+  letter-spacing:-.025em;
+}
+.telecoms-request-detail-dialog__heading>span{
+  display:block;
+  margin-top:8px;
+  color:var(--muted);
+  font-size:11px;
+  line-height:1.5;
+}
+.telecoms-request-detail-dialog__actions{
+  display:flex;
+  flex:none;
+  align-items:center;
+  gap:12px;
+}
+.telecoms-request-detail-dialog__close{
+  display:grid;
+  width:40px;
+  height:40px;
+  flex:none;
+  place-items:center;
+  border:1px solid var(--border);
+  border-radius:10px;
+  background:var(--surface);
+  color:var(--ink-soft);
+  cursor:pointer;
+  transition:background .15s ease,border-color .15s ease,color .15s ease;
+}
+.telecoms-request-detail-dialog__close:hover{
+  border-color:var(--forest);
+  background:color-mix(in srgb,var(--forest) 7%,var(--surface));
+  color:var(--forest);
+}
+.telecoms-request-detail-dialog__close:focus-visible{
+  outline:2px solid var(--forest);
+  outline-offset:2px;
+}
+.telecoms-request-detail-dialog__body{
+  overflow:auto;
+  padding:22px 26px 26px;
+  overscroll-behavior:contain;
+}
+.telecoms-request-detail-content{
+  width:100%;
+}
+.telecoms-request-detail-content .tx-review{
+  grid-template-columns:minmax(0,1.2fr) minmax(270px,.8fr);
+  gap:16px;
+}
+.telecoms-request-detail-state{
+  padding:24px;
+  border:1px solid var(--border-soft);
+  border-radius:12px;
+  background:var(--surface-raised);
+  text-align:center;
+}
+.telecoms-request-detail-state h3{
+  margin:0 0 8px;
+  color:var(--ink);
+  font-size:16px;
+}
+.telecoms-request-detail-state p{
+  margin:0;
+  color:var(--muted);
+  font-size:12px;
+}
+@media(max-width:760px){
+  .telecoms-request-detail-overlay{
+    padding:10px;
+  }
+  .telecoms-request-detail-dialog{
+    max-height:calc(100dvh - 20px);
+    border-radius:15px;
+  }
+  .telecoms-request-detail-dialog__header{
+    align-items:flex-start;
+    gap:12px;
+    padding:17px 18px;
+  }
+  .telecoms-request-detail-dialog__actions{
+    gap:8px;
+  }
+  .telecoms-request-detail-dialog__actions .tx-row-status{
+    display:none;
+  }
+  .telecoms-request-detail-dialog__body{
+    padding:16px;
+  }
+  .telecoms-request-detail-content .tx-review{
+    grid-template-columns:1fr;
+  }
+}
+@media(max-width:900px){
+  .dashboard-page{
+    width:100%;
+    min-width:0;
+    box-sizing:border-box;
+  }
+  .dashboard-page .overview-metric-grid,
+  .dashboard-page .overview-middle-grid,
+  .dashboard-page .overview-bottom-grid{
+    min-width:0;
+  }
+  .dashboard-page .overview-metric-grid>*,
+  .dashboard-page .overview-middle-grid>*,
+  .dashboard-page .overview-bottom-grid>*{
+    min-width:0;
+  }
+  .dashboard-page .pipeline-panel-card{
+    min-width:0;
+    height:auto;
+  }
+  .dashboard-page .pipeline-panel-footer{
+    min-width:0;
+    flex-wrap:wrap;
+    gap:12px;
+  }
+  .dashboard-page .pipeline-legend{
+    min-width:0;
+    flex-wrap:wrap;
+    gap:8px 14px;
+  }
+  .dashboard-page .pipeline-legend span{
+    white-space:normal;
+  }
+}
+@media(max-width:600px){
+  .dashboard-page>div:first-child{
+    align-items:flex-start!important;
+    margin-bottom:18px!important;
+  }
+  .dashboard-page>div:first-child h1{
+    font-size:clamp(25px,7vw,31px)!important;
+  }
+  .dashboard-page>div:first-child p{
+    max-width:48ch;
+    font-size:12px!important;
+    line-height:1.55;
+  }
+  .dashboard-page .overview-metric-grid{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:10px;
+    margin-bottom:16px;
+  }
+  .dashboard-page .overview-metric-card{
+    min-height:118px;
+    padding:13px;
+    border-radius:14px;
+  }
+  .dashboard-page .overview-metric-card:last-child{
+    grid-column:1/-1;
+  }
+  .dashboard-page .overview-metric-card>div:first-child>span:first-child{
+    font-size:9px!important;
+    line-height:1.4;
+  }
+  .dashboard-page .overview-metric-card>div:first-child>span:last-child{
+    width:27px!important;
+    height:27px!important;
+  }
+  .dashboard-page .overview-metric-card strong{
+    font-size:28px!important;
+  }
+  .dashboard-page .overview-metric-card small{
+    font-size:10px!important;
+    line-height:1.4;
+  }
+  .dashboard-page .overview-middle-grid,
+  .dashboard-page .overview-bottom-grid{
+    gap:12px;
+    margin-bottom:16px;
+  }
+  .dashboard-page .overview-panel-card{
+    min-width:0;
+    padding:16px 14px;
+    border-radius:14px;
+  }
+  .dashboard-page .pipeline-panel-card{
+    min-height:0;
+    gap:0;
+  }
+  .dashboard-page .pipeline-panel-heading{
+    margin-bottom:16px;
+  }
+  .dashboard-page .pipeline-panel-card .pipeline-stage-grid{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:8px;
+  }
+  .dashboard-page .pipeline-panel-card .pipeline-stage{
+    min-width:0;
+    height:126px;
+    min-height:126px;
+    padding:10px;
+  }
+  .dashboard-page .pipeline-panel-card .pipeline-stage-label{
+    min-height:0;
+    overflow-wrap:anywhere;
+    font-size:10px;
+  }
+  .dashboard-page .pipeline-stage-value{
+    gap:7px;
+  }
+  .dashboard-page .pipeline-panel-footer{
+    align-items:flex-start;
+    margin-top:14px;
+  }
+  .dashboard-page .pipeline-legend{
+    gap:7px 12px;
+    font-size:9px;
+  }
+  .dashboard-page .pipeline-configure-link{
+    font-size:10px;
+  }
+}
+@media(max-width:480px){
+  .bottom-nav-shell:has(.dashboard-page) .mobile-signout-action{
+    display:none;
+  }
+  .bottom-nav-shell:has(.dashboard-page) .live-sidebar.mobile-open .mobile-signout-action{
+    display:inline-flex;
+  }
+  .bottom-nav-shell:has(.dashboard-page) .live-topbar{
+    gap:8px;
+    padding-inline:10px;
+  }
+  .bottom-nav-shell:has(.dashboard-page) .live-breadcrumb{
+    gap:4px;
+    font-size:10px;
+  }
+  .bottom-nav-shell:has(.dashboard-page) .live-breadcrumb i{
+    margin-inline:3px!important;
+  }
+  .bottom-nav-shell:has(.dashboard-page) .live-top-actions{
+    gap:4px;
+  }
+  .bottom-nav-shell:has(.dashboard-page) .top-register{
+    width:36px;
+    min-width:36px;
+    height:36px;
+    flex:none;
+    justify-content:center;
+    padding:0;
+  }
+  .bottom-nav-shell:has(.dashboard-page) .top-register>span:first-child{
+    display:none;
+  }
+}
+
+/* Dark mode keeps the real brand red on the sign-in button and other solid red surfaces. */
+:root[data-theme="dark"] .login-screen--framed .login-submit {
+  border-color: #94070a;
+  background: #94070a;
+  color: #fff;
+}
+:root[data-theme="dark"] .login-screen--framed .login-submit:hover:not(:disabled) {
+  border-color: #b11116;
+  background: #b11116;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .login-screen--framed .login-submit {
+    border-color: #94070a;
+    background: #94070a;
+    color: #fff;
+  }
+  :root:not([data-theme="light"]) .login-screen--framed .login-submit:hover:not(:disabled) {
+    border-color: #b11116;
+    background: #b11116;
+  }
+}
+
+/* Information reply: one attachment slot per requested item */
+.information-reply-items{margin-bottom:16px}
+.information-reply-items ul{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.information-reply-items li{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1.5px solid var(--border);border-radius:14px;background:color-mix(in srgb,var(--surface-raised) 50%,var(--surface))}
+.information-reply-items li.is-attached{border-color:color-mix(in srgb,var(--green) 55%,var(--border));background:color-mix(in srgb,var(--green-bg) 70%,var(--surface))}
+.information-reply-items__icon{display:grid;width:36px;height:36px;flex:none;place-items:center;border-radius:11px;background:color-mix(in srgb,var(--forest) 10%,var(--surface));color:var(--forest)}
+.information-reply-items__copy{display:grid;min-width:0;flex:1;gap:2px}
+.information-reply-items__copy b{color:var(--ink);font-size:13px}
+.information-reply-items__copy small{color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+.information-reply-items__copy .information-reply-items__file{color:var(--green);font-weight:700}
+.information-reply-items__pick{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;width:auto;min-width:0;max-width:max-content;min-height:36px;padding:0 14px;font-size:12px;cursor:pointer;white-space:nowrap}
+.information-reply-items li>.icon-button{flex:0 0 auto}
+@media(max-width:560px){
+  .information-reply-items li{gap:10px;padding:10px 12px}
+  .information-reply-items__icon{width:32px;height:32px}
+  .information-reply-items__pick{min-height:34px;padding:0 11px}
+  /* keep the button compact on the right; only very narrow screens drop it under the text */
+}
+@media(max-width:360px){
+  .information-reply-items li{flex-wrap:wrap}
+  .information-reply-items__pick{margin-left:42px}
+}
+.information-reply .form-field textarea{width:100%;min-height:96px;padding:11px 14px;border:1.5px solid color-mix(in srgb,var(--ink) 38%,var(--surface));border-radius:12px;background:var(--surface);color:var(--ink);font:500 13px/1.55 var(--font-sans);box-shadow:inset 0 1px 2px color-mix(in srgb,var(--ink) 4%,transparent);resize:vertical;transition:border-color .18s ease,box-shadow .18s ease}
+.information-reply .form-field textarea:hover{border-color:color-mix(in srgb,var(--forest) 60%,var(--border))}
+.information-reply .form-field textarea:focus{border-color:var(--forest);outline:none;box-shadow:0 0 0 4px color-mix(in srgb,var(--forest) 14%,transparent)}
+.information-reply .information-reply-items__pick{border:1.5px solid color-mix(in srgb,var(--ink) 38%,var(--surface));border-radius:12px}
+
+.searchable-select-trigger{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;border:1px solid hsl(var(--border));text-align:left;cursor:pointer}
+.searchable-select-trigger:focus-visible{outline:2px solid var(--forest);outline-offset:2px}
+.searchable-select-trigger span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.searchable-select-trigger .is-placeholder{color:var(--ink-soft)}
+.searchable-select-trigger svg{flex:none;color:var(--ink-soft)}
+.action-row .searchable-select-trigger{flex:1;min-width:0;width:auto}
+.searchable-select-content{z-index:110;width:var(--radix-popover-trigger-width);min-width:220px;padding:5px;border:1px solid hsl(var(--border));border-radius:12px;background:var(--surface);color:var(--ink);box-shadow:0 12px 30px rgba(20,32,24,.15)}
+.searchable-select-content [cmdk-root]{display:flex;flex-direction:column;background:transparent;color:inherit}
+.searchable-select-content [cmdk-input-wrapper]{display:flex;align-items:center;gap:8px;margin:0 0 5px;padding:0 10px;border:1px solid hsl(var(--border));border-radius:9px;background:var(--surface-raised)}
+.searchable-select-content [cmdk-input-wrapper] svg{flex:none;width:15px;height:15px;margin:0;opacity:.6}
+.searchable-select-content [cmdk-input]{flex:1;min-width:0;height:36px;padding:0;border:0!important;background:transparent!important;box-shadow:none!important;outline:none;color:var(--ink);font:500 12px var(--font-sans)}
+.searchable-select-content [cmdk-input]::placeholder{color:var(--ink-soft)}
+.searchable-select-content [cmdk-input-wrapper]:focus-within{border-color:var(--forest)}
+.searchable-select-content [cmdk-list]{max-height:240px;overflow-y:auto;overflow-x:hidden}
+.searchable-select-content [cmdk-empty]{padding:16px 8px;text-align:center;color:var(--ink-soft);font:500 12px var(--font-sans)}
+.searchable-select-content [cmdk-item]{display:flex;min-height:36px;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:9px;color:var(--ink-soft);font:500 12px var(--font-sans);cursor:pointer}
+.searchable-select-content [cmdk-item][data-selected="true"]{background:var(--surface-raised);color:var(--ink)}
+.searchable-select-content [cmdk-item] svg{flex:none;color:var(--forest)}
+
+/* ---- Service requests table: refined layout (overrides earlier rules) ---- */
+.submitter-hub--requests .submitter-service-requests__table-wrap{border-radius:18px;border-color:hsl(var(--border));box-shadow:0 10px 30px rgba(27,45,38,.06);scrollbar-width:thin}
+.submitter-hub--requests .submitter-service-requests__table{min-width:820px}
+.submitter-hub--requests .submitter-service-requests__table thead th{position:sticky;top:0;z-index:1;padding:14px 16px;background:color-mix(in srgb,var(--hub-hero-b) 7%,var(--surface));border-bottom:1px solid color-mix(in srgb,var(--hub-hero-b) 18%,hsl(var(--border-soft)));color:var(--ink-soft);font-size:10px;letter-spacing:.08em}
+.submitter-hub--requests .submitter-service-requests__table tbody td{padding:16px;border-bottom:1px solid hsl(var(--border-soft));font-size:12px;line-height:1.5;transition:background .15s ease}
+.submitter-hub--requests .submitter-service-requests__table tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--hub-hero-b) 2.5%,var(--surface))}
+.submitter-hub--requests .submitter-service-requests__table tbody tr:hover td{background:color-mix(in srgb,var(--hub-hero-b) 7%,var(--surface))}
+.submitter-hub--requests .submitter-service-requests__table tbody tr td:first-child{box-shadow:inset 3px 0 0 transparent;transition:box-shadow .15s ease,background .15s ease}
+.submitter-hub--requests .submitter-service-requests__table tbody tr:hover td:first-child,
+.submitter-hub--requests .submitter-service-requests__table tbody tr:focus-visible td:first-child{box-shadow:inset 3px 0 0 var(--hub-hero-b)}
+.submitter-hub--requests .submitter-service-requests__table td:first-child{min-width:220px}
+.submitter-hub--requests .submitter-service-requests__table td:first-child strong{font-size:13px;font-weight:700;line-height:1.4}
+.submitter-hub--requests .submitter-service-requests__reference{display:inline-block;margin-bottom:6px;padding:3px 8px;border:1px solid color-mix(in srgb,var(--hub-hero-b) 18%,var(--border-soft));border-radius:7px;background:color-mix(in srgb,var(--hub-hero-b) 7%,var(--surface));font:700 10px/1.3 var(--font-mono,ui-monospace,monospace);letter-spacing:.04em}
+.submitter-hub--requests .submitter-service-requests__table td:nth-child(2){font-size:12px}
+.submitter-hub--requests .submitter-service-requests__table td:nth-child(4){color:var(--muted);font-size:11px}
+.submitter-hub--requests .submitter-service-requests__table .submitter-service-request__status{gap:7px;padding:6px 12px 6px 10px;font-size:11px;font-weight:700}
+.submitter-hub--requests .submitter-service-requests__table .submitter-service-request__status::before{width:7px;height:7px;flex:none;border-radius:50%;background:currentColor;content:"";opacity:.85}
+.submitter-hub--requests .submitter-service-requests__table .submitter-service-request__status--submitted,
+.submitter-hub--requests .submitter-service-requests__table .submitter-service-request__status--forwarded{color:#8a5a0c}
+.submitter-hub--requests .submitter-service-requests__table .submitter-service-request__status--in-progress{color:#1d6b60}
+.submitter-hub--requests .submitter-service-requests__table .submitter-service-request__status--completed,
+.submitter-hub--requests .submitter-service-requests__table .submitter-service-request__status--resolved{color:#256b45}
+.submitter-hub--requests .submitter-service-requests__table .submitter-service-request__link{min-height:36px;padding:0 14px;border-radius:999px;font-size:11px}
+.submitter-hub--requests .submitter-service-requests__filters button{min-height:38px;padding:0 16px;border-radius:999px;font-size:11px}
+.submitter-hub--requests .submitter-service-requests__count{font-size:11px}
+:root[data-theme="dark"] .submitter-hub--requests .submitter-service-requests__table .submitter-service-request__status--submitted,
+:root.dark .submitter-hub--requests .submitter-service-requests__table .submitter-service-request__status--submitted,
+:root[data-theme="dark"] .submitter-hub--requests .submitter-service-requests__table .submitter-service-request__status--forwarded,
+:root.dark .submitter-hub--requests .submitter-service-requests__table .submitter-service-request__status--forwarded{color:#f0c77a}
+:root[data-theme="dark"] .submitter-hub--requests .submitter-service-requests__table .submitter-service-request__status--in-progress,
+:root.dark .submitter-hub--requests .submitter-service-requests__table .submitter-service-request__status--in-progress{color:#80e0c8}
+:root[data-theme="dark"] .submitter-hub--requests .submitter-service-requests__table .submitter-service-request__status--completed,
+:root.dark .submitter-hub--requests .submitter-service-requests__table .submitter-service-request__status--completed{color:#8fe0b0}
+
+@media(max-width:700px){
+  .submitter-hub--requests .submitter-service-requests__table-wrap{overflow:visible;border:0;background:transparent;box-shadow:none}
+  .submitter-hub--requests .submitter-service-requests__table{min-width:0;display:block}
+  .submitter-hub--requests .submitter-service-requests__table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .submitter-hub--requests .submitter-service-requests__table tbody{display:grid;gap:12px}
+  .submitter-hub--requests .submitter-service-requests__table tbody tr{display:grid;gap:2px;padding:6px 0;border:1px solid hsl(var(--border));border-radius:16px;background:var(--surface);box-shadow:0 6px 18px rgba(27,45,38,.06)}
+  .submitter-hub--requests .submitter-service-requests__table tbody td,
+  .submitter-hub--requests .submitter-service-requests__table tbody tr:nth-child(even) td{display:flex;align-items:center;justify-content:space-between;gap:14px;min-width:0!important;padding:10px 16px;border:0;background:transparent;text-align:right;white-space:normal!important}
+  .submitter-hub--requests .submitter-service-requests__table tbody td::before{flex:none;color:var(--muted);content:attr(data-label);font-size:10px;font-weight:750;letter-spacing:.07em;text-align:left;text-transform:uppercase}
+  .submitter-hub--requests .submitter-service-requests__table tbody td:first-child{display:block;padding-bottom:12px;border-bottom:1px solid hsl(var(--border-soft));text-align:left}
+  .submitter-hub--requests .submitter-service-requests__table tbody td:first-child::before{display:none}
+  .submitter-hub--requests .submitter-service-requests__table tbody td:last-child{justify-content:flex-end;padding-top:12px}
+  .submitter-hub--requests .submitter-service-requests__table tbody td:last-child::before{display:none}
+}
+
+.case-search-heading{margin:8px 11px 2px;font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}.case-search-page{justify-content:space-between;gap:12px;color:var(--muted)}.case-search-page .global-search-result{gap:3px}
+
+/* ---- Form alert (inline validation / server error banner) ---- */
+.form-alert{display:flex;align-items:flex-start;gap:12px;padding:14px 14px 14px 16px;border:1px solid color-mix(in srgb,#c0392b 38%,var(--surface));border-left:4px solid #c0392b;border-radius:14px;background:color-mix(in srgb,#c0392b 7%,var(--surface));color:var(--ink);box-shadow:0 6px 18px color-mix(in srgb,#c0392b 12%,transparent);animation:form-alert-in .22s ease-out}
+.form-alert__icon{display:grid;width:30px;height:30px;flex:none;place-items:center;border-radius:50%;background:color-mix(in srgb,#c0392b 14%,var(--surface));color:#b3261e}
+.form-alert__body{display:grid;min-width:0;flex:1;gap:4px}
+.form-alert__body strong{font:700 13px/1.35 var(--font-sans);color:#9c2018}
+.form-alert__body p,.form-alert__body li{margin:0;color:var(--ink-soft);font:500 12px/1.5 var(--font-sans);overflow-wrap:anywhere}
+.form-alert__body ul{display:grid;gap:3px;margin:2px 0 0;padding-left:18px}
+.form-alert__body li::marker{color:#c0392b}
+.form-alert__close{display:grid;width:28px;height:28px;flex:none;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer;transition:background .15s ease,color .15s ease}
+.form-alert__close:hover{background:color-mix(in srgb,#c0392b 12%,var(--surface));color:#9c2018}
+.form-alert__close:focus-visible{outline:2px solid #c0392b;outline-offset:2px}
+:root[data-theme="dark"] .form-alert__body strong,:root.dark .form-alert__body strong{color:#ff9d93}
+:root[data-theme="dark"] .form-alert__icon,:root.dark .form-alert__icon{color:#ff9d93}
+@keyframes form-alert-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.form-alert{animation:none}}

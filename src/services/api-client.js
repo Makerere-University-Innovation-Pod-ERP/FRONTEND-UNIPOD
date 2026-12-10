@@ -25,12 +25,17 @@ export class ApiError extends Error {
 
 async function performRequest(
   path,
-  { token, signal, body, method = body === undefined ? 'GET' : 'POST' } = {},
+  { token, signal, body, method = body === undefined ? 'GET' : 'POST', headers: extraHeaders } = {},
 ) {
   const isFormData = body instanceof FormData;
   const headers = new Headers({ Accept: 'application/json' });
   if (body !== undefined && !isFormData) headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', `Bearer ${token}`);
+  if (extraHeaders) {
+    for (const [key, value] of Object.entries(extraHeaders)) {
+      if (value !== undefined && value !== null) headers.set(key, value);
+    }
+  }
 
   const timeoutController = new AbortController();
   const timeout = setTimeout(() => timeoutController.abort(), 30_000);
@@ -81,7 +86,9 @@ async function performRequest(
     const message =
       bodyMessage ||
       (response.status === 401
-        ? 'Your session has expired. Sign in again.'
+        ? path === '/auth/login'
+          ? 'Unable to sign in. Check your email and password, or contact an administrator.'
+          : 'Your session has expired. Sign in again.'
         : response.status === 403
           ? 'Your account does not have permission to perform this action.'
           : `The API request failed (${response.status}).`);

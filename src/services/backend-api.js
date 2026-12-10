@@ -169,6 +169,10 @@ export const backendApi = {
     request(`/submissions/${encodeURIComponent(id)}/submit`, { token, method: 'POST' }),
   submitterSubmissionDetail: (token, id, signal) =>
     request(`/me/submissions/${encodeURIComponent(id)}`, { token, signal }),
+  submitterDraftDetail: (token, id, signal) =>
+    request(`/me/submissions/${encodeURIComponent(id)}/draft`, { token, signal }),
+  deleteSubmissionDraft: (token, id) =>
+    request(`/me/submissions/${encodeURIComponent(id)}`, { token, method: 'DELETE' }),
   submissionCaseFile: (token, id, signal) =>
     request(
       `/submissions/${encodeURIComponent(id)}`,
@@ -183,11 +187,30 @@ export const backendApi = {
       `/cases/${encodeURIComponent(id)}/transitions/allowed`,
       { token, signal },
     ),
-  completeFactFinding: (
-    token,
-    id,
-    body,
-  ) => request(`/cases/${encodeURIComponent(id)}/fact-finding/complete`, { token, body }),
+  /** body: { guidanceNote, dueDate, requestedChanges, version }, version is the case's own version. */
+  createRefinementRequest: (token, id, body) =>
+    request(`/cases/${encodeURIComponent(id)}/refinement-requests`, { token, body, method: 'POST' }),
+  refinementQueue: (token, page = 0, size = 25, signal) => {
+    const query = new URLSearchParams({ page: String(page), size: String(size) });
+    return request(`/queues/refinement?${query}`, { token, signal });
+  },
+  myImprovement: (token, id, signal) =>
+    request(`/cases/${encodeURIComponent(id)}/my-improvement`, { token, signal }),
+  replySubmission: (token, id, body) =>
+    request(`/submissions/${encodeURIComponent(id)}/reply`, { token, body }),
+  respondToInformationRequest: (token, id, formData) =>
+    request(`/submissions/${encodeURIComponent(id)}/respond-info`, { token, body: formData }),
+  submitImprovedVersion: (token, id, body) =>
+    request(`/cases/${encodeURIComponent(id)}/improved-version`, { token, body }),
+  reviewersPanel: (token, id, signal) =>
+    request(`/cases/${encodeURIComponent(id)}/reviewers`, { token, signal }),
+  startReviewRound: (token, id, body) =>
+    request(`/cases/${encodeURIComponent(id)}/review-rounds`, { token, body }),
+  acceptRevision: (token, id, revisionId, body) =>
+    request(`/cases/${encodeURIComponent(id)}/revisions/${encodeURIComponent(revisionId)}/accept`, {
+      token,
+      body,
+    }),
   reviewQueue: (token, signal) =>
     request('/queues/reviews', { token, signal }),
   submitReview: (

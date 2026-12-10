@@ -9,8 +9,18 @@ import { REVIEW_DECISION_STATUSES, REVIEW_MODES, STAGES } from '@/lib/case-statu
  */
 
 const stageSchema = z.enum(STAGES);
-const decisionStatusSchema = z.enum(REVIEW_DECISION_STATUSES);
-const reviewModeSchema = z.enum(REVIEW_MODES);
+const reviewModeSchema = z.preprocess(
+  (value) => (typeof value === 'string' ? value.toLowerCase() : value),
+  z.enum(REVIEW_MODES),
+);
+const reviewDecisionStatusSchema = z.preprocess(
+  (value) => {
+    if (typeof value !== 'string') return value;
+    const normalized = value.toLowerCase();
+    return normalized === 'submitted' ? 'submitted' : normalized;
+  },
+  z.enum([...REVIEW_DECISION_STATUSES, 'submitted']),
+);
 
 export const coordinatorBriefSummarySchema = z.object({
   id: z.string(),
@@ -32,7 +42,7 @@ export const reviewAssignmentSchema = z.object({
   mode: reviewModeSchema,
   step: z.number().int().min(1),
   of: z.number().int().min(1),
-  decisionStatus: decisionStatusSchema,
+  decisionStatus: reviewDecisionStatusSchema,
   assignedAt: z.string(),
   dueDate: z.string().nullable(),
 });
@@ -98,7 +108,7 @@ export const reviewerDecisionSchema = z.object({
   reviewerName: z.string(),
   step: z.number().int().min(1),
   of: z.number().int().min(1),
-  decisionStatus: decisionStatusSchema,
+  decisionStatus: reviewDecisionStatusSchema,
   comment: z.string().nullable(),
   decidedAt: z.string().nullable(),
 });
@@ -166,6 +176,37 @@ export const improvementListSchema = z.object({
   items: z.array(improvementCaseSchema),
 });
 
+/** One row of the new actionable refinement queue. */
+export const refinementQueueRowSchema = z.object({
+  briefId: z.string(),
+  trackingReference: z.string().nullable(),
+  title: z.string(),
+  briefType: z.string(),
+  stage: stageSchema,
+  cycle: z.number().int().nullable().default(null),
+  source: z.string().nullable().default(null),
+  dueDate: z.string().nullable(),
+  state: z.enum(['WAITING_FOR_SUBMITTER', 'READY_TO_ACCEPT', 'NEEDS_REQUEST']),
+  overdue: z.boolean(),
+  requestedChanges: z.array(z.object({ position: z.number().int(), text: z.string() })).default([]),
+  versionsSoFar: z.number().int().min(0),
+  latestRevisionId: z.number().int().nullable(),
+});
+
+export const refinementQueueSchema = z.object({
+  rows: z.object({
+    items: z.array(refinementQueueRowSchema),
+    page: z.number().int().default(0),
+    size: z.number().int().default(0),
+    totalElements: z.number().int().default(0),
+    totalPages: z.number().int().default(1),
+  }),
+  waitingForSubmitter: z.number().int().default(0),
+  overdue: z.number().int().default(0),
+  readyToAccept: z.number().int().default(0),
+  needsRequest: z.number().int().default(0),
+});
+
 /**
  * Everything the ask-for-changes screen (page 4) needs: the brief, what the
  * reviewers said, the refinement request if one has been written, and the
@@ -219,6 +260,85 @@ export const coordinatorApi = {
     const payload = await request('/coordinator/improvements', { token, signal });
     return improvementListSchema.parse(payload).items;
   },
+  /**
+   * The actionable refinement queue: unlike the read-only improvements list it
+   * knows which rows are ready to accept and carries the latest revision id,
+   * so the coordinator can accept without opening the version history.
+   */
+  refinementQueue: async (token, signal) => {
+    const size = 100;
+    const items = [];
+    let totals = { totalPages: 1, totalElements: 0 };
+    let counters = { waitingForSubmitter: 0, overdue: 0, readyToAccept: 0, needsRequest: 0 };
+    for (let page = 0; ; page += 1) {
+      const payload = await request(`/queues/refinement?page=${page}&size=${size}`, {
+        token,
+        signal,
+      });
+      const parsed = refinementQueueSchema.parse(payload);
+      items.push(...parsed.rows.items);
+      counters = {
+        waitingForSubmitter: parsed.waitingForSubmitter,
+        overdue: parsed.overdue,
+        readyToAccept: parsed.readyToAccept,
+        needsRequest: parsed.needsRequest,
+      };
+      totals = { totalPages: parsed.rows.totalPages, totalElements: parsed.rows.totalElements };
+      if (page + 1 >= parsed.rows.totalPages || parsed.rows.items.length === 0) break;
+    }
+    const mapped = items
+      .map((row) => ({
+        id: row.briefId,
+        code: row.trackingReference,
+        title: row.title,
+        category: String(row.briefType ?? 'general').toLowerCase(),
+        stage: row.stage,
+        cycle: row.cycle,
+        source: row.source,
+        dueDate: row.dueDate,
+        state: row.state,
+        overdue: row.overdue,
+        requestedChanges: row.requestedChanges,
+        versions: row.versionsSoFar,
+        latestRevisionId: row.latestRevisionId,
+      }))
+      .sort((a, b) => {
+        if (a.dueDate === b.dueDate) return 0;
+        if (!a.dueDate) return 1;
+        if (!b.dueDate) return -1;
+        return a.dueDate < b.dueDate ? -1 : 1;
+      });
+    return { items: mapped, counters, ...totals };
+  },
+  /**
+   * Accepts the submitter's resubmission, moving the case back into review
+   * without repeating fact-finding. There's no dedicated "accept" endpoint —
+   * this is just the generic case transition to IN_REVIEW.
+   */
+  acceptRevision: async (token, id, revisionId, caseVersion) => {
+    let version = caseVersion;
+    if (version == null) {
+      try {
+        const caseFile = await request(`/cases/${encodeURIComponent(id)}`, { token });
+        version = caseFile?.submission?.version;
+      } catch {
+        // Let the transition call itself surface a missing case or stale version.
+      }
+    }
+    return request(
+      `/cases/${encodeURIComponent(id)}/transitions`,
+      { token, body: { to_stage: 'IN_REVIEW', version }, method: 'POST' },
+    );
+  },
+  reviewersPanel: (token, id, signal) =>
+    request(`/cases/${encodeURIComponent(id)}/reviewers`, { token, signal }),
+  /** body: { mode, reviewsNeeded, dueDate, settingsVersion } */
+  startReviewRound: (token, id, { settingsVersion, ...body }) =>
+    request(`/cases/${encodeURIComponent(id)}/review-settings`, {
+      token,
+      body: { ...body, version: settingsVersion },
+      method: 'PUT',
+    }),
   versionsView: async (token, id, signal) => {
     const payload = await request(`/coordinator/briefs/${encodeURIComponent(id)}/versions`, {
       token,

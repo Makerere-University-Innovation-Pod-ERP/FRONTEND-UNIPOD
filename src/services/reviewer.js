@@ -109,12 +109,24 @@ export const reviewerApi = {
       pendingAction: pendingActionFor(decisionStatus),
       decisionStatus,
       comment: myReview?.comment ?? null,
-      decidedAt: myReview?.decidedAt ?? null,
+      // The live contract calls this `submittedAt`; keep the UI's `decidedAt`
+      // name but source the real field so the timestamp is not always blank.
+      decidedAt: myReview?.submittedAt ?? null,
     };
   },
   submitDecision: async (token, id, body) => {
     const { decision, comment } = reviewDecisionSchema.parse(body);
-    await backendApi.submitReview(token, id, { decision: DECISION_WIRE_VALUE[decision], comment });
+    const myReview = await myReviewOrNull(token, id);
+    if (!myReview) {
+      throw new Error('You are not assigned to review this case.');
+    }
+    // POST /cases/{id}/reviews requires the assignment version for optimistic
+    // concurrency; it must be the one returned by GET /cases/{id}/my-review.
+    await backendApi.submitReview(token, id, {
+      decision: DECISION_WIRE_VALUE[decision],
+      comment,
+      assignmentVersion: myReview.assignmentVersion,
+    });
     return reviewerApi.caseSummary(token, id);
   },
 };

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BackendWorkspace } from './BackendWorkspace';
+import { backendApi } from '@/services/backend-api';
 import { submissions } from '@/mocks/fixtures/submissions';
 import { resetNotificationMocks } from '@/mocks/handlers';
 
@@ -11,7 +12,7 @@ const session = {
   accessToken: 'test-token',
   expiresAt: new Date(Date.now() + 1000 * 60 * 60).toISOString(),
   subject: 'Joseph Lwanga',
-  roles: ['ROLE_FACT_FINDING_OFFICER'],
+  roles: ['ROLE_RECEPTIONIST'],
 };
 
 function renderShell(currentSession = session, initialEntry = '/', onLogout = vi.fn()) {
@@ -45,10 +46,21 @@ describe('BackendWorkspace', () => {
     expect(screen.queryByText('Role-based prototype · sample data')).not.toBeInTheDocument();
   });
 
-  it('keeps the Telecoms workspace notice for Telecoms users', () => {
-    renderShell({ ...session, roles: ['ROLE_TELECOMS_DOMAIN_OWNER'] });
+  it('shows Telecoms Operations navigation to Telecoms domain owners', () => {
+    renderShell({ ...session, roles: ['ROLE_TELECOMS_DOMAIN_OWNER'] }, '/telecoms/requests');
 
+    const navigation = screen.getByRole('navigation', { name: 'Main navigation' });
+    expect(within(navigation).getByRole('link', { name: 'All Requests' }))
+      .toHaveAttribute('href', '/telecoms/requests');
     expect(screen.getByText('Telecoms Lab Workspace')).toBeInTheDocument();
+  });
+
+  it('shows Department Management navigation to administrators', () => {
+    renderShell({ ...session, roles: ['ROLE_ADMINISTRATOR'] }, '/department-management');
+
+    const navigation = screen.getByRole('navigation', { name: 'Main navigation' });
+    expect(within(navigation).getByRole('link', { name: 'Department Management' }))
+      .toHaveAttribute('href', '/department-management');
   });
 
   it('toggles the sidebar collapsed state', async () => {
@@ -72,15 +84,15 @@ describe('BackendWorkspace', () => {
     const user = userEvent.setup();
     renderShell();
     const navigation = screen.getByRole('navigation', { name: 'Main navigation' });
-    const factFindingLink = within(navigation).getByRole('link', { name: 'Fact-Finding' });
+    const receptionLink = within(navigation).getByRole('link', { name: 'Reception Home' });
 
-    await user.hover(factFindingLink);
+    await user.hover(receptionLink);
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /collapse navigation/i }));
-    await user.hover(factFindingLink);
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Fact-Finding');
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Investigate cases and record findings.');
+    await user.hover(receptionLink);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Reception Home');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Open reception tools and intake shortcuts.');
   });
 
   it('shows app-bar tooltips on hover and keyboard focus', async () => {
@@ -130,18 +142,6 @@ describe('BackendWorkspace', () => {
     expect(moreButton).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('applies responsive navigation to telecoms screens and highlights the current page', () => {
-    const { container } = renderShell(
-      { ...session, roles: ['ROLE_TELECOMS_DOMAIN_OWNER'] },
-      '/telecoms/requests/new',
-    );
-
-    expect(container.querySelector('.live-shell')).toHaveClass('bottom-nav-shell');
-    const quickNav = screen.getByRole('navigation', { name: 'Quick navigation' });
-    expect(within(quickNav).getByRole('link', { name: 'New Request' })).toHaveClass('active');
-    expect(within(quickNav).getByRole('button', { name: 'More navigation' })).toBeInTheDocument();
-  });
-
   it('omits empty navigation groups for submitter-only accounts', () => {
     renderShell({ ...session, roles: ['ROLE_SUBMITTER'] });
 
@@ -149,7 +149,7 @@ describe('BackendWorkspace', () => {
   });
 
   it('lists separate submitter pages after My Submissions and highlights the current page', () => {
-    const { container } = renderShell({ ...session, roles: ['ROLE_SUBMITTER'] }, '/my-submissions/bookings');
+    const { container } = renderShell({ ...session, roles: ['ROLE_SUBMITTER'] }, '/my-submissions/invoices');
 
     const navigation = screen.getByRole('navigation', { name: 'Main navigation' });
     const links = Array.from(navigation.querySelectorAll('a'));
@@ -158,18 +158,21 @@ describe('BackendWorkspace', () => {
       'My Submissions',
       'Service Requests',
       'Invoices and Payments',
-      'Bookings',
+      'Training & Mentorship',
     ]);
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/my-submissions',
       '/my-submissions/service-requests',
       '/my-submissions/invoices',
-      '/my-submissions/bookings',
+      '/my-submissions/training-mentorship',
     ]);
-    expect(within(navigation).getByRole('link', { name: 'Bookings' })).toHaveClass('active');
+    expect(within(navigation).getByRole('link', { name: 'Invoices and Payments' })).toHaveClass('active');
   });
 
-  it('keeps My Submissions first and shows the full email address', () => {
+  it('keeps My Submissions first and shows the full name instead of the email address', async () => {
+    vi.spyOn(backendApi, 'me').mockResolvedValue({
+      profile: { fullName: 'Alvin David' },
+    });
     renderShell({
       ...session,
       subject: 'alvin69david',
@@ -179,7 +182,8 @@ describe('BackendWorkspace', () => {
 
     const navigation = screen.getByRole('navigation', { name: 'Main navigation' });
     expect(navigation.querySelector('a')).toHaveTextContent('My Submissions');
-    expect(screen.getByText('alvin69david@gmail.com')).toBeInTheDocument();
+    expect(await screen.findByText('Alvin David')).toBeInTheDocument();
+    expect(screen.queryByText('alvin69david@gmail.com')).not.toBeInTheDocument();
   });
 
   it('keeps the mobile menu toggle beside the brand and opens the sidebar', async () => {
@@ -205,6 +209,15 @@ describe('BackendWorkspace', () => {
     await user.click(screen.getByRole('button', { name: /search cases/i }));
     await user.type(screen.getByRole('textbox', { name: 'Search cases' }), target.title.slice(0, 6));
     expect(await screen.findByText(target.title)).toBeInTheDocument();
+  });
+
+  it('lets an administrator jump to a page such as Add partner from the search box', async () => {
+    const user = userEvent.setup();
+    renderShell({ ...session, roles: ['ROLE_ADMINISTRATOR'] });
+    await user.click(screen.getByRole('button', { name: /search cases/i }));
+    await user.type(screen.getByRole('textbox', { name: 'Search cases' }), 'add partner');
+    await user.click(await screen.findByRole('button', { name: /add partner/i }));
+    expect(await screen.findByTestId('current-path')).toHaveTextContent('/partners');
   });
 
   it('navigates to the notifications page when the bell is clicked', async () => {

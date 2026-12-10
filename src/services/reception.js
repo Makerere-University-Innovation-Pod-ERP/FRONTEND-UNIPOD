@@ -10,6 +10,8 @@ const documentSchema = z.object({
   id: z.string(),
   name: z.string(),
   status: z.enum(['ATTACHED', 'MISSING']),
+  contentType: z.string().nullable().optional(),
+  originalFilename: z.string().nullable().optional(),
 });
 
 const checklistItemSchema = z.object({
@@ -30,9 +32,22 @@ const historyEntrySchema = z.object({
 const openRequestSchema = z.object({
   items: z.array(z.string()),
   note: z.string(),
-  dueDate: z.string(),
+  // Older requests were recorded without a due date.
+  dueDate: z.string().nullable(),
   requestedAt: z.string(),
   requestedBy: z.string(),
+});
+
+const latestReplySchema = z.object({
+  repliedAt: z.string(),
+  repliedBy: z.string(),
+  note: z.string(),
+  answers: z.array(z.object({
+    label: z.string(),
+    kind: z.string(),
+    documentId: z.string().nullable().optional(),
+    documentName: z.string().nullable().optional(),
+  })),
 });
 
 export const briefSummarySchema = z.object({
@@ -76,6 +91,8 @@ export const receptionBriefSchema = z.object({
   openRequest: openRequestSchema.nullable(),
   forwardedTo: z.string().nullable(),
   history: z.array(historyEntrySchema),
+  // Older servers do not send the submitter's latest reply.
+  latestReply: latestReplySchema.nullable().optional(),
 });
 
 export const departmentSchema = z.object({ id: z.string(), name: z.string() });

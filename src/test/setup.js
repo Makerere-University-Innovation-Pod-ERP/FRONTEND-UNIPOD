@@ -58,7 +58,7 @@ if (!Set.prototype.difference) {
 
 import '@testing-library/jest-dom/vitest';
 import { configure } from '@testing-library/dom';
-import { afterAll, afterEach, beforeAll } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest';
 import { cleanup } from '@testing-library/react';
 import { server } from '@/mocks/server';
 
@@ -98,6 +98,22 @@ if (typeof window !== 'undefined' && !window.matchMedia) {
 configure({ asyncUtilTimeout: 3000 });
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+// Page-guide tours open on a first visit; keep them closed unless a test opts in.
+const MULTIMEDIA_GUIDE_KEYS = [
+  'contracts-guide-dismissed',
+  'equipment-lending-guide-dismissed',
+  'equipment-register-guide-dismissed',
+  'media-services-guide-dismissed',
+  'podcast-booking-guide-dismissed',
+  'report-fault-guide-dismissed',
+  'finance-overview-guide-dismissed',
+  'students-followed-up-guide-dismissed',
+  'training-guide-dismissed',
+  'safety-course-guide-dismissed',
+];
+beforeEach(() => {
+  MULTIMEDIA_GUIDE_KEYS.forEach((key) => window.localStorage.setItem(key, 'true'));
+});
 afterEach(() => {
   cleanup();
   server.resetHandlers();

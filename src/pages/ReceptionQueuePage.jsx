@@ -4,7 +4,32 @@ import { Link } from 'react-router-dom';
 import { ApiError, backendApi } from '@/services/backend-api';
 import { formatDate } from '@/lib/presentation';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
+import { PageGuide, PageGuideTrigger, usePageGuide } from '@/components/PageGuide';
+import { ReceptionHero } from '@/pages/reception/shared';
 import './ReceptionQueuePage.css';
+
+const QUEUE_GUIDE_STEPS = [
+  {
+    target: '.reception-queue-page .inbox-hero',
+    title: 'Your intake queue',
+    description: 'This page lists draft submissions that are waiting for an intake review, so nothing sits unnoticed at the front desk.',
+  },
+  {
+    target: '#reception-queue-summary',
+    title: 'The queue at a glance',
+    description: 'See how many drafts are in the queue, how many need action, and how many were updated recently.',
+  },
+  {
+    target: '#reception-queue-list',
+    title: 'Open a draft',
+    description: 'Each row is one draft. Choose Open draft to review its intake details. Use Previous and Next below to move through pages.',
+  },
+  {
+    target: '#reception-queue-refresh',
+    title: 'Refresh the queue',
+    description: 'Pull in the latest drafts and counts without leaving the page.',
+  },
+];
 
 export function ReceptionQueuePage({
   token,
@@ -35,21 +60,42 @@ export function ReceptionQueuePage({
     return () => controller.abort();
   }, [load]);
 
+  const guide = usePageGuide({ storageKey: 'reception-queue-guide-dismissed', steps: QUEUE_GUIDE_STEPS, ready: Boolean(queue) });
+
   return (
     <div className="live-page page-enter reception-queue-page">
-      <div className="live-page-heading">
-        <div><p className="eyebrow">WORKSPACE · INTAKE</p><h1>Reception queue</h1><p>Draft submissions awaiting intake review.</p></div>
-        <button className="btn btn-outline reception-queue-refresh" type="button" disabled={loading} onClick={() => { setLoading(true); void load(); }}>
-          <RefreshCw size={15} className={loading ? 'spin' : ''} />Refresh
-        </button>
-      </div>
-      {queue && <section className="live-metrics reception-queue-metrics" aria-label="Reception queue summary">
+      <ReceptionHero
+        id="reception-queue-title"
+        eyebrow="WORKSPACE · INTAKE"
+        title={<>Reception <em>queue</em></>}
+        description="Draft submissions awaiting intake review, all in one place. Keep every case moving."
+        metaPrimary={queue ? `${queue.inQueueCount} in queue` : 'Queue overview'}
+        metaSecondary="Review intake activity at a glance"
+        icon={Inbox}
+        statValue={queue?.recentlyUpdatedCount ?? '—'}
+        statLabel="recent updates"
+        actions={(
+          <>
+            <PageGuideTrigger guide={guide} tooltip="Open a guided walkthrough of the reception queue." />
+            <button
+              id="reception-queue-refresh"
+              className="btn btn-outline reception-queue-refresh"
+              type="button"
+              disabled={loading}
+              onClick={() => { setLoading(true); void load(); }}
+            >
+              <RefreshCw size={15} className={loading ? 'spin' : ''} />Refresh
+            </button>
+          </>
+        )}
+      />
+      {queue && <section id="reception-queue-summary" className="live-metrics reception-queue-metrics" aria-label="Reception queue summary">
         <Metric label="In queue" value={queue.inQueueCount} icon={Inbox} tone="green" />
         <Metric label="Awaiting action" value={queue.awaitingActionCount} icon={Clock3} tone="gold" />
         <Metric label="Recently updated" value={queue.recentlyUpdatedCount} icon={Activity} tone="red" />
       </section>}
       {error && <div className="api-error api-error-banner" role="alert"><CircleAlert size={17} />{error}</div>}
-      <section className="live-panel reception-queue-panel">
+      <section id="reception-queue-list" className="live-panel reception-queue-panel">
         {loading && !queue
           ? <LoadingSkeleton label="Loading reception queue…" variant="table" />
           : queue?.items.length
@@ -91,6 +137,7 @@ export function ReceptionQueuePage({
           </div>
         </div>}
       </section>
+      <PageGuide guide={guide} steps={QUEUE_GUIDE_STEPS} label="Reception queue" titleId="reception-queue-guide" />
     </div>
   );
 }

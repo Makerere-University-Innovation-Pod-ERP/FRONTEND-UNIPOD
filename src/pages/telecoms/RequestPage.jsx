@@ -1,16 +1,10 @@
-import { useLayoutEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, CircleHelp, Clock, LoaderCircle, Save, X } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { CircleHelp, Clock, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { formatUgx, nextRequestStep } from '@/lib/telecoms';
 import { formatDate } from '@/lib/presentation';
-import {
-  useMarkTelecomsDone,
-  useTelecomsRequest,
-  useTelecomsRequests,
-  useUpdateTelecomsStatus,
-  useUpdateTelecomsWorkDetails,
-} from '@/hooks/useTelecoms';
+import { useTelecomsRequest, useTelecomsRequests } from '@/hooks/useTelecoms';
 import { ErrorBanner, Loading, PageHeading, PaymentStatus, RequestStatus } from './shared';
 import { formatDateTime, useUnauthorizedRedirect } from './helpers';
 
@@ -24,7 +18,7 @@ const REQUESTS_GUIDE_STEPS = [
   {
     target: '#telecoms-requests-table',
     title: 'Review request details',
-    description: 'Compare each request’s customer, service, workflow status, payment and preferred date.',
+    description: 'Click a row or choose Open to view the full request details.',
   },
   {
     target: '#telecoms-requests-board',
@@ -33,11 +27,15 @@ const REQUESTS_GUIDE_STEPS = [
   },
 ];
 
-export function RequestsIndexPage({ token, onUnauthorized }) {
+export function RequestsIndexPage({ token, onUnauthorized, modalBackground = false }) {
   const requestsQuery = useTelecomsRequests(token);
+  const navigate = useNavigate();
   const [filter, setFilter] = useState('');
+  const [guideSeen, setGuideSeen] = useState(
+    () => modalBackground || window.localStorage.getItem(REQUESTS_GUIDE_KEY) === 'true',
+  );
   const [guideOpen, setGuideOpen] = useState(
-    () => window.localStorage.getItem(REQUESTS_GUIDE_KEY) !== 'true',
+    () => !modalBackground && window.localStorage.getItem(REQUESTS_GUIDE_KEY) !== 'true',
   );
   const [guideStep, setGuideStep] = useState(0);
   const [spotlightRect, setSpotlightRect] = useState(null);
@@ -56,7 +54,11 @@ export function RequestsIndexPage({ token, onUnauthorized }) {
     }
 
     if (typeof target.scrollIntoView === 'function') {
-      target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      target.scrollIntoView({
+        block: guideStep === 2 ? 'center' : 'nearest',
+        inline: 'nearest',
+        behavior: 'instant',
+      });
     }
     const updateSpotlight = () => {
       const bounds = target.getBoundingClientRect();
@@ -83,6 +85,7 @@ export function RequestsIndexPage({ token, onUnauthorized }) {
 
   const dismissGuide = () => {
     window.localStorage.setItem(REQUESTS_GUIDE_KEY, 'true');
+    setGuideSeen(true);
     setGuideOpen(false);
     setGuideStep(0);
   };
@@ -114,10 +117,16 @@ export function RequestsIndexPage({ token, onUnauthorized }) {
       >
         <button
           type="button"
-          className="btn telecoms-requests-page__guide-trigger"
-          onClick={() => setGuideOpen(true)}
+          aria-label="Quick guide"
+          title="Quick guide"
+          className={`btn telecoms-requests-page__guide-trigger${guideSeen ? ' telecoms-requests-page__guide-trigger--compact' : ''}`}
+          onClick={() => {
+            setGuideStep(0);
+            setGuideOpen(true);
+          }}
         >
-          <CircleHelp size={15} aria-hidden="true" />Quick guide
+          <CircleHelp size={15} aria-hidden="true" />
+          <span className="telecoms-requests-page__guide-label">Quick guide</span>
         </button>
         <Link id="telecoms-requests-board" className="btn btn-primary" to="/telecoms/board">View Request Board</Link>
       </PageHeading>
@@ -208,21 +217,39 @@ export function RequestsIndexPage({ token, onUnauthorized }) {
                       <td colSpan={7} className="live-empty">No requests found.</td>
                     </tr>
                   ) : (
-                    items.map((req) => (
-                      <tr key={req.id}>
-                        <td className="tx-mono"><b>{req.code}</b></td>
-                        <td>{req.customerName} <small>({req.customerType})</small></td>
-                        <td>{req.serviceWanted}</td>
-                        <td><RequestStatus status={req.status} /></td>
-                        <td><PaymentStatus status={req.payment.status} /></td>
-                        <td>{formatDate(req.preferredDate)}</td>
-                        <td>
-                          <Link className="btn btn-sm" to={`/telecoms/requests/${req.id}`}>
-                            Open
-                          </Link>
-                        </td>
-                      </tr>
-                    ))
+                    items.map((req) => {
+                      const requestUrl = `/telecoms/requests/${encodeURIComponent(req.id)}`;
+
+                      return (
+                        <tr
+                          key={req.id}
+                          className="telecoms-requests-page__row"
+                          tabIndex={0}
+                          aria-label={`Open request ${req.code}`}
+                          onClick={(event) => {
+                            if (event.target.closest('a, button')) return;
+                            navigate(requestUrl);
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+                            event.preventDefault();
+                            navigate(requestUrl);
+                          }}
+                        >
+                          <td className="tx-mono"><b>{req.code}</b></td>
+                          <td>{req.customerName} <small>({req.customerType})</small></td>
+                          <td>{req.serviceWanted}</td>
+                          <td><RequestStatus status={req.status} /></td>
+                          <td><PaymentStatus status={req.payment.status} /></td>
+                          <td>{formatDate(req.preferredDate)}</td>
+                          <td>
+                            <Link className="btn btn-sm" to={requestUrl}>
+                              Open
+                            </Link>
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>
@@ -236,145 +263,149 @@ export function RequestsIndexPage({ token, onUnauthorized }) {
 
 export function RequestPage({ token, onUnauthorized }) {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const closeModal = useCallback(
+    () => navigate('/telecoms/requests', { replace: true }),
+    [navigate],
+  );
   const requestQuery = useTelecomsRequest(token, id ?? '');
   useUnauthorizedRedirect(onUnauthorized, requestQuery.error);
 
-  if (requestQuery.isLoading) return <Loading label="Loading request file…" variant="detail" />;
-  if (!requestQuery.data) {
-    return (
-      <div className="live-page page-enter">
-        <PageHeading eyebrow="TELECOMS" title="Request Not Found" />
-        <Link className="btn" to="/telecoms/board"><ArrowLeft size={15} />Back to Board</Link>
+  const request = requestQuery.data;
+  return (
+    <>
+      <div className="telecoms-request-detail-background" aria-hidden="true">
+        <RequestsIndexPage token={token} onUnauthorized={onUnauthorized} modalBackground />
       </div>
-    );
-  }
-
-  return <RequestDetailView token={token} request={requestQuery.data} onUnauthorized={onUnauthorized} />;
+      <RequestDetailModal request={request} onClose={closeModal}>
+        {requestQuery.isLoading ? (
+          <Loading label="Loading request file…" variant="detail" />
+        ) : requestQuery.error ? (
+          <ErrorBanner error={requestQuery.error} fallback="Could not load request details." />
+        ) : request ? (
+          <RequestDetailView request={request} />
+        ) : (
+          <div className="telecoms-request-detail-state">
+            <h3>Request not found</h3>
+            <p>This request may have been removed or its link is no longer valid.</p>
+          </div>
+        )}
+      </RequestDetailModal>
+    </>
+  );
 }
 
-function RequestDetailView({ token, request, onUnauthorized }) {
-  const [workDetails, setWorkDetails] = useState({
-    technician: request.workDetails?.technician || 'Eng. Kaddu',
-    partsUsed: request.workDetails?.partsUsed || '',
-    timeSpent: request.workDetails?.timeSpent || '',
-    notes: request.workDetails?.notes || '',
-  });
-  const [saveNotice, setSaveNotice] = useState('');
+function RequestDetailModal({ request, children, onClose }) {
+  const dialogRef = useRef(null);
 
-  const updateWorkMutation = useUpdateTelecomsWorkDetails(token, request.id);
-  const updateStatusMutation = useUpdateTelecomsStatus(token, request.id);
-  const markDoneMutation = useMarkTelecomsDone(token, request.id);
-  useUnauthorizedRedirect(
-    onUnauthorized,
-    updateWorkMutation.error,
-    updateStatusMutation.error,
-    markDoneMutation.error,
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    dialogRef.current?.focus();
+
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleEscape);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [onClose]);
+
+  const handleKeyDown = (event) => {
+    if (event.key !== 'Tab') return;
+    const focusable = event.currentTarget.querySelectorAll(
+      'a[href],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled])',
+    );
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (!first || !last) {
+      event.preventDefault();
+      dialogRef.current?.focus();
+    } else if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
+  return createPortal(
+    <div
+      className="telecoms-theme telecoms-request-detail-overlay"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section
+        ref={dialogRef}
+        className="telecoms-request-detail-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="telecoms-request-detail-title"
+        tabIndex={-1}
+        onKeyDown={handleKeyDown}
+      >
+        <header className="telecoms-request-detail-dialog__header">
+          <div className="telecoms-request-detail-dialog__heading">
+            <p>TELECOMS · {request?.code || 'REQUEST FILE'}</p>
+            <h2 id="telecoms-request-detail-title">{request?.serviceWanted || 'Request details'}</h2>
+            {request && (
+              <span>
+                {request.customerName} ({request.customerType}) · Submitted {formatDate(request.createdAt)}
+              </span>
+            )}
+          </div>
+          <div className="telecoms-request-detail-dialog__actions">
+            {request && (
+              <div className="tx-row-status">
+                <RequestStatus status={request.status} />
+                <PaymentStatus status={request.payment.status} />
+              </div>
+            )}
+            <button type="button" className="telecoms-request-detail-dialog__close" onClick={onClose} aria-label="Close request details">
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
+        </header>
+        <div className="telecoms-request-detail-dialog__body">{children}</div>
+      </section>
+    </div>,
+    document.body,
   );
+}
 
+function RequestDetailView({ request }) {
   const step = nextRequestStep(request);
 
-  const onSaveWork = async (e) => {
-    e.preventDefault();
-    setSaveNotice('');
-    try {
-      await updateWorkMutation.mutateAsync(workDetails);
-      setSaveNotice('Work details saved.');
-    } catch {
-      // Handled by error banner
-    }
-  };
-
-  const onAdvanceStep = async () => {
-    if (!step || step.blockedReason) return;
-    if (step.toStatus === 'DONE') {
-      await markDoneMutation.mutateAsync();
-    } else {
-      await updateStatusMutation.mutateAsync(step.toStatus);
-    }
-  };
-
   return (
-    <div className="live-page page-enter">
-      <div className="tx-week-head">
-        <div>
-          <Link className="btn btn-sm" to="/telecoms/board" style={{ marginBottom: 8 }}>
-            <ArrowLeft size={14} />Back to Board
-          </Link>
-          <PageHeading
-            eyebrow={`TELECOMS · ${request.code}`}
-            title={request.serviceWanted}
-            intro={`Customer: ${request.customerName} (${request.customerType}) · Submitted: ${formatDate(request.createdAt)}`}
-          />
-        </div>
-        <div className="tx-row-status">
-          <RequestStatus status={request.status} />
-          <PaymentStatus status={request.payment.status} />
-        </div>
-      </div>
-
-      <ErrorBanner
-        error={updateWorkMutation.error || updateStatusMutation.error || markDoneMutation.error}
-        fallback="Could not update request."
-      />
-
-      {saveNotice && <p className="tx-success">{saveNotice}</p>}
-
+    <div className="telecoms-request-detail-content">
       <div className="tx-review">
         {/* Left side: Technical record */}
         <div className="tx-stack">
           <section className="live-panel">
             <h3 className="tx-panel-title">Diagnostic & Testing Record (TL4)</h3>
-            <form className="tx-form" onSubmit={onSaveWork}>
-              <div className="form-field">
-                <label htmlFor="tl-technician">Assigned Technician</label>
-                <input
-                  id="tl-technician"
-                  type="text"
-                  value={workDetails.technician}
-                  onChange={(e) => setWorkDetails((prev) => ({ ...prev, technician: e.target.value }))}
-                />
+            <dl className="tx-facts single">
+              <div>
+                <dt>Assigned Technician</dt>
+                <dd>{request.workDetails?.technician || 'Not assigned'}</dd>
               </div>
-
-              <div className="form-field">
-                <label htmlFor="tl-parts-used">Parts / Supplies Used from Stock</label>
-                <input
-                  id="tl-parts-used"
-                  type="text"
-                  placeholder="e.g. 2x SMA Connectors, 50cm RG58 cable, solder flux"
-                  value={workDetails.partsUsed}
-                  onChange={(e) => setWorkDetails((prev) => ({ ...prev, partsUsed: e.target.value }))}
-                />
+              <div>
+                <dt>Parts / Supplies Used</dt>
+                <dd>{request.workDetails?.partsUsed || 'Not recorded'}</dd>
               </div>
-
-              <div className="form-field">
-                <label htmlFor="tl-time-spent">Bench / Testing Time Spent</label>
-                <input
-                  id="tl-time-spent"
-                  type="text"
-                  placeholder="e.g. 3 hours (Spectrum Analyzer + Soldering Bay)"
-                  value={workDetails.timeSpent}
-                  onChange={(e) => setWorkDetails((prev) => ({ ...prev, timeSpent: e.target.value }))}
-                />
+              <div>
+                <dt>Bench / Testing Time</dt>
+                <dd>{request.workDetails?.timeSpent || 'Not recorded'}</dd>
               </div>
-
-              <div className="form-field">
-                <label htmlFor="tl-tech-notes">Technician Observations, Test Results & Measurements</label>
-                <textarea
-                  id="tl-tech-notes"
-                  rows={4}
-                  placeholder="Record carrier frequency, power levels, SWR, spurious harmonics, certification notes…"
-                  value={workDetails.notes}
-                  onChange={(e) => setWorkDetails((prev) => ({ ...prev, notes: e.target.value }))}
-                />
+              <div>
+                <dt>Technician Observations & Results</dt>
+                <dd>{request.workDetails?.notes || 'No notes recorded'}</dd>
               </div>
-
-              <div className="tx-actions">
-                <button className="btn btn-primary" type="submit" disabled={updateWorkMutation.isPending}>
-                  {updateWorkMutation.isPending ? <LoaderCircle className="spin" size={14} /> : <Save size={14} />}
-                  Save work details
-                </button>
-              </div>
-            </form>
+            </dl>
           </section>
 
           {/* Audit History */}
@@ -433,7 +464,7 @@ function RequestDetailView({ token, request, onUnauthorized }) {
           </section>
         </div>
 
-        {/* Right side: Summary & Status progression */}
+        {/* Right side: Summary & workflow status */}
         <div className="tx-stack">
           <section className="live-panel">
             <h3 className="tx-panel-title">Request Overview</h3>
@@ -461,28 +492,32 @@ function RequestDetailView({ token, request, onUnauthorized }) {
           <section className="live-panel">
             <h3 className="tx-panel-title">Workflow Progression</h3>
             {step ? (
-              <div className="tx-stack">
-                <p className="tx-inline-note">
-                  Current state is <b>{request.status}</b>. Next operational stage is <b>{step.toStatus}</b>.
-                </p>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  style={{ width: '100%' }}
-                  disabled={Boolean(step.blockedReason) || updateStatusMutation.isPending || markDoneMutation.isPending}
-                  onClick={onAdvanceStep}
-                >
-                  <CheckCircle2 size={15} />
-                  {step.label}
-                </button>
+              <dl className="tx-facts single">
+                <div>
+                  <dt>Current state</dt>
+                  <dd>{request.status}</dd>
+                </div>
+                <div>
+                  <dt>Next operational stage</dt>
+                  <dd>{step.toStatus}</dd>
+                </div>
                 {step.blockedReason && (
-                  <p className="tx-field-error" role="alert">{step.blockedReason}</p>
+                  <div>
+                    <dt>Next stage availability</dt>
+                    <dd>{step.blockedReason}</dd>
+                  </div>
                 )}
-              </div>
+              </dl>
             ) : (
-              <p className="tx-success">
-                This request has reached its final state ({request.status}).
-              </p>
+              request.status === 'DONE' ? (
+                <p className="tx-success">This request is complete.</p>
+              ) : (
+                <p className="tx-inline-note">
+                  {request.status === 'NEW'
+                    ? 'This request is awaiting review and a quote.'
+                    : `No operational action is available while this request is ${request.status}.`}
+                </p>
+              )
             )}
           </section>
         </div>

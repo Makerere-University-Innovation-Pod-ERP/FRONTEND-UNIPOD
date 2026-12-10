@@ -8,33 +8,14 @@ import { AdminManagementPage } from './AdminManagementPage';
 
 const GUIDE_DISMISSED_KEY = 'admin-management-guide-dismissed';
 
-let departments;
 let sectors;
-let lastDepartmentBody;
 
 function useAdminHandlers() {
-  departments = [
-    { id: 'dept-1', name: 'Research', notificationEmail: 'research@unipod.test', active: true, version: 1 },
-  ];
   sectors = [
     { id: 'sec-active', name: 'Active Sector', notificationEmail: 'active@unipod.test', active: true, version: 1 },
     { id: 'sec-inactive', name: 'Dormant Sector', notificationEmail: 'dormant@unipod.test', active: false, version: 1 },
   ];
-  lastDepartmentBody = null;
   server.use(
-    http.get(`${API_BASE_URL}/admin/departments`, () => HttpResponse.json(departments)),
-    http.post(`${API_BASE_URL}/admin/departments`, async ({ request }) => {
-      lastDepartmentBody = await request.json();
-      const created = { ...lastDepartmentBody, id: 'dept-created', active: true, version: 1 };
-      departments = [...departments, created];
-      return HttpResponse.json(created, { status: 201 });
-    }),
-    http.put(`${API_BASE_URL}/admin/departments/:id`, async ({ params, request }) => {
-      lastDepartmentBody = await request.json();
-      const updated = { ...departments.find((item) => item.id === params.id), ...lastDepartmentBody, version: 2 };
-      departments = departments.map((item) => item.id === params.id ? updated : item);
-      return HttpResponse.json(updated);
-    }),
     http.get(`${API_BASE_URL}/sectors/catalog`, () => HttpResponse.json(sectors)),
     http.post(`${API_BASE_URL}/sectors`, async ({ request }) => {
       const body = await request.json();
@@ -60,9 +41,9 @@ describe('AdminManagementPage', () => {
     window.localStorage.removeItem(GUIDE_DISMISSED_KEY);
     renderPage();
 
-    expect(await screen.findByRole('heading', { name: 'Manage departments' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Control role permissions' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    expect(screen.getByRole('heading', { name: 'Review assignment areas' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Configure sector routing' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Skip guide' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -72,15 +53,13 @@ describe('AdminManagementPage', () => {
     expect(guideTrigger).toHaveClass('is-compact');
     await user.hover(guideTrigger);
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'Open a guided walkthrough of departments, assignment areas, role permissions, and sector routing.',
+      'Open a guided walkthrough of role permissions and sector routing.',
     );
     await user.unhover(guideTrigger);
 
     await user.click(guideTrigger);
-    expect(await within(screen.getByRole('dialog')).findByRole('heading', { name: 'Manage departments' }))
+    expect(await within(screen.getByRole('dialog')).findByRole('heading', { name: 'Control role permissions' }))
       .toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Next' }));
-    await user.click(screen.getByRole('button', { name: 'Next' }));
     await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByRole('heading', { name: 'Configure sector routing' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Finish' }));
@@ -89,34 +68,18 @@ describe('AdminManagementPage', () => {
     expect(screen.getByRole('button', { name: 'How to use this page' })).toHaveFocus();
 
     await user.click(screen.getByRole('button', { name: 'How to use this page' }));
-    expect(await within(screen.getByRole('dialog')).findByRole('heading', { name: 'Manage departments' }))
+    expect(await within(screen.getByRole('dialog')).findByRole('heading', { name: 'Control role permissions' }))
       .toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  }, 15_000);
-
-  it('creates a department and allows its lifecycle to be managed', async () => {
-    const user = userEvent.setup();
-    renderPage();
-
-    await screen.findByRole('heading', { name: 'Manage departments' });
-    await user.type(screen.getByLabelText('Department name'), 'Community Health');
-    await user.type(screen.getByLabelText('Department notification email'), 'community@unipod.test');
-    await user.click(screen.getByRole('button', { name: 'Create department' }));
-
-    expect(await screen.findByRole('status')).toHaveTextContent('Department created.');
-    expect(screen.getAllByRole('option', { name: 'Community Health' }).length).toBeGreaterThan(0);
-    expect(lastDepartmentBody).toMatchObject({
-      name: 'Community Health',
-      notificationEmail: 'community@unipod.test',
-      active: true,
-    });
   }, 15_000);
 
   it('saves permission changes for configurable roles', async () => {
     const user = userEvent.setup();
     renderPage();
 
+    expect(await screen.findByRole('heading', { name: 'System roles and permissions' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Manage departments' })).not.toBeInTheDocument();
     const reviewerHeading = await screen.findByRole('heading', { name: 'Reviewer' });
     const roleCard = reviewerHeading.closest('.management-role');
     await user.click(within(roleCard).getByLabelText('Manage finance'));
@@ -126,21 +89,18 @@ describe('AdminManagementPage', () => {
     expect(within(roleCard).getByLabelText('Manage finance')).toBeChecked();
   }, 15_000);
 
-  it('shows active sectors as assignment areas without adding them to departments', async () => {
+  it('creates sectors in sector routing', async () => {
     const user = userEvent.setup();
     renderPage();
 
-    const assignmentPanel = (await screen.findByRole('heading', { name: 'Staff assignment areas' })).closest('section');
-    expect(await within(assignmentPanel).findByText('Active Sector')).toBeInTheDocument();
-    expect(within(assignmentPanel).queryByText('Dormant Sector')).not.toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'System roles and permissions' });
+    expect(screen.queryByRole('heading', { name: 'Staff assignment areas' })).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Sector name'), 'New Textile Sector');
     await user.type(screen.getByLabelText('Notification email'), 'textile@unipod.test');
     await user.click(screen.getByRole('button', { name: 'Create sector' }));
 
     expect(await screen.findByRole('status')).toHaveTextContent('Sector created.');
-    expect(await within(assignmentPanel).findByText('New Textile Sector')).toBeInTheDocument();
-    expect(within(screen.getByLabelText('Existing department')).queryByRole('option', { name: 'New Textile Sector' }))
-      .not.toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: 'New Textile Sector' })).toBeInTheDocument();
   }, 15_000);
 });

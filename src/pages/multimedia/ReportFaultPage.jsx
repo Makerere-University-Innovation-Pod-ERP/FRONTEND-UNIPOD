@@ -3,6 +3,21 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, BellRing, LoaderCircle } from 'lucide-react';
 import { useEquipmentList, useReportEquipmentFault } from '@/hooks/useEquipment';
 import { EquipmentStateBadge, ErrorBanner, Loading } from './shared';
+import { PageGuide, PageGuideTrigger, usePageGuide } from '@/components/PageGuide';
+
+const GUIDE_KEY = 'report-fault-guide-dismissed';
+const GUIDE_STEPS = [
+  {
+    target: '#report-fault-heading',
+    title: 'Report broken equipment',
+    description: 'Flag faulty Multimedia equipment here so nobody can book it out until it is fixed.',
+  },
+  {
+    target: '#report-fault-form',
+    title: 'Describe the problem',
+    description: 'Choose the item, then say what is wrong and when it happened. Clear details help the technician.',
+  },
+];
 
 export function ReportFaultPage({ token }) {
   const [searchParams] = useSearchParams();
@@ -26,13 +41,19 @@ export function ReportFaultPage({ token }) {
       .catch(() => {});
   }
 
+  const guide = usePageGuide({ storageKey: GUIDE_KEY, steps: GUIDE_STEPS, ready: !equipmentQuery.isLoading });
+
   return (
     <div className="live-page page-enter">
+      <PageGuide guide={guide} steps={GUIDE_STEPS} label='Report a fault' titleId='report-fault-guide' />
       <div className="live-page-heading">
         <div>
           <p className="eyebrow">OPERATIONS · EQUIPMENT</p>
           <h1>Report a Fault</h1>
           <p>Flag broken or faulty Multimedia equipment so it can't be booked out.</p>
+        </div>
+        <div className="heading-actions" id="report-fault-heading">
+          <PageGuideTrigger guide={guide} variant="plain" />
         </div>
       </div>
 
@@ -50,7 +71,7 @@ export function ReportFaultPage({ token }) {
       )}
 
       {equipmentQuery.isLoading ? <Loading label="Loading equipment…" /> : (
-        <form className="live-panel tx-form tx-narrow" onSubmit={onSubmit}>
+        <form className="live-panel tx-form tx-narrow" id="report-fault-form" onSubmit={onSubmit}>
           <div className="form-grid">
             <label className="form-field">Equipment*
               <select required value={equipmentId} onChange={(event) => { setEquipmentId(event.target.value); setResult(null); }}>

@@ -1,3 +1,13 @@
+.admin-management-settings-page{
+  --mak-red-500:var(--mak-green-500);
+  --mak-red-600:var(--mak-green-600);
+  --mak-red-700:#005b2a;
+  --mak-red-800:#00451f;
+  --mak-red-tint:var(--mak-green-tint);
+  --mak-gold-500:var(--mak-green-500);
+  --mak-gold-tint:var(--mak-green-tint);
+}
+
 .management-page .live-page-heading{margin-bottom:30px}
 .management-page .live-page-heading .eyebrow{
   display:inline-flex;
@@ -98,11 +108,7 @@
   box-shadow:0 2px 4px rgba(25,27,24,.05),0 20px 48px rgba(25,27,24,.09);
 }
 .management-page .management-panel::before{
-  content:"";
-  position:absolute;
-  inset:0 auto 0 0;
-  width:4px;
-  background:linear-gradient(180deg,var(--mak-red-600),var(--mak-gold-500));
+  display:none;
 }
 .management-page .management-panel::after{
   content:"";
@@ -123,6 +129,34 @@
   border-bottom:1px solid var(--border-soft);
 }
 .management-page .management-panel-title{display:flex;align-items:center;gap:14px;min-width:0}
+.management-page .management-department-heading{align-items:center}
+.management-page .management-department-actions{
+  display:flex;
+  flex:none;
+  align-items:center;
+  gap:8px;
+}
+.management-page .management-department-actions .btn{
+  min-height:40px;
+  padding:0 14px;
+  border-radius:10px;
+  font-size:10px;
+}
+.management-page .management-department-select{
+  max-width:560px;
+  margin-bottom:16px;
+}
+.management-page .management-department-prompt{
+  max-width:700px;
+  margin:0;
+  padding:12px 14px;
+  border:1px dashed var(--border);
+  border-radius:11px;
+  background:var(--surface-raised);
+  color:var(--muted);
+  font-size:11px;
+  line-height:1.55;
+}
 .management-page .management-panel-icon{
   display:grid;
   place-items:center;
@@ -686,8 +720,6 @@
 .management-row-actions{display:flex;align-items:center;gap:6px}
 .management-row-actions .btn{min-height:31px;padding:0 9px;font-size:9px}
 .management-empty{text-align:center;color:#89918a}
-.management-assignment-areas{display:flex;flex-wrap:wrap;gap:8px}
-.management-assignment-areas span{padding:7px 10px;border:1px solid #dfe7df;border-radius:999px;background:#f7faf7;color:#52675a;font-size:10px;font-weight:650}
 .management-role{border-top:1px solid #eff0eb;padding:15px 0}
 .management-role-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
 .management-role-heading h3{margin:0 0 4px;color:#354239;font-size:12px}
@@ -935,12 +967,50 @@
 }
 @media(max-width:720px){
   .management-page .management-panel{padding:20px 16px;border-radius:14px}
-  .management-page .management-panel::before{width:3px}
+  .management-page .management-department-heading{align-items:stretch;flex-direction:column}
+  .management-page .management-department-actions{width:100%}
+  .management-page .management-department-actions .btn{flex:1;justify-content:center}
   .management-page .management-panel .management-table{min-width:880px}
   .management-page .management-directory-toolbar{align-items:stretch;flex-direction:column}
   .management-page .management-directory-toolbar .management-search{max-width:none}
   .management-page .management-account-categories{width:100%}
   .management-page .management-account-categories button{flex:1}
+}
+
+.admin-department-page .department-management__counts{
+  display:flex;
+  flex-wrap:wrap;
+  gap:7px;
+}
+.admin-department-page .department-management__counts span{
+  padding:7px 10px;
+  border:1px solid var(--border-soft);
+  border-radius:999px;
+  background:var(--surface-raised);
+  color:var(--muted);
+  font-size:10px;
+  font-weight:700;
+}
+.admin-department-page .department-management__status-filter{flex:0 0 180px}
+.admin-department-page .department-management__status{
+  display:inline-flex;
+  align-items:center;
+  padding:6px 10px;
+  border-radius:999px;
+  font-size:10px;
+  font-weight:750;
+}
+.admin-department-page .department-management__status.is-active{
+  background:var(--mak-green-tint);
+  color:var(--mak-green-600);
+}
+.admin-department-page .department-management__status.is-inactive{
+  background:var(--surface-raised);
+  color:var(--muted);
+}
+@media(max-width:720px){
+  .admin-department-page .department-management__status-filter{flex:auto}
+  .admin-department-page .department-management__counts{margin-top:12px}
   .management-page .management-row-actions{align-items:flex-start;flex-direction:column}
   .management-page .management-permissions{grid-template-columns:1fr}
   .management-page .management-role-heading{align-items:flex-start;flex-direction:column}

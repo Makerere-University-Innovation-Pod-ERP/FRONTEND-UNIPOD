@@ -1,17 +1,21 @@
 import { z } from 'zod';
 import { request } from './api-client';
 
+// COMPLETED and CANCELLED are real lifecycle states (set elsewhere, not via the
+// board's status-change endpoint, which 400s on them) — included so parsing a
+// request already in one of those states doesn't throw. The board only ever
+// renders the 4 active columns.
 export const mediaStatusSchema = z.enum([
   'REQUESTED',
   'SCHEDULED',
   'IN_PRODUCTION',
   'DELIVERED',
+  'COMPLETED',
+  'CANCELLED',
 ]);
 
-// Same 5 values as Textile's and Telecoms' payment status (src/lib/textile.js,
-// src/lib/telecoms.js) — kept local rather than imported since each domain's
 // schema module is self-contained; src/lib/media.js re-exports a matching enum.
-const mediaPaymentStatusSchema = z.enum(['NOT_REQUESTED', 'AWAITING_PROOF', 'PROOF_SUBMITTED', 'CONFIRMED', 'REJECTED']);
+const mediaPaymentStatusSchema = z.enum(['NOT_REQUESTED', 'AWAITING_PROOF', 'PROOF_SUBMITTED', 'CONFIRMED', 'REJECTED', 'FREE']);
 
 export const mediaRequestSchema = z.object({
   id: z.string(),
@@ -19,9 +23,12 @@ export const mediaRequestSchema = z.object({
   studio: z.string().nullable().optional(),
   assignee: z.string(),
   status: mediaStatusSchema,
+  quotedPriceUgx: z.number().int().nonnegative().nullable().optional(),
+  paymentExempt: z.boolean().optional(),
   date: z.string().optional(),
   description: z.string().optional(),
   payment: z.object({ status: mediaPaymentStatusSchema }).nullable().optional(),
+  invoiceId: z.string().nullable().optional(),
 });
 
 const mediaDeliveryRequestSchema = z.object({
@@ -35,6 +42,22 @@ const mediaDeliveryRequestSchema = z.object({
     file_ids: z.array(z.unknown()).optional(),
     note_to_submitter: z.string().nullable().optional(),
   }).nullable().optional(),
+}).passthrough();
+
+export const mediaQuoteOptionSchema = z.object({
+  id: z.string().uuid(),
+  departmentId: z.string().optional(),
+  service: z.string(),
+  unit: z.string(),
+  priceUgx: z.number().int().nonnegative(),
+  status: z.string().optional(),
+  active: z.boolean().optional(),
+}).passthrough();
+
+export const mediaQuoteResponseSchema = z.object({
+  request: z.unknown(),
+  invoice: z.unknown().nullable(),
+  paymentStatus: z.enum(['AWAITING_PROOF', 'FREE']),
 }).passthrough();
 
 export const mediaOverviewSchema = z.object({
@@ -69,6 +92,44 @@ export const mediaApi = {
       body: { status },
     });
     return mediaRequestSchema.parse(data);
+  },
+
+  async getStudios(token, signal) {
+    const data = await request('/operations/media/requests/studios', { token, signal });
+    return z.array(z.object({ id: z.string(), name: z.string() })).parse(data);
+  },
+
+  async updateRequestDetails(id, details, token, signal) {
+    const data = await request(`/operations/media/requests/${encodeURIComponent(id)}/details`, {
+      token,
+      signal,
+      method: 'PATCH',
+      body: details,
+    });
+    return mediaRequestSchema.parse(data);
+  },
+
+  async cancelRequest(id, token, signal) {
+    await request(`/operations/media/requests/${encodeURIComponent(id)}`, {
+      token,
+      signal,
+      method: 'DELETE',
+    });
+  },
+
+  async getQuoteOptions(token, signal) {
+    const data = await request('/media/requests/quote-options', { token, signal });
+    return z.array(mediaQuoteOptionSchema).parse(data);
+  },
+
+  async quoteRequest(id, priceListItemId, token, signal) {
+    const data = await request(`/media/requests/${encodeURIComponent(id)}/quote`, {
+      token,
+      signal,
+      method: 'POST',
+      body: { priceListItemId },
+    });
+    return mediaQuoteResponseSchema.parse(data);
   },
 };
 

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowDownToLine, ArrowLeft, CircleAlert, Copy, LoaderCircle, RefreshCw, Send, Workflow } from 'lucide-react';
+import { ArrowDownToLine, ArrowLeft, ChevronDown, CircleAlert, Copy, Eye, FileText, ImageIcon, LoaderCircle, RefreshCw, Send, Workflow } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError, backendApi } from '@/services/backend-api';
 import { formatDate, formatStage } from '@/lib/presentation';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/SearchableSelect';
+import { DocumentPreviewDialog } from './reception/DocumentPreviewDialog';
+import './SubmissionDetailPage.css';
 
-const INTAKE_ROLES = ['ROLE_ADMINISTRATOR', 'ROLE_INNOVATION_COORDINATOR', 'ROLE_RECEPTIONIST', 'ROLE_FACT_FINDING_OFFICER'];
+const INTAKE_ROLES = ['ROLE_ADMINISTRATOR', 'ROLE_INNOVATION_COORDINATOR', 'ROLE_RECEPTIONIST'];
 const TRANSITION_ROLES = ['ROLE_ADMINISTRATOR', 'ROLE_INNOVATION_COORDINATOR'];
 
 export function SubmissionDetailPage({
@@ -29,12 +32,22 @@ export function SubmissionDetailPage({
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [previewDocument, setPreviewDocument] = useState(null);
   const canIntake = session.roles.some((role) => INTAKE_ROLES.includes(role));
   const canTransition = session.roles.some((role) => TRANSITION_ROLES.includes(role));
   const isReceptionist = session.roles.includes('ROLE_RECEPTIONIST');
   const isSubmitterViewer = session.roles.includes('ROLE_SUBMITTER');
-  const backHref = isSubmitterViewer ? '/my-submissions' : '/submissions';
-  const backLabel = isSubmitterViewer ? 'Back to my submissions' : 'Back to submissions';
+  const isTelecomsViewer = session.roles.includes('ROLE_TELECOMS_DOMAIN_OWNER');
+  const backHref = isSubmitterViewer
+    ? '/my-submissions'
+    : isTelecomsViewer
+      ? '/telecoms/board#forwarded-briefs'
+      : '/submissions';
+  const backLabel = isSubmitterViewer
+    ? 'Back to my submissions'
+    : isTelecomsViewer
+      ? 'Back to forwarded briefs'
+      : 'Back to submissions';
 
   const load = useCallback(async (signal) => {
     try {
@@ -245,6 +258,44 @@ export function SubmissionDetailPage({
         </div>
       </section>}
       <div className="detail-grid">
+        <div className="case-main">
+          <section className="live-panel case-documents" aria-label="Supporting files">
+            <div className="live-panel-heading">
+              <div><p className="eyebrow">SUPPORTING FILES</p><h2>Documents</h2></div>
+              {caseFile.documents.length > 0 && <span className="case-documents-count">{caseFile.documents.length} {caseFile.documents.length === 1 ? 'file' : 'files'}</span>}
+            </div>
+            {caseFile.documents.length ? <ul className="case-document-grid">{caseFile.documents.map((document) => {
+              const fileName = document.originalFilename || document.name;
+              const DocumentIcon = /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i.test(fileName) ? ImageIcon : FileText;
+              // The file endpoint only serves intake roles, and only records with a stored file.
+              const viewable = canIntake && Boolean(document.fileReference);
+              return <li key={document.id} className="case-document">
+                <div className="case-document-top">
+                  <span className="case-document-icon" aria-hidden="true"><DocumentIcon size={20} /></span>
+                  <div className="case-document-copy">
+                    <b title={document.name}>{document.name}</b>
+                    <small>{formatStage(document.status)} · {formatDate(document.createdAt)}</small>
+                  </div>
+                </div>
+                {viewable ? <div className="case-document-buttons">
+                  <button type="button" className="btn btn-primary" onClick={() => setPreviewDocument(document)} aria-label={`View ${document.name}`}><Eye size={14} />View</button>
+                  <button type="button" className="btn btn-outline" disabled={busy} onClick={() => void downloadDocument(document.id, fileName)} aria-label={`Download ${document.name}`}><ArrowDownToLine size={14} />Download</button>
+                </div> : <p className="case-document-unavailable">{canIntake ? 'No file uploaded yet' : 'Preview not available for your role'}</p>}
+                {canTransition && caseFile.capabilities.updateDocumentStatus.enabled && (
+                  <Select
+                    value={document.status}
+                    disabled={busy}
+                    onValueChange={(value) => void act(() => backendApi.updateDocumentStatus(session.accessToken, id, document.id, { status: value, version: submission.version }))}
+                  >
+                    <SelectTrigger aria-label={`Update ${document.name} status`} className="submission-detail-select-trigger"><SelectValue /></SelectTrigger>
+                    <SelectContent className="submission-select-content submission-detail-select-content" sideOffset={6}>
+                      {['SUBMITTED', 'VERIFIED', 'ONE_FILE', 'NOT_REQUIRED'].map((value) => <SelectItem key={value} value={value}>{formatStage(value)}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                )}
+              </li>;
+            })}</ul> : <p className="live-empty">No documents have been added to this case.</p>}
+          </section>
         <section className="live-panel case-summary">
           <div className="live-panel-heading"><div><p className="eyebrow">THE IDEA</p><h2>Project summary</h2></div><button className="icon-button" onClick={() => { setError(''); setLoading(true); void load(); }} aria-label="Refresh case"><RefreshCw size={15} /></button></div>
           <div className="case-fields">
@@ -295,17 +346,20 @@ export function SubmissionDetailPage({
           {canIntake && submission.stage === 'SUBMITTED' && <form className="case-action" onSubmit={(event) => { event.preventDefault(); if (sectorId) void act(() => backendApi.forward(session.accessToken, id, sectorId)); }}>
             <p className="form-section-title">Assign to a sector</p>
             <div className="action-row">
-              <Select value={sectorId} onValueChange={setSectorId} required>
-                <SelectTrigger aria-label="Select an active sector" className="submission-detail-select-trigger action-row-select-trigger">
-                  <SelectValue placeholder="Select an active sector" />
-                </SelectTrigger>
-                <SelectContent className="submission-select-content submission-detail-select-content" sideOffset={6}>
-                  {sectors.map((sector) => <SelectItem value={sector.id} key={sector.id}>{sector.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <button className="btn btn-primary" disabled={busy || !sectors.length}><Send size={14} />Forward</button>
+              <SearchableSelect
+                value={sectorId}
+                onValueChange={setSectorId}
+                options={sectors.map((sector) => ({ value: sector.id, label: sector.name }))}
+                placeholder="Select an active sector"
+                searchPlaceholder="Search sectors…"
+                ariaLabel="Select an active sector"
+                className="action-row-select-trigger"
+              />
+              <button className="btn btn-primary" disabled={busy || !sectors.length || !sectorId}><Send size={14} />Forward</button>
             </div>
           </form>}
+          {(canIntake || session.roles.includes('ROLE_ADMINISTRATOR')) && <details className="case-manage">
+            <summary><span><b>Manage case records</b><small>Reviewer assignment, document records and uploads</small></span><ChevronDown size={18} aria-hidden="true" /></summary>
           {session.roles.includes('ROLE_ADMINISTRATOR') && <form className="case-action" onSubmit={(event) => { event.preventDefault(); void act(() => backendApi.assignReviewer(session.accessToken, id, reviewerSubject.trim() || null)); }}>
             <p className="form-section-title">Reviewer assignment</p>
             <label className="form-field">Reviewer subject<input maxLength={255} value={reviewerSubject} onChange={(event) => setReviewerSubject(event.target.value)} placeholder="Leave blank to clear assignment" /></label>
@@ -344,7 +398,9 @@ export function SubmissionDetailPage({
             <p className="field-note">Upload is available when backend object storage is configured.</p>
             <button className="btn btn-outline" type="submit" disabled={busy}><ArrowDownToLine size={14} />Upload file</button>
           </form>}
+          </details>}
         </section>
+        </div>
         <aside className="detail-side">
           {canTransition && allowedStages.length > 0 && <form className="live-panel case-transition" onSubmit={transition}>
             <div className="live-panel-heading"><div><p className="eyebrow">WORKFLOW</p><h2>Next stage</h2></div></div>
@@ -393,28 +449,15 @@ export function SubmissionDetailPage({
             <div className="live-panel-heading"><div><p className="eyebrow">CASE HISTORY</p><h2>Stage history</h2></div></div>
             {caseFile.stageHistory.length ? <ol className="history-list">{caseFile.stageHistory.map((entry) => <li key={`${entry.changedAt}-${entry.toStage}`}><span className="history-dot" /><b>{formatStage(entry.toStage)}</b><small>{entry.changedBy} · {formatDate(entry.changedAt)}</small>{entry.note && <p>{entry.note}</p>}</li>)}</ol> : <p className="live-empty">No stage changes recorded yet.</p>}
           </section>
-          <section className="live-panel">
-            <div className="live-panel-heading"><div><p className="eyebrow">SUPPORTING FILES</p><h2>Documents</h2></div></div>
-            {caseFile.documents.length ? <ul className="document-list">{caseFile.documents.map((document) => <li key={document.id}><span><b>{document.name}</b><small>{formatStage(document.status)} · {formatDate(document.createdAt)}</small></span>
-              <div className="document-actions">
-                {canIntake && document.fileReference && <button className="icon-button" disabled={busy} onClick={() => void downloadDocument(document.id, document.originalFilename || document.name)} aria-label={`Download ${document.name}`}><ArrowDownToLine size={15} /></button>}
-                {canTransition && caseFile.capabilities.updateDocumentStatus.enabled && (
-                  <Select
-                    value={document.status}
-                    disabled={busy}
-                    onValueChange={(value) => void act(() => backendApi.updateDocumentStatus(session.accessToken, id, document.id, { status: value, version: submission.version }))}
-                  >
-                    <SelectTrigger aria-label={`Update ${document.name} status`} className="submission-detail-select-trigger"><SelectValue /></SelectTrigger>
-                    <SelectContent className="submission-select-content submission-detail-select-content" sideOffset={6}>
-                      {['SUBMITTED', 'VERIFIED', 'ONE_FILE', 'NOT_REQUIRED'].map((value) => <SelectItem key={value} value={value}>{formatStage(value)}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                )}
-              </div>
-            </li>)}</ul> : <p className="live-empty">No documents have been added to this case.</p>}
-          </section>
         </aside>
       </div>
+      <DocumentPreviewDialog
+        token={session.accessToken}
+        briefId={id}
+        document={previewDocument}
+        onClose={() => setPreviewDocument(null)}
+        onUnauthorized={onUnauthorized}
+      />
     </div>
   );
 }

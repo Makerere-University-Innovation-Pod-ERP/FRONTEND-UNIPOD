@@ -1,0 +1,932 @@
+/* ───────── Coordinator brief page — everything below the hero ─────────
+ * Scoped to .coordinator-brief-page so the other coordinator screens that
+ * share coordinator.css are untouched. Colours are theme tokens only.
+ */
+
+.coordinator-brief-page {
+  --cb-radius: 20px;
+  --cb-ease: cubic-bezier(.22, 1, .36, 1);
+  --cb-accent: var(--forest);
+  --cb-field-border: color-mix(in srgb, var(--ink) 38%, var(--surface));
+  --cb-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent),
+    0 12px 32px -14px color-mix(in srgb, var(--ink) 16%, transparent);
+  --cb-shadow-hover: 0 2px 4px color-mix(in srgb, var(--ink) 5%, transparent),
+    0 20px 40px -18px color-mix(in srgb, var(--ink) 26%, transparent);
+}
+
+@keyframes cb-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ── Error banners ── */
+.coordinator-brief-page .api-error-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 12px 14px 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--rose) 28%, var(--border-soft));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--rose-bg) 80%, var(--surface));
+  color: var(--rose);
+  font-size: 12px;
+  font-weight: 650;
+  animation: cb-rise .35s var(--cb-ease) both;
+}
+
+.coordinator-brief-page .api-error-banner > span {
+  flex: 1;
+}
+
+.coordinator-brief-page .api-error-banner .btn {
+  min-height: 34px;
+  gap: 6px;
+  border-color: color-mix(in srgb, var(--rose) 30%, var(--border));
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--rose);
+  font-size: 11px;
+}
+
+/* ── Layout ── */
+.coordinator-brief-page.is-detail {
+  max-width: 980px;
+}
+
+.coordinator-brief-page .coordinator-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  margin-bottom: 14px;
+  padding: 0 16px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--cb-accent);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.coordinator-brief-page .coordinator-back-link:hover {
+  border-color: color-mix(in srgb, var(--cb-accent) 40%, var(--border-soft));
+  background: color-mix(in srgb, var(--cb-accent) 6%, var(--surface));
+}
+
+.coordinator-brief-page .coordinator-table-card {
+  padding: 16px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--cb-radius);
+  background: var(--surface);
+  box-shadow: var(--cb-shadow);
+  animation: cb-rise .45s var(--cb-ease) both;
+}
+
+/* ── Filters: segmented control ── */
+.coordinator-brief-page .coordinator-queue-filters {
+  display: grid;
+  grid-auto-columns: minmax(0, auto);
+  grid-auto-flow: column;
+  gap: 4px;
+  margin-bottom: 14px;
+  padding: 4px;
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.coordinator-brief-page .coordinator-filter {
+  min-height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: color .18s ease, background-color .18s ease, box-shadow .2s ease;
+}
+
+.coordinator-brief-page .coordinator-filter:hover {
+  background: color-mix(in srgb, var(--cb-accent) 6%, var(--surface));
+  color: var(--ink);
+}
+
+.coordinator-brief-page .coordinator-filter[aria-pressed='true'] {
+  background: linear-gradient(145deg, var(--cb-accent), var(--forest-dim));
+  color: #fff;
+  box-shadow: 0 8px 16px -10px color-mix(in srgb, var(--cb-accent) 80%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / .18);
+}
+
+.coordinator-brief-page .coordinator-filter:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cb-accent) 30%, transparent);
+}
+
+@media (max-width: 480px) {
+  .coordinator-brief-page .coordinator-queue-filters {
+    grid-auto-flow: row;
+  }
+}
+
+.coordinator-brief-page .coordinator-queue-filters {
+  display: inline-grid;
+  max-width: 100%;
+}
+
+.coordinator-brief-page .coordinator-filter-count {
+  display: inline-block;
+  min-width: 20px;
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font-size: 10px;
+}
+
+/* ── Brief table ── */
+.coordinator-brief-page .coordinator-table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+}
+
+.coordinator-brief-page .coordinator-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.coordinator-brief-page .coordinator-table th {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-soft);
+  background: color-mix(in srgb, var(--surface-raised) 70%, var(--surface));
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.coordinator-brief-page .coordinator-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.5;
+  vertical-align: middle;
+}
+
+.coordinator-brief-page .coordinator-table tbody tr {
+  cursor: pointer;
+  transition: background-color .18s ease;
+}
+
+.coordinator-brief-page .coordinator-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.coordinator-brief-page .coordinator-table tbody tr:hover,
+.coordinator-brief-page .coordinator-table tbody tr:focus-within {
+  background: color-mix(in srgb, var(--cb-accent) 6%, var(--surface));
+}
+
+.coordinator-brief-page .coordinator-cell-brief b {
+  display: block;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.coordinator-brief-page .coordinator-cell-brief small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.coordinator-brief-page .coordinator-cell-date {
+  white-space: nowrap;
+}
+
+.coordinator-brief-page .coordinator-cell-action {
+  width: 1%;
+  text-align: right;
+}
+
+.coordinator-brief-page .coordinator-stage {
+  display: inline-block;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--cb-accent) 10%, var(--surface));
+  color: var(--cb-accent);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.coordinator-brief-page .coordinator-stage[data-stage='FORWARDED'],
+.coordinator-brief-page .coordinator-stage[data-stage='READY_FOR_REVIEW'],
+.coordinator-brief-page .coordinator-stage[data-stage='IMPROVEMENT_REQUESTED'] {
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+
+.coordinator-brief-page .coordinator-view-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid color-mix(in srgb, var(--cb-accent) 35%, var(--border));
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--cb-accent);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.coordinator-brief-page .coordinator-view-button:hover {
+  border-color: var(--cb-accent);
+  background: var(--cb-accent);
+  color: var(--surface);
+}
+
+.coordinator-brief-page .coordinator-view-button:focus-visible,
+.coordinator-brief-page .coordinator-back-link:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--cb-accent) 25%, transparent);
+}
+
+.coordinator-brief-page .coordinator-visually-hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+/* Narrow screens: each row becomes a labelled card. */
+@media (max-width: 720px) {
+  .coordinator-brief-page .coordinator-table thead {
+    display: none;
+  }
+
+  .coordinator-brief-page .coordinator-table,
+  .coordinator-brief-page .coordinator-table tbody,
+  .coordinator-brief-page .coordinator-table tr,
+  .coordinator-brief-page .coordinator-table td {
+    display: block;
+    width: auto;
+  }
+
+  .coordinator-brief-page .coordinator-table tr {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .coordinator-brief-page .coordinator-table td {
+    padding: 5px 14px;
+    border: 0;
+    text-align: left;
+  }
+
+  .coordinator-brief-page .coordinator-table td[data-label]::before {
+    display: block;
+    color: var(--muted);
+    content: attr(data-label);
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+  }
+}
+
+/* empty states */
+.coordinator-brief-page .live-empty {
+  margin: 0;
+  padding: 22px 16px;
+  border: 1.5px dashed var(--border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-raised) 40%, var(--surface));
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+  text-align: center;
+}
+
+/* ── Brief panel shell ── */
+.coordinator-brief-page #coordinator-brief-panel > .live-panel {
+  position: relative;
+  overflow: hidden;
+  padding: 28px 28px 24px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--cb-radius);
+  background:
+    radial-gradient(60% 50% at 100% 0%, color-mix(in srgb, var(--lime) 12%, transparent), transparent 70%),
+    var(--surface);
+  box-shadow: var(--cb-shadow);
+  animation: cb-rise .5s var(--cb-ease) .06s both;
+}
+
+.coordinator-brief-page #coordinator-brief-panel > .live-panel::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(90deg, var(--cb-accent), var(--mak-gold-500) 55%, var(--lime));
+  content: '';
+}
+
+/* header */
+.coordinator-brief-page .coordinator-brief-header {
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.coordinator-brief-page .coordinator-brief-eyebrow {
+  display: inline-flex;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 4px 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-raised) 70%, var(--surface));
+  color: var(--muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.coordinator-brief-page .coordinator-brief-header h1 {
+  margin: 12px 0 0;
+  color: var(--ink);
+  font: 650 26px/1.2 var(--font-serif);
+  letter-spacing: -.025em;
+}
+
+.coordinator-brief-page .coordinator-brief-header .stage-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border: 1px solid color-mix(in srgb, var(--cb-accent) 25%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--cb-accent) 9%, var(--surface));
+  color: var(--cb-accent);
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.coordinator-brief-page .coordinator-brief-header .stage-pill::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 22%, transparent);
+  content: '';
+}
+
+.coordinator-brief-page .coordinator-brief-summary {
+  margin-top: 14px;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+/* field grid */
+.coordinator-brief-page .coordinator-field-grid {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin-top: 22px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.coordinator-brief-page .coordinator-field-grid .case-field {
+  position: relative;
+  padding: 14px 16px;
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--surface-raised) 70%, var(--surface)), var(--surface));
+  transition: transform .22s var(--cb-ease), border-color .18s ease, box-shadow .22s ease;
+}
+
+.coordinator-brief-page .coordinator-field-grid .case-field:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--cb-accent) 28%, var(--border-soft));
+  box-shadow: 0 12px 24px -16px color-mix(in srgb, var(--ink) 30%, transparent);
+}
+
+.coordinator-brief-page .coordinator-field-grid .case-field span {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.coordinator-brief-page .coordinator-field-grid .case-field p {
+  margin: 6px 0 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+/* sections */
+.coordinator-brief-page .coordinator-section {
+  margin-top: 18px;
+  padding: 20px;
+  border: 1px solid var(--border-soft);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface-raised) 40%, var(--surface));
+}
+
+.coordinator-brief-page .coordinator-section > h3,
+.coordinator-brief-page .coordinator-next-step h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 16px;
+  color: var(--ink);
+  font: 650 17px/1.25 var(--font-serif);
+  letter-spacing: -.015em;
+}
+
+.coordinator-brief-page .coordinator-section > h3::before,
+.coordinator-brief-page .coordinator-next-step h3::before {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 9px;
+  background:
+    radial-gradient(circle at center, var(--cb-accent) 0 3px, transparent 4px),
+    color-mix(in srgb, var(--cb-accent) 11%, var(--surface));
+  content: '';
+}
+
+.coordinator-brief-page .coordinator-section .live-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* ── Assignment form ── */
+.coordinator-brief-page .coordinator-form-grid {
+  gap: 18px;
+}
+
+.coordinator-brief-page .coordinator-field {
+  gap: 8px;
+}
+
+.coordinator-brief-page .coordinator-field > label,
+.coordinator-brief-page .coordinator-fieldset > legend {
+  color: var(--ink-soft);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .1em;
+}
+
+.coordinator-brief-page .coordinator-field > label:not(:first-child) {
+  margin-top: 8px;
+}
+
+.coordinator-brief-page .coordinator-field input,
+.coordinator-brief-page .coordinator-field select {
+  min-height: 44px;
+  padding: 0 13px;
+  border: 1.5px solid var(--cb-field-border);
+  border-radius: 12px;
+  background-color: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent);
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+
+.coordinator-brief-page .coordinator-field input:hover,
+.coordinator-brief-page .coordinator-field select:hover {
+  border-color: color-mix(in srgb, var(--cb-accent) 60%, var(--cb-field-border));
+}
+
+.coordinator-brief-page .coordinator-field input:focus,
+.coordinator-brief-page .coordinator-field select:focus {
+  border-color: var(--cb-accent);
+  outline: none;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--cb-accent) 15%, transparent);
+}
+
+.coordinator-brief-page .coordinator-field input[aria-invalid='true'],
+.coordinator-brief-page .coordinator-field select[aria-invalid='true'] {
+  border-color: var(--rose);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--rose) 12%, transparent);
+}
+
+/* reviewer checkbox cards */
+.coordinator-brief-page .coordinator-reviewer-options {
+  gap: 8px;
+  max-height: 260px;
+  margin-top: 10px;
+  padding: 2px 4px 2px 2px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--cb-accent) 35%, var(--surface)) transparent;
+}
+
+.coordinator-brief-page .coordinator-reviewer-option {
+  min-height: 52px;
+  padding: 8px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: 13px;
+  background: var(--surface);
+  transition: border-color .18s ease, background-color .18s ease, box-shadow .2s ease,
+    transform .2s var(--cb-ease);
+}
+
+.coordinator-brief-page .coordinator-reviewer-option:not(.is-assigned):hover {
+  transform: translateX(2px);
+  border-color: color-mix(in srgb, var(--cb-accent) 45%, var(--border));
+  background: var(--surface);
+}
+
+.coordinator-brief-page .coordinator-reviewer-option:has(input:checked) {
+  border-color: var(--cb-accent);
+  background: color-mix(in srgb, var(--cb-accent) 8%, var(--surface));
+  box-shadow: 0 8px 18px -12px color-mix(in srgb, var(--cb-accent) 70%, transparent);
+}
+
+.coordinator-brief-page .coordinator-reviewer-option:has(input:checked) span {
+  font-weight: 700;
+}
+
+.coordinator-brief-page .coordinator-reviewer-option:has(input:focus-visible) {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cb-accent) 28%, transparent);
+}
+
+.coordinator-brief-page .coordinator-reviewer-option.is-assigned {
+  border-style: dashed;
+  background: color-mix(in srgb, var(--surface-raised) 60%, var(--surface));
+  opacity: .65;
+}
+
+.coordinator-brief-page .coordinator-reviewer-option span {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.coordinator-brief-page .coordinator-reviewer-option small {
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* step order */
+.coordinator-brief-page .form-section-title {
+  color: var(--ink-soft);
+  font: 750 10px var(--font-sans);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.coordinator-brief-page .coordinator-step-order {
+  gap: 8px;
+  counter-reset: none;
+}
+
+.coordinator-brief-page .coordinator-step-order li {
+  min-height: 52px;
+  padding: 4px 6px 4px 8px;
+  border: 1px solid var(--border-soft);
+  border-radius: 13px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.coordinator-brief-page .coordinator-step-badge {
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--cb-accent) 10%, var(--surface));
+  color: var(--cb-accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.coordinator-brief-page .coordinator-icon-button {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  transition: color .18s ease, border-color .18s ease, background-color .18s ease;
+}
+
+.coordinator-brief-page .coordinator-icon-button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--cb-accent) 40%, var(--border-soft));
+  background: color-mix(in srgb, var(--cb-accent) 8%, var(--surface));
+  color: var(--cb-accent);
+}
+
+.coordinator-brief-page .coordinator-icon-button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cb-accent) 28%, transparent);
+}
+
+/* actions + feedback */
+.coordinator-brief-page .coordinator-form-actions {
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.coordinator-brief-page .coordinator-form-actions .coordinator-field {
+  flex: 0 1 220px;
+}
+
+.coordinator-brief-page .coordinator-success {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--green-bg);
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 650;
+  animation: cb-rise .3s var(--cb-ease) both;
+}
+
+.coordinator-brief-page .coordinator-error {
+  align-items: center;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--rose-bg) 75%, var(--surface));
+  color: var(--rose);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* buttons inside the panel */
+.coordinator-brief-page #coordinator-brief-panel .btn {
+  min-height: 44px;
+  gap: 8px;
+  padding: 0 20px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 700;
+  transition: transform .2s var(--cb-ease), box-shadow .2s ease, background-color .18s ease,
+    border-color .18s ease, color .18s ease;
+}
+
+.coordinator-brief-page #coordinator-brief-panel .btn-primary {
+  border-color: transparent;
+  background: linear-gradient(145deg, var(--cb-accent), var(--forest-dim));
+  color: #fff;
+  box-shadow: 0 10px 20px -12px color-mix(in srgb, var(--cb-accent) 80%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / .18);
+}
+
+.coordinator-brief-page #coordinator-brief-panel .btn-primary:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 26px -14px color-mix(in srgb, var(--cb-accent) 85%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / .18);
+}
+
+.coordinator-brief-page #coordinator-brief-panel .btn-outline {
+  border: 1.5px solid color-mix(in srgb, var(--cb-accent) 35%, var(--border));
+  background: var(--surface);
+  color: var(--cb-accent);
+}
+
+.coordinator-brief-page #coordinator-brief-panel .btn-outline:hover:not(:disabled) {
+  border-color: var(--cb-accent);
+  background: color-mix(in srgb, var(--cb-accent) 7%, var(--surface));
+  transform: translateY(-1px);
+}
+
+.coordinator-brief-page #coordinator-brief-panel .btn:disabled {
+  opacity: .5;
+  box-shadow: none;
+  transform: none;
+  cursor: not-allowed;
+}
+
+.coordinator-brief-page #coordinator-brief-panel .btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--cb-accent) 25%, transparent);
+}
+
+/* ── Progress line ── */
+.coordinator-brief-page .coordinator-progress {
+  gap: 10px;
+  margin: 18px 0 0;
+  padding: 14px 18px;
+  border: 1px solid color-mix(in srgb, var(--cb-accent) 18%, var(--border-soft));
+  border-radius: 14px;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--cb-accent) 7%, var(--surface)), var(--surface));
+  font-size: 14px;
+}
+
+.coordinator-brief-page .coordinator-progress::before {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--cb-accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--cb-accent) 18%, transparent);
+  content: '';
+}
+
+.coordinator-brief-page .coordinator-progress b {
+  color: var(--ink);
+}
+
+.coordinator-brief-page .coordinator-progress-meta {
+  font-size: 12px;
+}
+
+.coordinator-brief-page .coordinator-overdue {
+  gap: 5px;
+  margin-left: auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+}
+
+/* ── Reviewer assignments ── */
+.coordinator-brief-page .coordinator-assignment-list {
+  gap: 10px;
+}
+
+.coordinator-brief-page .coordinator-assignment {
+  position: relative;
+  gap: 14px;
+  padding: 14px 16px 14px 62px;
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent);
+  transition: transform .22s var(--cb-ease), border-color .18s ease, box-shadow .22s ease;
+}
+
+.coordinator-brief-page .coordinator-assignment:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--cb-accent) 28%, var(--border-soft));
+  box-shadow: 0 12px 24px -16px color-mix(in srgb, var(--ink) 30%, transparent);
+}
+
+/* avatar-style marker */
+.coordinator-brief-page .coordinator-assignment::before {
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--cb-accent) 55%, var(--surface)) 0 6px, transparent 7px),
+    radial-gradient(ellipse 12px 9px at 50% 100%, color-mix(in srgb, var(--cb-accent) 55%, var(--surface)) 0 99%, transparent),
+    color-mix(in srgb, var(--cb-accent) 12%, var(--surface));
+  content: '';
+  transform: translateY(-50%);
+}
+
+.coordinator-brief-page .coordinator-assignment-name b {
+  font-size: 13px;
+}
+
+.coordinator-brief-page .coordinator-assignment-name small {
+  font-size: 11px;
+}
+
+.coordinator-brief-page .coordinator-assignment .decision-badge {
+  gap: 6px;
+  padding: 5px 11px;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 999px;
+  font-size: 11px;
+}
+
+/* ── Next step ── */
+.coordinator-brief-page .coordinator-next-step {
+  position: relative;
+  overflow: hidden;
+  margin-top: 18px;
+  padding: 22px 22px 20px 26px;
+  border: 1px solid color-mix(in srgb, var(--cb-accent) 26%, var(--border-soft));
+  border-radius: 16px;
+  background:
+    radial-gradient(80% 120% at 100% 0%, color-mix(in srgb, var(--cb-accent) 9%, transparent), transparent 60%),
+    var(--surface);
+  box-shadow: 0 14px 30px -20px color-mix(in srgb, var(--cb-accent) 60%, transparent);
+}
+
+.coordinator-brief-page .coordinator-next-step::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: linear-gradient(180deg, var(--cb-accent), var(--lime));
+  content: '';
+}
+
+.coordinator-brief-page .coordinator-next-step p {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.coordinator-brief-page .coordinator-next-step-actions {
+  gap: 10px;
+}
+
+.coordinator-brief-page .coordinator-locked-reason {
+  align-items: center;
+  margin-bottom: 0;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--amber) 22%, transparent);
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.coordinator-brief-page .coordinator-outcome-recorded {
+  margin-bottom: 0;
+  font-size: 12px;
+}
+
+.coordinator-brief-page .coordinator-project-code {
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 11px;
+}
+
+/* ── Audit history link ── */
+.coordinator-brief-page #coordinator-brief-panel > .live-panel > p:last-child {
+  margin-bottom: 0;
+}
+
+.coordinator-brief-page #coordinator-brief-panel > .live-panel > p:last-child > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 15px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--cb-accent);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: border-color .18s ease, background-color .18s ease, transform .2s var(--cb-ease);
+}
+
+.coordinator-brief-page #coordinator-brief-panel > .live-panel > p:last-child > a svg {
+  transition: transform .2s var(--cb-ease);
+}
+
+.coordinator-brief-page #coordinator-brief-panel > .live-panel > p:last-child > a:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--cb-accent) 40%, var(--border-soft));
+  background: color-mix(in srgb, var(--cb-accent) 6%, var(--surface));
+}
+
+.coordinator-brief-page #coordinator-brief-panel > .live-panel > p:last-child > a:hover svg {
+  transform: translate(2px, -2px);
+}
+
+/* ── Responsive ── */
+@media (max-width: 720px) {
+  .coordinator-brief-page #coordinator-brief-panel > .live-panel {
+    padding: 22px 16px 18px;
+  }
+
+  .coordinator-brief-page .coordinator-brief-header h1 {
+    font-size: 21px;
+  }
+
+  .coordinator-brief-page .coordinator-section,
+  .coordinator-brief-page .coordinator-next-step {
+    padding: 16px 14px;
+  }
+
+  .coordinator-brief-page .coordinator-overdue {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coordinator-brief-page .coordinator-table-card,
+  .coordinator-brief-page #coordinator-brief-panel > .live-panel,
+  .coordinator-brief-page .api-error-banner,
+  .coordinator-brief-page .coordinator-success {
+    animation: none;
+  }
+
+  .coordinator-brief-page *,
+  .coordinator-brief-page *::before,
+  .coordinator-brief-page *::after {
+    transition: none !important;
+  }
+}

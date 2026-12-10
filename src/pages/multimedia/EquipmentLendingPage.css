@@ -1,0 +1,795 @@
+.equipment-lending-page {
+  max-width: 1320px;
+}
+
+.equipment-lending-page .equipment-lending-hero {
+  grid-template-columns: minmax(0, 1.3fr) minmax(250px, .7fr);
+  min-height: 270px;
+  margin-bottom: 20px;
+  border-color: #3a5261;
+  background:
+    radial-gradient(ellipse at 82% 18%, #638fb055 0, transparent 37%),
+    radial-gradient(ellipse at 15% 110%, #465c8c8c 0, transparent 45%),
+    linear-gradient(118deg, #172431 0%, #24384b 53%, #344d62 100%);
+  box-shadow: 0 22px 52px #14243429;
+}
+
+.equipment-lending-page .equipment-lending-hero::before {
+  border-color: #f3c87426;
+}
+
+.equipment-lending-page .equipment-lending-hero::after {
+  background: linear-gradient(90deg, #f3c874 0%, #f3c874 24%, #82c4c0 54%, #ffffff24 54%, #ffffff24 100%);
+}
+
+.equipment-lending-page .equipment-lending-hero .inbox-eyebrow {
+  color: #f3d28b;
+}
+
+.equipment-lending-page .equipment-lending-hero h1 em {
+  color: #f3c874;
+}
+
+.equipment-lending-page .equipment-lending-hero .inbox-hero-description {
+  max-width: 510px;
+  font-size: 13px;
+}
+
+.equipment-lending-page .equipment-lending-hero .inbox-hero-meta {
+  color: #d3dfe5;
+}
+
+.equipment-lending-page .equipment-lending-hero .inbox-hero-meta span:first-child {
+  border-color: #f3c87452;
+  background: #f3c87417;
+  color: #ffe4a8;
+}
+
+.equipment-lending-page .equipment-lending-hero .inbox-hero-meta i {
+  background: #f3c874;
+  box-shadow: 0 0 0 4px #f3c87422;
+}
+
+.equipment-lending-page .equipment-lending-hero .inbox-orbit {
+  border-color: #f3c87438;
+}
+
+.equipment-lending-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.equipment-lending-hero-actions .btn {
+  min-height: 38px;
+  border-radius: 10px;
+  font-size: 10px;
+}
+
+.equipment-lending-page .equipment-lending-hero-actions .btn-outline {
+  border-color: #ffffff52;
+  background: #ffffff12;
+  color: #f7f5eb;
+}
+
+.equipment-lending-page .equipment-lending-hero-actions .btn-outline:hover {
+  border-color: #ffffff9c;
+  background: #ffffff20;
+}
+
+.equipment-lending-page .equipment-lending-hero-actions .btn-primary {
+  border-color: #f3c8748c;
+  background: #f3c874;
+  color: #312e20;
+}
+
+.equipment-lending-page .equipment-lending-hero-actions .btn-primary:hover {
+  background: #ffdfa0;
+}
+
+.equipment-lending-hero-mark {
+  position: relative;
+  display: grid;
+  width: 100px;
+  height: 100px;
+  place-items: center;
+  border: 1px solid #d2f3e899;
+  border-radius: 33px;
+  background: linear-gradient(145deg, #bce6d5 0%, #8acbc0 48%, #6f9fc0 100%);
+  box-shadow: 0 18px 48px #101a2866;
+  color: #183541;
+  transform: rotate(-8deg);
+}
+
+.equipment-lending-page .equipment-lending-hero-float {
+  right: -2px;
+  bottom: 11px;
+  border-color: #ffffffa1;
+  background: #f4fbf8f2;
+  transform: rotate(3deg);
+}
+
+.equipment-lending-page .equipment-lending-hero-float .inbox-float-icon {
+  background: #f8e9c6;
+  color: #96652c;
+}
+
+.equipment-lending-page .equipment-lending-hero-float b {
+  color: #223f4c;
+}
+
+.equipment-lending-page .equipment-lending-hero-float small {
+  color: #687f83;
+}
+
+.equipment-lending-page .equipment-lending-hero .inbox-spark {
+  color: #f3c874;
+}
+
+.equipment-lending-page .equipment-lending-notice {
+  margin: 0 0 14px;
+  border-radius: 11px;
+}
+
+.equipment-lending-page .equipment-loan-metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.equipment-lending-page .equipment-loan-metric {
+  display: flex;
+  min-width: 0;
+  min-height: 108px;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 17px;
+  border: 1px solid var(--border-soft);
+  border-radius: 15px;
+  background: var(--surface);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+.equipment-loan-metric-icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--sky) 19%, transparent);
+  border-radius: 11px;
+  background: var(--sky-bg);
+  color: var(--sky);
+}
+
+.equipment-loan-metric--pending .equipment-loan-metric-icon {
+  border-color: color-mix(in srgb, var(--amber) 22%, transparent);
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+
+.equipment-loan-metric--overdue .equipment-loan-metric-icon {
+  border-color: color-mix(in srgb, var(--rose) 22%, transparent);
+  background: var(--rose-bg);
+  color: var(--rose);
+}
+
+.equipment-loan-metric--returned .equipment-loan-metric-icon {
+  border-color: color-mix(in srgb, var(--green) 22%, transparent);
+  background: var(--green-bg);
+  color: var(--green);
+}
+
+.equipment-loan-metric > div {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+
+.equipment-lending-page .equipment-loan-metric p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: .08em;
+  line-height: 1.4;
+}
+
+.equipment-lending-page .equipment-loan-metric strong {
+  color: var(--ink);
+  font: 650 25px/1 var(--font-serif);
+}
+
+.equipment-lending-page .equipment-loan-metric small {
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.equipment-lending-page .equipment-loan-form-panel,
+.equipment-lending-page > .live-panel {
+  margin: 0 0 16px;
+  padding: 20px;
+  border: 1px solid var(--border-soft);
+  border-radius: 17px;
+  background: var(--surface);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+.equipment-loan-modal-overlay {
+  position: fixed;
+  z-index: 1200;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 22px;
+  background: #141d2aa8;
+  backdrop-filter: blur(7px);
+}
+
+.equipment-loan-modal {
+  display: grid;
+  width: min(840px, 100%);
+  max-height: min(90vh, 900px);
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--border-soft);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 28px 90px #101a2866;
+  animation: equipment-loan-dialog-enter .2s ease-out;
+}
+
+.equipment-loan-modal-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 21px 23px 17px;
+  border-bottom: 1px solid var(--border-soft);
+  background: color-mix(in srgb, var(--surface-raised) 35%, var(--surface));
+}
+
+.equipment-loan-modal-heading > div {
+  min-width: 0;
+}
+
+.equipment-loan-modal-heading .eyebrow {
+  color: #537c78;
+}
+
+.equipment-loan-modal-heading h2 {
+  margin: 6px 0 4px;
+  color: var(--ink);
+  font: 650 22px/1.2 var(--font-serif);
+  letter-spacing: -.035em;
+}
+
+.equipment-loan-modal-heading p:last-child {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.equipment-loan-modal-close {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+  transition: color .16s ease, background .16s ease, border-color .16s ease;
+}
+
+.equipment-loan-modal-close:hover {
+  border-color: #537c7855;
+  background: #e9f3f0;
+  color: #386e66;
+}
+
+.equipment-loan-modal-close:focus-visible {
+  outline: 2px solid #537c78;
+  outline-offset: 2px;
+}
+
+.equipment-loan-modal-form {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 23px 22px;
+}
+
+.equipment-lending-page .tx-panel-title {
+  margin: 0 0 14px;
+  color: var(--ink);
+  font: 650 18px/1.3 var(--font-serif);
+  letter-spacing: -.025em;
+}
+
+.equipment-lending-page .tx-form .form-field {
+  margin-bottom: 13px;
+}
+
+.equipment-lending-page .tx-form .form-field input,
+.equipment-lending-page .tx-form .form-field select,
+.equipment-lending-page .tx-form .form-field textarea {
+  border: 1.5px solid #aeb9b5;
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink);
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+
+.equipment-lending-page .tx-form .form-field input:focus,
+.equipment-lending-page .tx-form .form-field select:focus,
+.equipment-lending-page .tx-form .form-field textarea:focus {
+  border-color: #537c78;
+  outline: none;
+  box-shadow: 0 0 0 3px #537c7824;
+}
+
+.equipment-lending-page .tx-form .form-field input::placeholder,
+.equipment-lending-page .tx-form .form-field textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.equipment-lending-page .tx-actions .btn {
+  min-height: 38px;
+  border-radius: 9px;
+}
+
+.equipment-lending-page .tx-field-error {
+  border-radius: 10px;
+}
+
+.equipment-loans-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.equipment-loans-heading-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.equipment-loans-heading-copy .eyebrow {
+  margin: 0;
+}
+
+.equipment-loans-heading h2 {
+  margin: 2px 0 0;
+  color: var(--ink);
+  font: 650 22px/1.2 var(--font-serif);
+  letter-spacing: -.035em;
+}
+
+.equipment-loans-description {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+/* Read-only notice for roles that can view loans but not act on them. */
+.equipment-loans-heading-copy .equipment-loans-role-note {
+  justify-self: start;
+  max-width: 100%;
+  margin: 8px 0 0;
+  padding: 7px 12px 7px 11px;
+  border: 1px solid color-mix(in srgb, var(--forest) 22%, var(--border-soft));
+  border-left: 3px solid var(--forest);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--green-bg) 55%, var(--surface));
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.equipment-loans-count {
+  flex: none;
+  margin-top: 2px;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-size: 11px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.equipment-loans-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--surface-raised) 40%, var(--surface));
+}
+
+.equipment-loan-filters {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.equipment-loan-filter {
+  display: inline-flex;
+  min-height: 32px;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 700;
+  transition: background .16s ease, border-color .16s ease, color .16s ease;
+}
+
+.equipment-loan-filter b {
+  display: grid;
+  min-width: 19px;
+  height: 19px;
+  place-items: center;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink-soft);
+  font-size: 8px;
+  font-weight: 800;
+}
+
+.equipment-loan-filter:hover {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.equipment-loan-filter:focus-visible {
+  outline: 2px solid #537c78;
+  outline-offset: 2px;
+}
+
+.equipment-loan-filter.is-active {
+  border-color: color-mix(in srgb, var(--sky) 22%, transparent);
+  background: var(--sky-bg);
+  color: var(--sky);
+}
+
+.equipment-loan-filter.is-active b {
+  background: var(--sky-bg);
+  color: var(--sky);
+}
+
+.equipment-loan-filter--pending.is-active {
+  border-color: color-mix(in srgb, var(--amber) 22%, transparent);
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+
+.equipment-loan-filter--pending.is-active b {
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+
+.equipment-loan-filter--returned.is-active {
+  border-color: color-mix(in srgb, var(--green) 22%, transparent);
+  background: var(--green-bg);
+  color: var(--green);
+}
+
+.equipment-loan-filter--returned.is-active b {
+  background: var(--green-bg);
+  color: var(--green);
+}
+
+.equipment-loan-filter--rejected.is-active {
+  border-color: color-mix(in srgb, var(--rose) 22%, transparent);
+  background: var(--rose-bg);
+  color: var(--rose);
+}
+
+.equipment-loan-filter--rejected.is-active b {
+  background: var(--rose-bg);
+  color: var(--rose);
+}
+
+.equipment-loan-search {
+  display: flex;
+  width: min(250px, 30%);
+  min-width: 190px;
+  height: 34px;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 0 9px;
+  border: 1px solid #b5beb6;
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--muted);
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+
+.equipment-loan-search:focus-within {
+  border-color: #537c78;
+  box-shadow: 0 0 0 3px #537c7824;
+}
+
+.equipment-loan-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 9px var(--font-sans);
+}
+
+.equipment-loan-search input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.equipment-loans-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-soft);
+  border-radius: 13px;
+  scrollbar-color: var(--border) transparent;
+  scrollbar-width: thin;
+}
+
+.equipment-loans-table {
+  width: 100%;
+  min-width: 980px;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+}
+
+.equipment-loans-table th {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--border-soft);
+  background: color-mix(in srgb, var(--surface-raised) 38%, var(--surface));
+  color: var(--muted);
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: .075em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.equipment-loans-table th:first-child,
+.equipment-loans-table td:first-child {
+  padding-left: 15px;
+}
+
+.equipment-loans-table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--ink-soft);
+  font-size: 9px;
+  vertical-align: middle;
+}
+
+.equipment-loans-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.equipment-loans-table tbody tr:not(.tx-attention):hover {
+  background: color-mix(in srgb, var(--surface-raised) 48%, var(--surface));
+}
+
+.equipment-loans-table td small {
+  display: block;
+  max-width: 220px;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 8px;
+  line-height: 1.45;
+  white-space: normal;
+}
+
+.equipment-loans-table td:nth-child(4) {
+  white-space: nowrap;
+}
+
+.equipment-loans-table td:nth-child(5) {
+  min-width: 125px;
+  line-height: 1.5;
+}
+
+.equipment-loans-table .tx-mono {
+  color: var(--ink-soft);
+  font: 9px var(--font-mono);
+  white-space: nowrap;
+}
+
+.equipment-loans-table .tx-actions {
+  gap: 5px;
+}
+
+.equipment-loans-table .btn {
+  min-height: 29px;
+  border-radius: 8px;
+  font-size: 8px;
+}
+
+.equipment-loans-empty {
+  height: 110px;
+  color: var(--muted) !important;
+  font-size: 10px !important;
+  text-align: center;
+}
+
+@media (max-width: 1040px) {
+  .equipment-lending-page .equipment-loan-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 980px) {
+  .equipment-lending-page .equipment-lending-hero {
+    padding: 30px;
+  }
+
+  .equipment-loans-toolbar {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+
+  .equipment-loan-search {
+    width: 100%;
+  }
+}
+
+@media (max-width: 760px) {
+  .equipment-lending-page .equipment-lending-hero {
+    grid-template-columns: minmax(0, 1fr) 170px;
+    min-height: 228px;
+    padding: 25px 22px;
+  }
+
+  .equipment-lending-page .equipment-lending-hero-mark {
+    width: 73px;
+    height: 73px;
+    border-radius: 25px;
+  }
+
+  .equipment-lending-page .equipment-lending-hero-float {
+    right: -11px;
+    bottom: 3px;
+    padding: 8px 10px;
+  }
+}
+
+@media (max-width: 560px) {
+  .equipment-loan-modal-overlay {
+    padding: 10px;
+  }
+
+  .equipment-loan-modal {
+    max-height: 94vh;
+    border-radius: 16px;
+  }
+
+  .equipment-loan-modal-heading {
+    gap: 10px;
+    padding: 17px 15px 14px;
+  }
+
+  .equipment-loan-modal-form {
+    padding: 15px;
+  }
+
+  .equipment-lending-page .equipment-lending-hero {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 24px 20px;
+  }
+
+  .equipment-lending-page .equipment-lending-hero .inbox-hero-art {
+    position: absolute;
+    right: -22px;
+    bottom: -42px;
+    width: 155px;
+    height: 155px;
+    min-height: 0;
+    opacity: .38;
+  }
+
+  .equipment-lending-page .equipment-lending-hero .inbox-hero-description {
+    max-width: 340px;
+  }
+
+  .equipment-lending-page .equipment-loan-metrics {
+    gap: 8px;
+  }
+
+  .equipment-lending-page .equipment-loan-metric {
+    min-height: 96px;
+    gap: 8px;
+    padding: 12px 10px;
+  }
+
+  .equipment-loan-metric-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+  }
+
+  .equipment-lending-page .equipment-loan-metric strong {
+    font-size: 22px;
+  }
+
+  .equipment-loans-heading {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .equipment-loans-count {
+    align-self: flex-start;
+    margin-top: 0;
+  }
+
+  .equipment-loans-heading h2 {
+    font-size: 20px;
+  }
+
+  .equipment-lending-page .equipment-loan-form-panel,
+  .equipment-lending-page > .live-panel {
+    padding: 16px 13px;
+  }
+
+  .equipment-lending-page .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .equipment-loan-filter,
+  .equipment-loan-search,
+  .equipment-lending-page .tx-form .form-field input,
+  .equipment-lending-page .tx-form .form-field select,
+  .equipment-lending-page .tx-form .form-field textarea {
+    transition: none;
+  }
+
+  .equipment-loan-modal {
+    animation: none;
+  }
+}
+
+@keyframes equipment-loan-dialog-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(.99);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}

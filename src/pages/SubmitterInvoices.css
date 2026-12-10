@@ -1,0 +1,726 @@
+/* ───────── Submitter invoices — "Your invoices" section ─────────
+ * Scoped to .submitter-hub--payments so the other submitter workspace pages
+ * (service requests, bookings) keep their styling. Uses the page's own plum
+ * accent (--hub-hero-b) plus shared theme tokens.
+ */
+
+.submitter-hub--payments {
+  --inv-accent: var(--hub-hero-b);
+  --inv-gold: var(--hub-accent);
+  --inv-ease: cubic-bezier(.22, 1, .36, 1);
+  --inv-border: var(--border-soft);
+  --inv-field-border: color-mix(in srgb, var(--ink) 30%, var(--surface));
+  --inv-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent),
+    0 12px 30px -16px color-mix(in srgb, var(--ink) 18%, transparent);
+  --inv-shadow-hover: 0 2px 4px color-mix(in srgb, var(--ink) 5%, transparent),
+    0 22px 44px -20px color-mix(in srgb, var(--ink) 28%, transparent);
+}
+
+@keyframes inv-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes inv-open {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ── Section shell + heading ── */
+.submitter-hub--payments .submitter-hub__records {
+  position: relative;
+  border: 1px solid var(--inv-border);
+  border-radius: 24px;
+  box-shadow: var(--inv-shadow);
+}
+
+.submitter-hub--payments .submitter-hub__records::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(90deg, var(--inv-accent), var(--inv-gold) 60%, color-mix(in srgb, var(--inv-gold) 30%, transparent));
+  content: '';
+}
+
+.submitter-hub--payments .submitter-hub__section-heading {
+  gap: 14px;
+  padding: 24px 26px 20px;
+  border-bottom: 1px solid var(--inv-border);
+  background:
+    radial-gradient(60% 140% at 100% 0%, color-mix(in srgb, var(--inv-gold) 16%, transparent), transparent 60%),
+    radial-gradient(40% 120% at 0% 100%, color-mix(in srgb, var(--inv-accent) 6%, transparent), transparent 60%),
+    var(--surface);
+}
+
+.submitter-hub--payments .submitter-hub__section-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 15px;
+  background: linear-gradient(145deg, var(--inv-accent), color-mix(in srgb, var(--inv-accent) 70%, #000));
+  color: #fff;
+  box-shadow: 0 12px 22px -12px color-mix(in srgb, var(--inv-accent) 85%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / .22);
+}
+
+.submitter-hub--payments .submitter-hub__section-heading h2 {
+  font: 650 22px/1.2 var(--font-serif);
+  letter-spacing: -.025em;
+}
+
+.submitter-hub--payments .submitter-hub__section-heading p {
+  margin-top: 5px;
+  font-size: 13px;
+}
+
+.submitter-hub--payments .submitter-hub__scope {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border: 1px solid color-mix(in srgb, var(--inv-accent) 22%, var(--inv-border));
+  background: color-mix(in srgb, var(--inv-accent) 6%, var(--surface));
+  color: var(--inv-accent);
+  font-size: 10px;
+  letter-spacing: .12em;
+}
+
+.submitter-hub--payments .submitter-hub__scope::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 20%, transparent);
+  content: '';
+}
+
+/* ── Workspace ── */
+.submitter-hub--payments .submitter-invoice-workspace {
+  padding: 22px 24px 24px;
+}
+
+/* alerts */
+.submitter-hub--payments .submitter-invoice-alert,
+.submitter-hub--payments .submitter-invoice-notice {
+  position: relative;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 12px 16px 12px 18px;
+  overflow: hidden;
+  border-radius: 14px;
+  font-size: 13px;
+  animation: inv-rise .35s var(--inv-ease) both;
+}
+
+.submitter-hub--payments .submitter-invoice-alert {
+  border-color: color-mix(in srgb, var(--rose) 30%, var(--inv-border));
+  background: color-mix(in srgb, var(--rose-bg) 80%, var(--surface));
+  color: var(--rose);
+}
+
+.submitter-hub--payments .submitter-invoice-notice {
+  border-color: color-mix(in srgb, var(--green) 30%, var(--inv-border));
+  background: color-mix(in srgb, var(--green-bg) 80%, var(--surface));
+  color: var(--green);
+}
+
+.submitter-hub--payments .submitter-invoice-alert::before,
+.submitter-hub--payments .submitter-invoice-notice::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: currentColor;
+  content: '';
+}
+
+.submitter-hub--payments .submitter-invoice-alert button {
+  padding: 5px 11px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 11px;
+  text-decoration: none;
+}
+
+/* ── Controls: search + status filter ── */
+.submitter-hub--payments .submitter-invoice-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--inv-border);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--surface-raised) 55%, var(--surface));
+}
+
+.submitter-hub--payments .submitter-invoice-search {
+  display: flex;
+  flex: 1 1 260px;
+  min-height: 46px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px 0 14px;
+  border: 1.5px solid var(--inv-field-border);
+  border-radius: 13px;
+  background: var(--surface);
+  color: var(--muted);
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+
+.submitter-hub--payments .submitter-invoice-search:hover {
+  border-color: color-mix(in srgb, var(--inv-accent) 55%, var(--inv-field-border));
+}
+
+.submitter-hub--payments .submitter-invoice-search:focus-within {
+  border-color: var(--inv-accent);
+  color: var(--inv-accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--inv-accent) 14%, transparent);
+}
+
+.submitter-hub--payments .submitter-invoice-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 500 13px var(--font-sans);
+}
+
+.submitter-hub--payments .submitter-invoice-search button {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface-raised) 80%, var(--surface));
+}
+
+.submitter-hub--payments .submitter-invoice-search button:hover {
+  color: var(--inv-accent);
+}
+
+.submitter-hub--payments .submitter-invoice-filter {
+  gap: 6px;
+  color: var(--ink-soft);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.submitter-hub--payments .submitter-invoice-filter__trigger {
+  min-width: 200px;
+  height: 46px;
+  padding: 0 14px;
+  border: 1.5px solid var(--inv-field-border);
+  border-radius: 13px;
+  font: 600 13px var(--font-sans);
+  letter-spacing: 0;
+  text-transform: none;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+
+.submitter-hub--payments .submitter-invoice-filter__trigger:hover {
+  border-color: color-mix(in srgb, var(--inv-accent) 55%, var(--inv-field-border));
+}
+
+.submitter-hub--payments .submitter-invoice-filter__trigger:focus,
+.submitter-hub--payments .submitter-invoice-filter__trigger[data-state='open'] {
+  border-color: var(--inv-accent);
+  outline: none;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--inv-accent) 14%, transparent);
+}
+
+.submitter-invoice-select-content [data-radix-collection-item] {
+  font-size: 12px;
+}
+
+.submitter-hub--payments .submitter-invoice-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 0 12px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.submitter-hub--payments .submitter-invoice-count::before {
+  width: 18px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--inv-accent);
+  content: '';
+}
+
+/* ── Empty state ── */
+.submitter-hub--payments .submitter-invoice-state {
+  min-height: 240px;
+  gap: 10px;
+  border: 1.5px dashed color-mix(in srgb, var(--inv-accent) 22%, var(--border));
+  border-radius: 18px;
+  background: radial-gradient(60% 80% at 50% 0%, color-mix(in srgb, var(--inv-gold) 14%, transparent), transparent 70%);
+}
+
+.submitter-hub--payments .submitter-invoice-state__icon {
+  width: 60px;
+  height: 60px;
+  margin-bottom: 4px;
+  border-radius: 19px;
+  background: linear-gradient(145deg, var(--inv-accent), color-mix(in srgb, var(--inv-accent) 70%, #000));
+  color: #fff;
+  box-shadow: 0 14px 26px -12px color-mix(in srgb, var(--inv-accent) 80%, transparent),
+    0 0 0 8px color-mix(in srgb, var(--inv-accent) 8%, transparent);
+}
+
+.submitter-hub--payments .submitter-invoice-state h3 {
+  font: 650 20px/1.3 var(--font-serif);
+  letter-spacing: -.02em;
+}
+
+.submitter-hub--payments .submitter-invoice-state p {
+  max-width: 340px;
+  font-size: 13px;
+}
+
+/* ── Invoice cards ── */
+.submitter-hub--payments .submitter-invoice-list {
+  gap: 14px;
+}
+
+.submitter-hub--payments .submitter-invoice-card {
+  --status: var(--inv-accent);
+  --status-bg: color-mix(in srgb, var(--inv-accent) 8%, var(--surface));
+  position: relative;
+  padding: 20px 22px 18px 26px;
+  border: 1px solid var(--inv-border);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent);
+  animation: inv-rise .45s var(--inv-ease) both;
+  transition: transform .25s var(--inv-ease), border-color .2s ease, box-shadow .25s var(--inv-ease);
+}
+
+.submitter-hub--payments .submitter-invoice-card:nth-child(2) { animation-delay: .05s; }
+.submitter-hub--payments .submitter-invoice-card:nth-child(3) { animation-delay: .1s; }
+.submitter-hub--payments .submitter-invoice-card:nth-child(4) { animation-delay: .15s; }
+.submitter-hub--payments .submitter-invoice-card:nth-child(n + 5) { animation-delay: .2s; }
+
+.submitter-hub--payments .submitter-invoice-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--status) 30%, var(--inv-border));
+  box-shadow: var(--inv-shadow-hover);
+}
+
+/* status-coloured edge */
+.submitter-hub--payments .submitter-invoice-card::before {
+  position: absolute;
+  inset: 18px auto 18px 0;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: var(--status);
+  content: '';
+}
+
+/* status tones (set per card via :has on its status pill) */
+.submitter-hub--payments .submitter-invoice-card:has(.submitter-invoice-status--waiting-for-proof) {
+  --status: var(--amber);
+  --status-bg: var(--amber-bg);
+}
+
+.submitter-hub--payments .submitter-invoice-card:has(.submitter-invoice-status--waiting-for-check) {
+  --status: var(--blue);
+  --status-bg: var(--blue-bg);
+}
+
+.submitter-hub--payments .submitter-invoice-card:has(.submitter-invoice-status--paid),
+.submitter-hub--payments .submitter-invoice-card:has(.submitter-invoice-status--receipted) {
+  --status: var(--green);
+  --status-bg: var(--green-bg);
+}
+
+.submitter-hub--payments .submitter-invoice-card__main {
+  align-items: center;
+  gap: 20px;
+}
+
+.submitter-hub--payments .submitter-invoice-card__reference {
+  gap: 10px;
+}
+
+.submitter-hub--payments .submitter-invoice-card__reference > span:first-child {
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--inv-accent) 8%, var(--surface));
+  color: var(--inv-accent);
+  font: 700 12px var(--font-mono);
+  letter-spacing: .02em;
+}
+
+.submitter-hub--payments .submitter-invoice-status {
+  gap: 7px;
+  padding: 5px 11px;
+  border: 1px solid color-mix(in srgb, var(--status) 26%, transparent);
+  background: var(--status-bg);
+  color: var(--status);
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.submitter-hub--payments .submitter-invoice-status > span {
+  width: 7px;
+  height: 7px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 22%, transparent);
+}
+
+.submitter-hub--payments .submitter-invoice-card h3 {
+  margin: 10px 0 6px;
+  font: 650 17px/1.35 var(--font-serif);
+  letter-spacing: -.015em;
+}
+
+.submitter-hub--payments .submitter-invoice-card__identity p {
+  font-size: 12px;
+}
+
+/* amount tile */
+.submitter-hub--payments .submitter-invoice-card__amount {
+  gap: 6px;
+  min-width: 170px;
+  padding: 14px 18px;
+  border: 1px solid color-mix(in srgb, var(--status) 22%, var(--inv-border));
+  border-radius: 16px;
+  background: linear-gradient(150deg, var(--status-bg), var(--surface));
+}
+
+.submitter-hub--payments .submitter-invoice-card__amount span {
+  color: var(--status);
+  font-size: 10px;
+  letter-spacing: .14em;
+}
+
+.submitter-hub--payments .submitter-invoice-card__amount strong {
+  font: 700 22px/1.1 var(--font-serif);
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* actions */
+.submitter-hub--payments .submitter-invoice-card__actions {
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--border);
+}
+
+.submitter-hub--payments .submitter-invoice-button {
+  min-height: 40px;
+  gap: 7px;
+  padding: 0 15px;
+  border: 1.5px solid var(--border);
+  border-radius: 11px;
+  font-size: 12px;
+  font-weight: 700;
+  transition: transform .2s var(--inv-ease), box-shadow .2s ease, background-color .18s ease,
+    border-color .18s ease, color .18s ease;
+}
+
+.submitter-hub--payments .submitter-invoice-button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--inv-accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--inv-accent) 6%, var(--surface));
+  color: var(--inv-accent);
+}
+
+.submitter-hub--payments .submitter-invoice-button--quiet {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--surface-raised) 80%, var(--surface));
+}
+
+.submitter-hub--payments .submitter-invoice-button--quiet[aria-expanded='true'] {
+  border-color: color-mix(in srgb, var(--inv-accent) 35%, var(--border));
+  background: color-mix(in srgb, var(--inv-accent) 8%, var(--surface));
+  color: var(--inv-accent);
+}
+
+.submitter-hub--payments .submitter-invoice-button--primary {
+  margin-left: auto;
+  border-color: transparent;
+  background: linear-gradient(145deg, var(--inv-accent), color-mix(in srgb, var(--inv-accent) 75%, #000));
+  color: #fff;
+  box-shadow: 0 10px 20px -12px color-mix(in srgb, var(--inv-accent) 85%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / .18);
+}
+
+.submitter-hub--payments .submitter-invoice-button--primary:hover:not(:disabled) {
+  border-color: transparent;
+  background: linear-gradient(145deg, var(--inv-accent), color-mix(in srgb, var(--inv-accent) 75%, #000));
+  color: #fff;
+  box-shadow: 0 16px 26px -14px color-mix(in srgb, var(--inv-accent) 90%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / .18);
+}
+
+.submitter-hub--payments .submitter-invoice-button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--inv-accent) 25%, transparent);
+}
+
+/* ── Expanded details ── */
+.submitter-hub--payments .submitter-invoice-details {
+  margin-top: 16px;
+  padding: 18px;
+  border: 1px solid var(--inv-border);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface-raised) 50%, var(--surface));
+  animation: inv-open .3s var(--inv-ease) both;
+}
+
+.submitter-hub--payments .submitter-invoice-details dl {
+  gap: 10px;
+}
+
+.submitter-hub--payments .submitter-invoice-details dl > div {
+  gap: 5px;
+  padding: 12px 14px;
+  border: 1px solid var(--inv-border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.submitter-hub--payments .submitter-invoice-details dl > div.submitter-invoice-details__wide {
+  border-left: 3px solid var(--amber);
+  background: color-mix(in srgb, var(--amber-bg) 60%, var(--surface));
+}
+
+.submitter-hub--payments .submitter-invoice-details dt {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.submitter-hub--payments .submitter-invoice-details dd {
+  font-size: 13px;
+}
+
+.submitter-hub--payments .submitter-invoice-details dd small {
+  font-size: 11px;
+}
+
+.submitter-hub--payments .submitter-invoice-details__actions {
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border);
+}
+
+.submitter-hub--payments .submitter-invoice-details__error,
+.submitter-hub--payments .submitter-proof-form__error {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--rose-bg) 75%, var(--surface));
+  color: var(--rose);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ── Payment proof form ── */
+.submitter-hub--payments .submitter-proof-form {
+  position: relative;
+  margin-top: 16px;
+  padding: 20px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--inv-accent) 26%, var(--inv-border));
+  border-radius: 18px;
+  background:
+    radial-gradient(70% 120% at 100% 0%, color-mix(in srgb, var(--inv-gold) 14%, transparent), transparent 60%),
+    var(--surface);
+  animation: inv-open .3s var(--inv-ease) both;
+}
+
+.submitter-hub--payments .submitter-proof-form::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(90deg, var(--inv-accent), var(--inv-gold));
+  content: '';
+}
+
+.submitter-hub--payments .submitter-proof-form__heading {
+  margin-bottom: 16px;
+}
+
+.submitter-hub--payments .submitter-proof-form__heading .submitter-hub__eyebrow {
+  font-size: 10px;
+  letter-spacing: .14em;
+}
+
+.submitter-hub--payments .submitter-proof-form__heading h4 {
+  margin-top: 6px;
+  font: 650 17px/1.3 var(--font-serif);
+}
+
+.submitter-hub--payments .submitter-proof-form__heading > span {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--inv-accent) 9%, var(--surface));
+  font-size: 12px;
+}
+
+.submitter-hub--payments .submitter-proof-form__fields {
+  gap: 14px;
+}
+
+.submitter-hub--payments .submitter-proof-form__fields label,
+.submitter-hub--payments .submitter-proof-form__date {
+  gap: 7px;
+  font-size: 11px;
+}
+
+.submitter-hub--payments .submitter-proof-form__fields input:not([type='file']),
+.submitter-hub--payments .submitter-proof-form__date .submission-date-picker__trigger {
+  min-height: 44px;
+  padding: 10px 13px;
+  border: 1.5px solid var(--inv-field-border);
+  border-radius: 12px;
+  font-size: 13px;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+
+.submitter-hub--payments .submitter-proof-form__fields input:not([type='file']):hover {
+  border-color: color-mix(in srgb, var(--inv-accent) 55%, var(--inv-field-border));
+}
+
+.submitter-hub--payments .submitter-proof-form__fields input:not([type='file']):focus {
+  border-color: var(--inv-accent);
+  outline: none;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--inv-accent) 14%, transparent);
+}
+
+.submitter-hub--payments .submitter-proof-form__fields input[type='file'] {
+  min-height: 52px;
+  padding: 10px;
+  border: 1.5px dashed color-mix(in srgb, var(--inv-accent) 40%, var(--inv-field-border));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--inv-accent) 4%, var(--surface));
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.submitter-hub--payments .submitter-proof-form__fields input[type='file']::file-selector-button {
+  margin-right: 12px;
+  padding: 7px 13px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--inv-accent);
+  color: #fff;
+  font: 700 11px var(--font-sans);
+  cursor: pointer;
+}
+
+.submitter-hub--payments .submitter-proof-form__fields .submitter-proof-form__file small {
+  font-size: 11px;
+}
+
+.submitter-hub--payments .submitter-proof-form__actions {
+  gap: 8px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--border);
+}
+
+.submitter-hub--payments .submitter-proof-form__actions .submitter-invoice-button--primary {
+  margin-left: 0;
+}
+
+/* ── Pagination ── */
+.submitter-hub--payments .submitter-invoice-pagination {
+  margin-top: 18px;
+  padding-top: 16px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.submitter-hub--payments .submitter-invoice-pagination > div {
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--inv-border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-raised) 70%, var(--surface));
+}
+
+.submitter-hub--payments .submitter-invoice-pagination button {
+  min-height: 34px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent);
+  transition: color .15s ease, transform .15s var(--inv-ease);
+}
+
+.submitter-hub--payments .submitter-invoice-pagination button:hover:not(:disabled) {
+  color: var(--inv-accent);
+  transform: translateY(-1px);
+}
+
+.submitter-hub--payments .submitter-invoice-pagination button:disabled {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* ── Responsive / motion ── */
+@media (max-width: 720px) {
+  .submitter-hub--payments .submitter-hub__section-heading {
+    flex-wrap: wrap;
+    padding: 20px 18px 18px;
+  }
+
+  .submitter-hub--payments .submitter-hub__scope {
+    margin-left: 62px;
+  }
+
+  .submitter-hub--payments .submitter-invoice-workspace {
+    padding: 16px;
+  }
+
+  .submitter-hub--payments .submitter-invoice-filter,
+  .submitter-hub--payments .submitter-invoice-filter__trigger {
+    width: 100%;
+  }
+
+  .submitter-hub--payments .submitter-invoice-card {
+    padding: 18px 16px 16px 20px;
+  }
+
+  .submitter-hub--payments .submitter-invoice-card__main {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .submitter-hub--payments .submitter-invoice-card__amount {
+    text-align: left;
+  }
+
+  .submitter-hub--payments .submitter-invoice-button--primary {
+    margin-left: 0;
+  }
+
+  .submitter-hub--payments .submitter-invoice-card__actions .submitter-invoice-button {
+    flex: 1 1 auto;
+  }
+
+  .submitter-hub--payments .submitter-invoice-details dl,
+  .submitter-hub--payments .submitter-proof-form__fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .submitter-hub--payments .submitter-hub__records *,
+  .submitter-hub--payments .submitter-hub__records *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}

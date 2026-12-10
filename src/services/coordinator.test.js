@@ -8,7 +8,7 @@
  * rule. The component tests for these screens remain unrunnable under jsdom.
  */
 import { describe, expect, it } from 'vitest';
-import { coordinatorApi } from './coordinator';
+import { coordinatorApi, reviewPanelSchema, reviewerDecisionSchema } from './coordinator';
 import { ApiError } from './api-client';
 
 const token = 'test-token';
@@ -38,6 +38,41 @@ describe('coordinator briefs', () => {
 
   it('404s on an unknown brief', async () => {
     await expect(coordinatorApi.brief(token, 'IH-00000')).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it('normalises backend-uppercase review modes and statuses', () => {
+    const panel = reviewPanelSchema.parse({
+      mode: 'PARALLEL',
+      requiredReviews: 1,
+      completedReviews: 1,
+      dueDate: null,
+      assignments: [
+        {
+          reviewerId: 'rev-1',
+          reviewerName: 'Dr. Miriam Nsubuga',
+          mode: 'PARALLEL',
+          step: 1,
+          of: 1,
+          decisionStatus: 'SUBMITTED',
+          assignedAt: '2026-10-17',
+          dueDate: null,
+        },
+      ],
+    });
+    expect(panel.mode).toBe('parallel');
+    expect(panel.assignments[0].mode).toBe('parallel');
+    expect(panel.assignments[0].decisionStatus).toBe('submitted');
+
+    const decision = reviewerDecisionSchema.parse({
+      reviewerId: 'rev-1',
+      reviewerName: 'Dr. Miriam Nsubuga',
+      step: 1,
+      of: 1,
+      decisionStatus: 'PENDING',
+      comment: null,
+      decidedAt: null,
+    });
+    expect(decision.decisionStatus).toBe('pending');
   });
 });
 

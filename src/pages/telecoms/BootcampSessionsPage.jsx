@@ -4,6 +4,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  GraduationCap,
   LoaderCircle,
   MapPin,
   Plus,
@@ -12,6 +13,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { formatUgx, todayIso } from '@/lib/telecoms';
 import { formatDate } from '@/lib/presentation';
 import {
@@ -20,6 +22,9 @@ import {
   useSaveBootcampAttendance,
   useTelecomsBootcamps,
 } from '@/hooks/useTelecoms';
+import { useTrainingDepartments } from '@/hooks/useTraining';
+import { useRules } from '@/hooks/useRules';
+import { allMustAcceptAccepted, computeAcceptedRulesVersion, RulesAcceptance } from '@/components/RulesAcceptance';
 import { ErrorBanner, Loading, PageHeading, PaymentStatus } from './shared';
 import { useUnauthorizedRedirect } from './helpers';
 
@@ -52,6 +57,9 @@ export function BootcampSessionsPage({ token, onUnauthorized }) {
   const [showEnroll, setShowEnroll] = useState(false);
   const [attendanceState, setAttendanceState] = useState({});
   const [notice, setNotice] = useState('');
+  const [acceptedRuleIds, setAcceptedRuleIds] = useState([]);
+  const rulesQuery = useRules(token);
+  const departmentsQuery = useTrainingDepartments(token);
 
   useUnauthorizedRedirect(
     onUnauthorized,
@@ -64,6 +72,13 @@ export function BootcampSessionsPage({ token, onUnauthorized }) {
   const sessions = bootcampsQuery.data ?? [];
   const activeSessionId = selectedSessionId || sessions[0]?.id;
   const currentSession = sessions.find((s) => s.id === activeSessionId);
+  const telecomsDepartmentId = (departmentsQuery.data ?? []).find((department) => /telecom/i.test(department.name))?.id ?? null;
+  const applicableRules = (rulesQuery.data ?? []).filter((rule) => (
+    rule.published
+    && (rule.scope === 'GENERAL' || (rule.scope === 'SECTOR' && rule.scopeId === telecomsDepartmentId))
+  ));
+  const requiredRules = applicableRules.filter((rule) => rule.mustAccept);
+  const rulesAccepted = requiredRules.length === 0 || allMustAcceptAccepted(requiredRules, acceptedRuleIds);
 
   // Initialize attendance map when session changes
   const currentAttendance = currentSession?.attendance ?? [];
@@ -115,119 +130,61 @@ export function BootcampSessionsPage({ token, onUnauthorized }) {
   const onSubmitEnroll = async (e) => {
     e.preventDefault();
     if (!currentSession) return;
+    if (rulesQuery.isError) {
+      setNotice('Could not load the department rules. Try again before registering.');
+      return;
+    }
+    if (!rulesAccepted) {
+      setNotice('Accept the required department rules before registering.');
+      return;
+    }
     try {
+      const acceptedRulesVersion = await computeAcceptedRulesVersion(requiredRules);
       await enrollParticipant.mutateAsync({
         sessionId: currentSession.id,
         participant: enrollForm,
+        acceptedRulesVersion,
       });
       setNotice(`Participant ${enrollForm.name} registered.`);
       setShowEnroll(false);
       setEnrollForm(EMPTY_ENROLL_FORM);
+      setAcceptedRuleIds([]);
     } catch {
       // Error handled
     }
   };
 
   return (
-    <div className="live-page page-enter telecoms-bootcamps-page">
-      <PageHeading
-        eyebrow="TELECOMS · WORKFLOW 6.4"
-        title="Telecoms Bootcamps & Training"
-        intro="Technical skilling sessions in IoT prototyping, wireless transmission, antenna tuning and soldering."
-      >
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={() => setShowCreateSession((prev) => !prev)}
+    <DialogPrimitive.Root
+      open={showCreateSession}
+      onOpenChange={(open) => {
+        if (!open && createSession.isPending) return;
+        setShowCreateSession(open);
+      }}
+    >
+      <div className="live-page page-enter telecoms-bootcamps-page">
+        <PageHeading
+          eyebrow="TELECOMS · WORKFLOW 6.4"
+          title="Telecoms Bootcamps & Training"
+          intro="Technical skilling sessions in IoT prototyping, wireless transmission, antenna tuning and soldering."
         >
-          <Plus size={15} />Create New Session
-        </button>
-      </PageHeading>
+          <DialogPrimitive.Trigger asChild>
+            <button type="button" className="btn btn-primary">
+              <Plus size={15} />Create New Session
+            </button>
+          </DialogPrimitive.Trigger>
+        </PageHeading>
 
-      <ErrorBanner
-        error={
-          bootcampsQuery.error ||
-          createSession.error ||
-          enrollParticipant.error ||
-          saveAttendance.error
-        }
-        fallback="Could not complete bootcamp action."
-      />
+        <ErrorBanner
+          error={
+            bootcampsQuery.error ||
+            enrollParticipant.error ||
+            saveAttendance.error
+          }
+          fallback="Could not complete bootcamp action."
+        />
 
-      {notice && <p className="tx-success">{notice}</p>}
-
-      {showCreateSession && (
-        <section className="live-panel telecoms-bootcamps-page__create-panel" style={{ marginBottom: 16 }}>
-          <h2 className="tx-panel-title">Publish Bootcamp Session (MM7 / TL8)</h2>
-          <form className="tx-form" onSubmit={onSubmitCreateSession}>
-            <div className="form-field">
-              <label htmlFor="bc-topic">Session Topic *</label>
-              <input
-                id="bc-topic"
-                type="text"
-                required
-                placeholder="e.g. 5G IoT Embedded Systems Hands-On Bootcamp"
-                value={sessionForm.topic}
-                onChange={(e) => setSessionForm({ ...sessionForm, topic: e.target.value })}
-              />
-            </div>
-            <div className="tx-quote-row">
-              <div className="form-field">
-                <label htmlFor="bc-inst">Instructor *</label>
-                <input
-                  id="bc-inst"
-                  type="text"
-                  required
-                  value={sessionForm.instructor}
-                  onChange={(e) => setSessionForm({ ...sessionForm, instructor: e.target.value })}
-                />
-              </div>
-              <div className="form-field">
-                <label htmlFor="bc-date">Date *</label>
-                <input
-                  id="bc-date"
-                  type="date"
-                  required
-                  min={todayIso()}
-                  value={sessionForm.date}
-                  onChange={(e) => setSessionForm({ ...sessionForm, date: e.target.value })}
-                />
-              </div>
-            </div>
-            <div className="tx-quote-row">
-              <div className="form-field">
-                <label htmlFor="bc-cap">Capacity (Seats) *</label>
-                <input
-                  id="bc-cap"
-                  type="number"
-                  min="5"
-                  max="50"
-                  required
-                  value={sessionForm.capacity}
-                  onChange={(e) => setSessionForm({ ...sessionForm, capacity: Number(e.target.value) })}
-                />
-              </div>
-              <div className="form-field">
-                <label htmlFor="bc-fee">Fee (UGX)</label>
-                <input
-                  id="bc-fee"
-                  type="number"
-                  step="5000"
-                  value={sessionForm.fee}
-                  onChange={(e) => setSessionForm({ ...sessionForm, fee: Number(e.target.value) })}
-                />
-              </div>
-            </div>
-            <div className="tx-actions">
-              <button className="btn btn-primary" type="submit" disabled={createSession.isPending}>
-                {createSession.isPending ? <LoaderCircle className="spin" size={14} /> : <Check size={14} />}
-                Publish Session
-              </button>
-              <button type="button" className="btn" onClick={() => setShowCreateSession(false)}>Cancel</button>
-            </div>
-          </form>
-        </section>
-      )}
+        {notice && <p className="tx-success">{notice}</p>}
 
       {bootcampsQuery.isLoading ? (
         <Loading label="Loading bootcamp sessions…" variant="split" />
@@ -244,7 +201,7 @@ export function BootcampSessionsPage({ token, onUnauthorized }) {
                   key={sess.id}
                   type="button"
                   className={`queue-row ${sess.id === activeSessionId ? 'active' : ''}`}
-                  onClick={() => { setSelectedSessionId(sess.id); setNotice(''); }}
+                  onClick={() => { setSelectedSessionId(sess.id); setNotice(''); setShowEnroll(false); setAcceptedRuleIds([]); }}
                 >
                   <div className="queue-row-header">
                     <span className="queue-code-badge">{sess.id}</span>
@@ -299,7 +256,7 @@ export function BootcampSessionsPage({ token, onUnauthorized }) {
                     type="button"
                     className="btn btn-primary btn-sm"
                     disabled={currentSession.enrolled.length >= currentSession.capacity}
-                    onClick={() => setShowEnroll((prev) => !prev)}
+                    onClick={() => { setShowEnroll((prev) => !prev); setAcceptedRuleIds([]); setNotice(''); }}
                   >
                     <UserPlus size={14} />Register Participant
                   </button>
@@ -384,11 +341,19 @@ export function BootcampSessionsPage({ token, onUnauthorized }) {
                         />
                       </div>
                     </div>
+                    {(rulesQuery.isLoading || rulesQuery.isError || applicableRules.length > 0) && (
+                      <div className="form-field">
+                        <span className="tx-label">Department rules</span>
+                        {rulesQuery.isLoading && <p className="field-note">Loading rules…</p>}
+                        {rulesQuery.isError && <p className="tx-field-error" role="alert">Could not load the department rules. Try again before registering.</p>}
+                        {rulesQuery.isSuccess && <RulesAcceptance rules={applicableRules} value={acceptedRuleIds} onChange={setAcceptedRuleIds} />}
+                      </div>
+                    )}
                     <div className="tx-actions">
-                      <button type="submit" className="btn btn-primary btn-sm" disabled={enrollParticipant.isPending}>
+                      <button type="submit" className="btn btn-primary btn-sm" disabled={enrollParticipant.isPending || rulesQuery.isLoading || rulesQuery.isError || !rulesAccepted}>
                         Confirm Enrollment
                       </button>
-                      <button type="button" className="btn btn-sm" onClick={() => setShowEnroll(false)}>Cancel</button>
+                      <button type="button" className="btn btn-sm" onClick={() => { setShowEnroll(false); setAcceptedRuleIds([]); }}>Cancel</button>
                     </div>
                   </form>
                 </div>
@@ -464,6 +429,160 @@ export function BootcampSessionsPage({ token, onUnauthorized }) {
           )}
         </div>
       )}
-    </div>
+      </div>
+
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="telecoms-bootcamp-create-dialog__overlay" />
+        <DialogPrimitive.Content
+          className="telecoms-bootcamp-create-dialog"
+          aria-modal="true"
+        >
+          <header className="telecoms-bootcamp-create-dialog__header">
+            <span className="telecoms-bootcamp-create-dialog__icon" aria-hidden="true">
+              <GraduationCap size={20} />
+            </span>
+            <div className="telecoms-bootcamp-create-dialog__heading">
+              <p className="telecoms-bootcamp-create-dialog__eyebrow">TELECOMS · TRAINING SETUP</p>
+              <DialogPrimitive.Title className="telecoms-bootcamp-create-dialog__title">
+                Create a training session
+              </DialogPrimitive.Title>
+              <DialogPrimitive.Description className="telecoms-bootcamp-create-dialog__description">
+                Set the session topic, schedule and capacity before publishing it to the Telecoms training list.
+              </DialogPrimitive.Description>
+            </div>
+            <DialogPrimitive.Close
+              type="button"
+              className="telecoms-bootcamp-create-dialog__close"
+              aria-label="Close create session window"
+              disabled={createSession.isPending}
+            >
+              <X size={18} />
+            </DialogPrimitive.Close>
+          </header>
+
+          <div className="telecoms-bootcamp-create-dialog__body">
+            <ErrorBanner error={createSession.error} fallback="Could not publish bootcamp session." />
+            <form className="telecoms-bootcamp-create-dialog__form" onSubmit={onSubmitCreateSession}>
+              <div className="telecoms-bootcamp-create-dialog__section-heading">
+                <div>
+                  <h3>Session details</h3>
+                  <p>Fields marked with * are required.</p>
+                </div>
+                <span>MM7 / TL8</span>
+              </div>
+
+              <div className="form-field telecoms-bootcamp-create-dialog__topic">
+                <label htmlFor="bc-topic">Session topic *</label>
+                <input
+                  id="bc-topic"
+                  type="text"
+                  required
+                  placeholder="e.g. 5G IoT Embedded Systems Hands-On Bootcamp"
+                  value={sessionForm.topic}
+                  onChange={(e) => setSessionForm({ ...sessionForm, topic: e.target.value })}
+                />
+              </div>
+
+              <div className="telecoms-bootcamp-create-dialog__grid">
+                <div className="form-field">
+                  <label htmlFor="bc-inst">Instructor *</label>
+                  <input
+                    id="bc-inst"
+                    type="text"
+                    required
+                    value={sessionForm.instructor}
+                    onChange={(e) => setSessionForm({ ...sessionForm, instructor: e.target.value })}
+                  />
+                </div>
+                <div className="form-field">
+                  <label htmlFor="bc-date">Date *</label>
+                  <input
+                    id="bc-date"
+                    type="date"
+                    required
+                    min={todayIso()}
+                    value={sessionForm.date}
+                    onChange={(e) => setSessionForm({ ...sessionForm, date: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="telecoms-bootcamp-create-dialog__schedule-grid">
+                <div className="form-field">
+                  <label htmlFor="bc-start">Start time *</label>
+                  <input
+                    id="bc-start"
+                    type="time"
+                    required
+                    value={sessionForm.start}
+                    onChange={(e) => setSessionForm({ ...sessionForm, start: e.target.value })}
+                  />
+                </div>
+                <div className="form-field">
+                  <label htmlFor="bc-end">End time *</label>
+                  <input
+                    id="bc-end"
+                    type="time"
+                    required
+                    value={sessionForm.end}
+                    onChange={(e) => setSessionForm({ ...sessionForm, end: e.target.value })}
+                  />
+                </div>
+                <div className="form-field">
+                  <label htmlFor="bc-cap">Capacity (seats) *</label>
+                  <input
+                    id="bc-cap"
+                    type="number"
+                    min="5"
+                    max="50"
+                    required
+                    value={sessionForm.capacity}
+                    onChange={(e) => setSessionForm({ ...sessionForm, capacity: Number(e.target.value) })}
+                  />
+                </div>
+              </div>
+
+              <div className="telecoms-bootcamp-create-dialog__bottom-grid">
+                <div className="form-field">
+                  <label htmlFor="bc-fee">Registration fee (UGX)</label>
+                  <input
+                    id="bc-fee"
+                    type="number"
+                    min="0"
+                    step="5000"
+                    value={sessionForm.fee}
+                    onChange={(e) => setSessionForm({ ...sessionForm, fee: Number(e.target.value) })}
+                  />
+                </div>
+                <div className="telecoms-bootcamp-create-dialog__venue">
+                  <MapPin size={16} aria-hidden="true" />
+                  <span>
+                    <b>Training venue</b>
+                    <small>Telecoms & Embedded Systems Lab · TL8</small>
+                  </span>
+                </div>
+              </div>
+
+              <footer className="telecoms-bootcamp-create-dialog__footer">
+                <span>Review the schedule before publishing.</span>
+                <div className="telecoms-bootcamp-create-dialog__actions">
+                  <DialogPrimitive.Close asChild>
+                    <button type="button" className="btn btn-outline" disabled={createSession.isPending}>
+                      Cancel
+                    </button>
+                  </DialogPrimitive.Close>
+                  <button className="btn btn-primary" type="submit" disabled={createSession.isPending}>
+                    {createSession.isPending
+                      ? <LoaderCircle className="spin" size={15} />
+                      : <Check size={15} />}
+                    Publish session
+                  </button>
+                </div>
+              </footer>
+            </form>
+          </div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }

@@ -59,11 +59,6 @@ export const partnersApi = {
     return z.array(partnerSchema).parse(data);
   },
 
-  async getPartner(id, token, signal) {
-    const data = await request(`/operations/partners/${id}`, { token, signal });
-    return partnerSchema.parse(data);
-  },
-
   async updatePartner(id, body, token, signal) {
     const data = await request(`/operations/partners/${id}`, {
       method: 'PATCH',
@@ -72,6 +67,14 @@ export const partnersApi = {
       signal,
     });
     return partnerSchema.parse(data);
+  },
+
+  async deletePartner(id, token, signal) {
+    await request(`/operations/partners/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      token,
+      signal,
+    });
   },
 
   async renewMOU(id, body, token, signal) {

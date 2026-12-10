@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
 import {
   ArrowLeft,
   ArrowRight,
@@ -9,6 +10,7 @@ import {
   Clock3,
   FileText,
   FolderOpen,
+  HandHelping,
   Lightbulb,
   LoaderCircle,
   Eye,
@@ -25,6 +27,7 @@ import { useRules } from '@/hooks/useRules';
 import { allMustAcceptAccepted, computeAcceptedRulesVersion, RulesAcceptance } from '@/components/RulesAcceptance';
 import { SubmissionDatePicker } from '@/components/SubmissionDatePicker';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
+import './NewSubmissionPage.css';
 
 const STEPS = ['Type', 'Details', 'Documents', 'Department rules', 'Check & submit'];
 const REGISTRATION_FLOW = [
@@ -128,14 +131,14 @@ export function NewSubmissionPage({
   const [documentFiles, setDocumentFiles] = useState({});
   const [previewFile, setPreviewFile] = useState(null);
   const [acceptedRuleIds, setAcceptedRuleIds] = useState([]);
+  const [journeyAcknowledged, setJourneyAcknowledged] = useState(false);
   const [attemptedAdvance, setAttemptedAdvance] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   // Resuming a draft (PUT /submissions/{id}): draftId starts from the route
   // once an existing draft has been saved under this session, subsequent
-  // saves PUT instead of POST. existingDocuments holds what GET
-  // /me/submissions/{id} already reports stored, since a <input type="file">
-  // can never be refilled with a file the browser didn't just pick.
+  // saves PUT instead of POST. Saved documents are retained for requirement
+  // checks because a file input cannot be refilled by the browser.
   const [draftId, setDraftId] = useState(editingId ?? null);
   const [loadingDraft, setLoadingDraft] = useState(Boolean(editingId));
   const [existingDocuments, setExistingDocuments] = useState([]);
@@ -165,9 +168,9 @@ export function NewSubmissionPage({
     if (!editingId) return undefined;
     const controller = new AbortController();
     setLoadingDraft(true);
-    (isSubmitter ? backendApi.submitterSubmissionDetail(token, editingId, controller.signal) : backendApi.caseFile(token, editingId, controller.signal))
-      .then((caseFile) => {
-        const draft = caseFile.submission;
+    (isSubmitter ? backendApi.submitterDraftDetail(token, editingId, controller.signal) : backendApi.caseFile(token, editingId, controller.signal))
+      .then((details) => {
+        const draft = isSubmitter ? details : details.submission;
         setCategory(draft.category);
         setTitle(draft.title ?? '');
         setPurpose(draft.purpose ?? '');
@@ -188,7 +191,7 @@ export function NewSubmissionPage({
         if (draft.acceptedRulesVersion) {
           setAcceptedRuleIds(generalRules.filter((rule) => rule.mustAccept).map((rule) => rule.id));
         }
-        setExistingDocuments(caseFile.documents ?? []);
+        setExistingDocuments(details.documents ?? []);
       })
       .catch((reason) => {
         if (reason instanceof ApiError && reason.status === 401) onUnauthorized();
@@ -323,7 +326,7 @@ export function NewSubmissionPage({
   }
 
   async function submit() {
-    if (!rulesAccepted || !detailsValid || !documentsValid) {
+    if (!rulesAccepted || !detailsValid || !documentsValid || (isSubmitter && !journeyAcknowledged)) {
       setAttemptedAdvance(true);
       return;
     }
@@ -355,20 +358,39 @@ export function NewSubmissionPage({
   }
 
   return (
-    <div className="live-page page-enter">
+    <div className="live-page page-enter submission-new-page">
       <Link to={onBehalfOf ? cancelPath : effectiveCancelPath} className="back-link"><ArrowLeft size={15} />{backLabel}</Link>
-      <div className="live-page-heading compact-heading submission-page-heading">
-        <div>
-          <p className="eyebrow">{isSubmitter ? category === 'service_request' ? 'SERVICE REQUEST · SUBMITTER' : 'YOUR NEXT BIG IDEA STARTS HERE' : 'INTAKE · NEW CASE'}</p>
-          <h1>{isSubmitter ? category === 'service_request' ? 'Request a UniPod service.' : 'Submit your idea.' : 'Register a submission'}</h1>
-          <p>{isSubmitter ? category === 'service_request' ? 'Tell us what support you need and when you need it. We’ll connect you with the right team.' : 'Share what you’re building. We’ll help you take it further.' : 'Record a student project or innovation with a clear, accountable starting point.'}</p>
+      <section className="submission-page-hero" aria-label="Submission introduction">
+        <div className="live-page-heading compact-heading submission-page-heading">
+          <div>
+            <p className="eyebrow">{isSubmitter ? category === 'service_request' ? 'SERVICE REQUEST · SUBMITTER' : 'YOUR NEXT BIG IDEA STARTS HERE' : 'INTAKE · NEW CASE'}</p>
+            <h1>{isSubmitter ? category === 'service_request' ? 'Request a UniPod service.' : 'Submit your idea.' : 'Register a submission'}</h1>
+            <p>{isSubmitter ? category === 'service_request' ? 'Tell us what support you need and when you need it. We’ll connect you with the right team.' : 'Share what you’re building. We’ll help you take it further.' : 'Record a student project or innovation with a clear, accountable starting point.'}</p>
+          </div>
+          <span className="submission-time-badge"><Clock3 size={15} /> About 5 minutes</span>
         </div>
-        <span className="submission-time-badge"><Clock3 size={15} /> About 5 minutes</span>
-      </div>
+        <div className="submission-page-hero-art" aria-hidden="true">
+          <img src="/login-hero.jpg" alt="" />
+          <span className="submission-page-hero-orbit" />
+          <div className="submission-page-hero-caption">
+            <span>MAKERERE UNIVERSITY · UNIPOD</span>
+            <p>Ideas with purpose.<br />Progress with possibility.</p>
+          </div>
+          <span className="submission-page-hero-mark">01 <i>/ 05</i></span>
+        </div>
+      </section>
       {onBehalfOf && (
-        <section className="live-panel" role="status" aria-label="Submitting on behalf of">
-          <p className="eyebrow">ASSISTED SUBMISSION</p>
-          <p>Submitting on behalf of <b>{onBehalfOf.name}</b> ({onBehalfOf.email}). They stay the owner of this brief; you are recorded as assisting.</p>
+        <section className="assisted-banner" role="status" aria-label="Submitting on behalf of">
+          <span className="assisted-banner__avatar" aria-hidden="true">
+            {(onBehalfOf.name || '?').trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('')}
+          </span>
+          <div className="assisted-banner__body">
+            <p className="assisted-banner__eyebrow">ASSISTED SUBMISSION</p>
+            <p className="assisted-banner__who">Submitting on behalf of <b>{onBehalfOf.name}</b></p>
+            <p className="assisted-banner__email">{onBehalfOf.email}</p>
+            <p className="assisted-banner__note">They stay the owner of this brief; you are recorded as assisting.</p>
+          </div>
+          <span className="assisted-banner__pill"><HandHelping size={13} aria-hidden="true" />Assisting</span>
         </section>
       )}
       <div className={`submission-create-layout ${isSubmitter ? 'is-self-service' : ''}`}>
@@ -601,26 +623,87 @@ export function NewSubmissionPage({
 
         {step === 4 && (
           <div className="form-section">
-            <div className="case-fields">
-              <SummaryField label="Type" value={category === 'student' ? 'Student project' : category === 'service_request' ? 'Service request' : 'General innovation'} />
-              <SummaryField label="Title" value={title} />
-              <SummaryField label="Purpose" value={purpose} />
-              <SummaryField label="Problem addressed" value={problemAddressed} />
-              {category === 'service_request' && <>
-                <SummaryField label="Service needed" value={serviceRequested} />
-                <SummaryField label="Requester type" value={serviceRequester} />
-                {department.trim() && <SummaryField label="Department or team" value={department} />}
-                <SummaryField label="Expected result" value={expectedResult} />
-                <SummaryField label="Preferred date and time" value={preferredAt ? new Date(preferredAt).toLocaleString() : ''} />
-                <SummaryField label="Contact phone" value={submitterPhone} />
-              </>}
-              {category === 'student' && <SummaryField label="Student number / programme" value={`${studentNumber} · ${programme}`} />}
-              {category === 'student' && !isSubmitter && supervisor.trim() && <SummaryField label="Supervisor" value={supervisor} />}
-              <SummaryField
-                label="Documents"
-                value={documentRequirements.map((requirement) => `${requirement.label}: ${documentFiles[requirement.id]?.name || 'not provided'}`).join('; ')}
-              />
-              <SummaryField label="Department rules" value={rulesAccepted ? 'Accepted' : 'Not yet accepted'} />
+            <div className="submission-review">
+              <header className="submission-review-banner">
+                <span className="submission-review-banner-icon"><ShieldCheck size={19} aria-hidden="true" /></span>
+                <div>
+                  <span className="submission-review-eyebrow">FINAL CHECK</span>
+                  <h3>Everything in one place</h3>
+                  <p>Review your details and attached files before sending.</p>
+                </div>
+                <span className="submission-review-ready"><Check size={13} aria-hidden="true" />Ready to submit</span>
+              </header>
+
+              <section className="submission-review-section" aria-labelledby="submission-review-overview">
+                <div className="submission-review-section-heading">
+                  <span>01</span>
+                  <div><h3 id="submission-review-overview">Project overview</h3><p>The idea you are sharing</p></div>
+                </div>
+                <div className="submission-review-fields">
+                  <SummaryField className="is-category" label="Type" value={category === 'student' ? 'Student project' : category === 'service_request' ? 'Service request' : 'General innovation'} />
+                  <SummaryField className="is-wide" label="Title" value={title} />
+                  <SummaryField className="is-wide" label="Purpose" value={purpose} />
+                  <SummaryField className="is-wide" label="Problem addressed" value={problemAddressed} />
+                </div>
+              </section>
+
+              {category === 'student' && (
+                <section className="submission-review-section" aria-labelledby="submission-review-student">
+                  <div className="submission-review-section-heading">
+                    <span>02</span>
+                    <div><h3 id="submission-review-student">Student details</h3><p>Your academic programme</p></div>
+                  </div>
+                  <div className="submission-review-fields">
+                    <SummaryField className="is-wide" label="Student number / programme" value={`${studentNumber} · ${programme}`} />
+                    {!isSubmitter && supervisor.trim() && <SummaryField className="is-wide" label="Supervisor" value={supervisor} />}
+                  </div>
+                </section>
+              )}
+
+              {category === 'service_request' && (
+                <section className="submission-review-section" aria-labelledby="submission-review-service">
+                  <div className="submission-review-section-heading">
+                    <span>02</span>
+                    <div><h3 id="submission-review-service">Request details</h3><p>How the team can support you</p></div>
+                  </div>
+                  <div className="submission-review-fields">
+                    <SummaryField label="Service needed" value={serviceRequested} />
+                    <SummaryField label="Requester type" value={serviceRequester} />
+                    {department.trim() && <SummaryField label="Department or team" value={department} />}
+                    <SummaryField className="is-wide" label="Expected result" value={expectedResult} />
+                    <SummaryField label="Preferred date and time" value={preferredAt ? new Date(preferredAt).toLocaleString() : ''} />
+                    <SummaryField label="Contact phone" value={submitterPhone} />
+                  </div>
+                </section>
+              )}
+
+              <section className="submission-review-section" aria-labelledby="submission-review-documents">
+                <div className="submission-review-section-heading">
+                  <span>{category === 'general' ? '02' : '03'}</span>
+                  <div><h3 id="submission-review-documents">Your documents</h3><p>Files attached to this submission</p></div>
+                </div>
+                <div className="submission-review-fields">
+                  {documentRequirements.map((requirement) => (
+                    <SummaryField
+                      key={requirement.id}
+                      className="is-document"
+                      label={requirement.label}
+                      value={documentFiles[requirement.id]?.name || 'not provided'}
+                    />
+                  ))}
+                </div>
+              </section>
+
+              <section className="submission-review-section submission-review-rules" aria-labelledby="submission-review-rules">
+                <div className="submission-review-section-heading">
+                  <span>{category === 'general' ? '03' : '04'}</span>
+                  <div><h3 id="submission-review-rules">Department rules</h3><p>Your acknowledgement</p></div>
+                </div>
+                <div className={`submission-review-rule-status ${rulesAccepted ? 'is-accepted' : ''}`}>
+                  <ShieldCheck size={16} aria-hidden="true" />
+                  <span>{rulesAccepted ? 'Accepted' : 'Not yet accepted'}</span>
+                </div>
+              </section>
             </div>
           </div>
         )}
@@ -649,27 +732,33 @@ export function NewSubmissionPage({
       </form>
       {isSubmitter && (
         <aside className="submission-guide">
-          <span className="submission-guide-icon">{category === 'service_request' ? <BriefcaseBusiness size={20} /> : <Lightbulb size={20} />}</span>
-          <p className="eyebrow">WHAT HAPPENS NEXT</p>
-          <h2>{category === 'service_request' ? 'The right team takes it from here.' : 'Your idea has room to grow.'}</h2>
-          <p>{category === 'service_request' ? 'The service team will review your request and contact you to confirm the next step.' : 'Once you submit, the UniPod team will check your brief and guide it through the review process.'}</p>
-          <div className="submission-guide-steps">
-            {category === 'service_request'
-              ? <>
-                  <span><i>01</i><b>Request received</b><small>Your details are linked to your account.</small></span>
-                  <span><i>02</i><b>Team review</b><small>The service team checks availability.</small></span>
-                  <span><i>03</i><b>Next steps</b><small>Track updates in Service Requests.</small></span>
-                </>
-              : <>
-                  <span><i>01</i><b>Completeness check</b><small>Reception reviews your brief.</small></span>
-                  <span><i>02</i><b>Fact-finding</b><small>Your idea gets a closer look.</small></span>
-                  <span><i>03</i><b>Stay in the loop</b><small>Track updates in My Submissions.</small></span>
-                </>}
-          </div>
-          <div className="submission-guide-note"><ShieldCheck size={16} /><span>{category === 'service_request' ? 'Your request is connected to your account so you can follow its progress.' : 'Your brief is connected to your account, so you can follow its progress.'}</span></div>
+          <SubmissionGuideContent category={category} />
         </aside>
       )}
       </div>
+      {isSubmitter && (
+        <DialogPrimitive.Root open={!journeyAcknowledged}>
+          <DialogPrimitive.Portal>
+            <DialogPrimitive.Overlay className="submission-next-overlay" />
+            <DialogPrimitive.Content
+              className="submission-next-dialog"
+              onEscapeKeyDown={(event) => event.preventDefault()}
+              onPointerDownOutside={(event) => event.preventDefault()}
+            >
+              <div className="submission-next-dialog-ambient" aria-hidden="true" />
+              <div className="submission-next-dialog-journey submission-guide">
+                <SubmissionGuideContent category={category} inDialog />
+              </div>
+              <div className="submission-next-dialog-footer">
+                <p>This won’t submit your {category === 'service_request' ? 'request' : 'brief'} yet. You’ll still review and choose the submit button.</p>
+                <button type="button" className="submission-next-dialog-accept" onClick={() => setJourneyAcknowledged(true)}>
+                  Accept and continue <ArrowRight size={16} aria-hidden="true" />
+                </button>
+              </div>
+            </DialogPrimitive.Content>
+          </DialogPrimitive.Portal>
+        </DialogPrimitive.Root>
+      )}
       {previewFile && (
         <div className="submission-preview-backdrop" onMouseDown={(event) => {
           if (event.target === event.currentTarget) closeFilePreview();
@@ -691,6 +780,48 @@ export function NewSubmissionPage({
   );
 }
 
-function SummaryField({ label, value }) {
-  return <div className="case-field"><span>{label}</span><p>{value}</p></div>;
+function SubmissionGuideContent({ category, inDialog = false }) {
+  const isServiceRequest = category === 'service_request';
+  const title = isServiceRequest ? 'The right team takes it from here.' : 'Your idea has room to grow.';
+  const description = isServiceRequest
+    ? 'The service team will review your request and contact you to confirm the next step.'
+    : 'Once you submit, the UniPod team will check your brief and guide it through the review process.';
+
+  return (
+    <>
+      <span className="submission-guide-icon" aria-hidden="true">
+        {isServiceRequest ? <BriefcaseBusiness size={20} /> : <Lightbulb size={20} />}
+      </span>
+      <p className="eyebrow">WHAT HAPPENS NEXT</p>
+      {inDialog
+        ? <DialogPrimitive.Title className="submission-guide-title">{title}</DialogPrimitive.Title>
+        : <h2 className="submission-guide-title">{title}</h2>}
+      {inDialog
+        ? <DialogPrimitive.Description className="submission-guide-description">{description}</DialogPrimitive.Description>
+        : <p className="submission-guide-description">{description}</p>}
+      <div className="submission-guide-steps">
+        {isServiceRequest
+          ? <>
+              <span><i>01</i><b>Request received</b><small>Your details are linked to your account.</small></span>
+              <span><i>02</i><b>Team review</b><small>The service team checks availability.</small></span>
+              <span><i>03</i><b>Next steps</b><small>Track updates in Service Requests.</small></span>
+            </>
+          : <>
+              <span><i>01</i><b>Completeness check</b><small>Reception reviews your brief.</small></span>
+              <span><i>02</i><b>Department review</b><small>Your idea goes to the right department.</small></span>
+              <span><i>03</i><b>Stay in the loop</b><small>Track updates in My Submissions.</small></span>
+            </>}
+      </div>
+      <div className="submission-guide-note">
+        <ShieldCheck size={16} aria-hidden="true" />
+        <span>{isServiceRequest
+          ? 'Your request is connected to your account so you can follow its progress.'
+          : 'Your brief is connected to your account, so you can follow its progress.'}</span>
+      </div>
+    </>
+  );
+}
+
+function SummaryField({ label, value, className = '' }) {
+  return <div className={`case-field submission-review-field ${className}`}><span>{label}</span><p>{value}</p></div>;
 }

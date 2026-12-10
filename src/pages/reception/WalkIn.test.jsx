@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -8,6 +8,16 @@ import { WalkInSubmissionPage } from './WalkInSubmissionPage';
 import { WalkInSubmittedPage } from './WalkInSubmittedPage';
 
 const token = makeMockToken(['ROLE_RECEPTIONIST'], 'Reception Desk');
+
+const GUIDE_KEYS = [
+  'reception-walk-in-guide-dismissed',
+  'reception-walk-in-form-guide-dismissed',
+  'reception-walk-in-done-guide-dismissed',
+];
+
+beforeEach(() => {
+  GUIDE_KEYS.forEach((key) => window.localStorage.setItem(key, 'true'));
+});
 
 function renderWalkIn() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -31,9 +41,21 @@ async function identifyPerson(user, { type, name, email }) {
 }
 
 describe('Walk-in submission', () => {
+  it('guides the first visit once, then leaves only the small ? button', async () => {
+    const user = userEvent.setup();
+    window.localStorage.removeItem('reception-walk-in-guide-dismissed');
+    renderWalkIn();
+
+    expect(await screen.findByRole('heading', { name: 'Walk-in submissions' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Skip guide' }));
+    expect(window.localStorage.getItem('reception-walk-in-guide-dismissed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'How to use this page' })).toHaveClass('is-compact');
+  });
+
   it('asks for the name and a valid email before continuing', async () => {
     const user = userEvent.setup();
     renderWalkIn();
+    expect(screen.getByRole('region', { name: /help a walk-in/i })).toHaveClass('inbox-hero', 'reception-hero');
     await user.click(screen.getByRole('button', { name: /continue to the brief form/i }));
     expect(await screen.findByText("Enter the person's full name.")).toBeInTheDocument();
     expect(screen.getByText('Enter a valid email address.')).toBeInTheDocument();

@@ -95,11 +95,13 @@ export function notificationLink(entityType, entityId) {
     case 'submission':
       return id ? `/submissions/${id}` : '/my-submissions';
     case 'equipment_loan':
-      return id ? `/telecoms/equipment/lending?loan=${id}` : '/telecoms/equipment/lending';
     case 'equipment_item':
     case 'stock_item':
     case 'machine':
       return id ? `/notifications/open/${entityType.toLowerCase()}/${id}` : '/';
+    case 'mentorship_follow_up':
+    case 'training_session':
+      return '/my-submissions/training-mentorship';
     case 'partner':
       return id ? `/partners?partner=${id}` : '/partners';
     case 'media_request':

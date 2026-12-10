@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
+import { Toaster } from 'sonner';
 import { PodcastBookingPage } from './PodcastBookingPage';
 
 function renderPage() {
@@ -11,6 +12,7 @@ function renderPage() {
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
         <PodcastBookingPage token="test-token" />
+        <Toaster />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -23,14 +25,17 @@ function local(isoUtc) {
 }
 
 async function fillSlot(user, { date, start, end }) {
-  await screen.findByRole('option', { name: 'Podcast Studio' });
-  await user.selectOptions(screen.getByLabelText(/^studio/i), 'fac-podcast');
-  fireEvent.change(screen.getByLabelText(/^date/i), { target: { value: date } });
-  fireEvent.change(screen.getByLabelText(/start time/i), { target: { value: start } });
-  fireEvent.change(screen.getByLabelText(/end time/i), { target: { value: end } });
-  await user.type(screen.getByLabelText(/show name/i), 'Listener Q&A');
-  await user.type(screen.getByLabelText(/who is taking part/i), 'Joan Nakazzi, Arthur Kanyike');
-  await user.type(screen.getByLabelText(/producer/i), 'Katia Birungi');
+  await user.click(await screen.findByRole('button', { name: /new studio booking/i }));
+  const dialog = await screen.findByRole('dialog', { name: /reserve the studio/i });
+  await within(dialog).findByRole('option', { name: 'Podcast Studio' });
+  await user.selectOptions(within(dialog).getByLabelText(/^studio/i), 'fac-podcast');
+  fireEvent.change(within(dialog).getByLabelText(/^date/i), { target: { value: date } });
+  fireEvent.change(within(dialog).getByLabelText(/start time/i), { target: { value: start } });
+  fireEvent.change(within(dialog).getByLabelText(/end time/i), { target: { value: end } });
+  await user.type(within(dialog).getByLabelText(/show name/i), 'Listener Q&A');
+  await user.type(within(dialog).getByRole('combobox', { name: /add a guest/i }), 'joan');
+  await user.click(await within(dialog).findByRole('button', { name: /joan nakazzi/i }));
+  await user.type(within(dialog).getByLabelText(/producer/i), 'Katia Birungi');
 }
 
 describe('PodcastBookingPage', () => {
@@ -40,13 +45,24 @@ describe('PodcastBookingPage', () => {
     expect(await screen.findByText(/Innovation Spotlight Ep\.13/i)).toBeInTheDocument();
   });
 
+  it('opens the studio booking form in a dialog and closes it with Escape', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: /new studio booking/i }));
+    expect(screen.getByRole('dialog', { name: /reserve the studio/i })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: /reserve the studio/i })).not.toBeInTheDocument();
+  });
+
   it('warns about a clash with an existing booking and blocks the request', async () => {
     const user = userEvent.setup();
     renderPage();
     const start = local('2027-01-20T07:30:00Z');
     const end = local('2027-01-20T08:30:00Z');
     await fillSlot(user, { date: start.date, start: start.time, end: end.time });
-    expect(await screen.findByRole('alert')).toHaveTextContent(/clashes with BKG-2026-000101/i);
+    expect(await screen.findByText(/clashes with BKG-2026-000101/i)).toBeInTheDocument();
+    expect(screen.getByText('Schedule conflict')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /request booking/i })).toBeDisabled();
   });
 
@@ -56,7 +72,7 @@ describe('PodcastBookingPage', () => {
     const start = local('2027-01-21T07:30:00Z');
     const end = local('2027-01-21T08:30:00Z');
     await fillSlot(user, { date: start.date, start: start.time, end: end.time });
-    expect(await screen.findByRole('alert')).toHaveTextContent(/a class is scheduled/i);
+    expect(await screen.findByText(/a class is scheduled/i)).toBeInTheDocument();
   });
 
   it('requests a slot that does not clash', async () => {
@@ -65,5 +81,58 @@ describe('PodcastBookingPage', () => {
     await fillSlot(user, { date: '2027-01-25', start: '09:00', end: '10:00' });
     await user.click(screen.getByRole('button', { name: /request booking/i }));
     expect(await screen.findByText(/waiting for approval/i)).toBeInTheDocument();
+  });
+
+  it('lets an administrator approve a pending studio booking and hides the decision for the officer', async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <PodcastBookingPage token="test-token" roles={['ROLE_ADMINISTRATOR']} />
+          <Toaster />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const approve = (await screen.findAllByRole('button', { name: /^approve$/i }))[0];
+    await user.click(approve);
+    expect(await screen.findByText(/approved$/i, { selector: '[data-title]' })).toBeInTheDocument();
+  });
+
+  it('does not show approve controls to the multimedia officer', async () => {
+    renderPage();
+    await screen.findByText(/upcoming studio bookings/i);
+    expect(screen.queryByRole('button', { name: /^approve$/i })).not.toBeInTheDocument();
+  });
+
+  it('lets an administrator reschedule a studio booking from the edit dialog', async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <PodcastBookingPage token="test-token" roles={['ROLE_ADMINISTRATOR']} />
+          <Toaster />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await user.click((await screen.findAllByRole('button', { name: /^edit bkg-/i }))[0]);
+    const dialog = await screen.findByRole('dialog', { name: /edit studio booking/i });
+    expect(within(dialog).getByRole('button', { name: /save changes/i })).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText(/^date/i), { target: { value: '2027-06-01' } });
+    await user.click(within(dialog).getByRole('button', { name: /save changes/i }));
+    expect(await screen.findByText(/updated$/i)).toBeInTheDocument();
+  });
+
+  it('opens a details window when a booking row is tapped', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const row = (await screen.findAllByRole('row', { name: /view details of bkg-/i }))[0];
+    await user.click(row);
+    const dialog = await screen.findByRole('dialog', { name: /.+/ });
+    expect(within(dialog).getByText(/^BKG-/)).toBeInTheDocument();
+    expect(within(dialog).getByText('Studio')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('button', { name: /close details/i })).not.toBeInTheDocument();
   });
 });

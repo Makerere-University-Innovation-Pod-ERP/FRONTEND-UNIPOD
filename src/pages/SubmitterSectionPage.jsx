@@ -16,6 +16,7 @@ import {
   Clock3,
   CreditCard,
   Download,
+  Eye,
   FileCheck2,
   LoaderCircle,
   MapPin,
@@ -28,6 +29,7 @@ import {
 } from 'lucide-react';
 import { DayPicker } from 'react-day-picker';
 import 'react-day-picker/style.css';
+import './SubmitterInvoices.css';
 import { toast } from 'sonner';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -155,9 +157,24 @@ function SubmitterWorkspacePage({
   );
 }
 
+const SERVICE_REQUEST_FILTERS = [
+  { value: 'ALL', label: 'All' },
+  { value: 'AWAITING_ASSESSMENT', label: 'Awaiting assessment' },
+  { value: 'IN_PROGRESS', label: 'In progress' },
+];
+
+const SERVICE_REQUEST_ASSESSMENT_STAGES = new Set(['SUBMITTED', 'FORWARDED']);
+
+function serviceRequestStatusLabel(stage) {
+  if (SERVICE_REQUEST_ASSESSMENT_STAGES.has(stage)) return 'Awaiting assessment';
+  return formatStage(stage);
+}
+
 function SubmitterServiceRequestRecords({ token, onUnauthorized }) {
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [selectedRequest, setSelectedRequest] = useState(null);
   const query = useQuery({
     queryKey: ['submitter', 'service-requests', page],
     queryFn: ({ signal }) => backendApi.submitterSubmissions(
@@ -177,14 +194,22 @@ function SubmitterServiceRequestRecords({ token, onUnauthorized }) {
   const requests = query.data?.items ?? [];
   const normalizedSearch = search.trim().toLocaleLowerCase();
   const visibleRequests = requests.filter((request) => (
+    (statusFilter === 'ALL'
+      || (statusFilter === 'AWAITING_ASSESSMENT' && SERVICE_REQUEST_ASSESSMENT_STAGES.has(request.stage))
+      || (statusFilter === 'IN_PROGRESS' && request.stage === 'IN_PROGRESS'))
+    &&
     [
       request.code,
       request.title,
       request.serviceRequested,
       request.department,
+      serviceRequestStatusLabel(request.stage),
       request.stage,
     ].some((value) => String(value ?? '').toLocaleLowerCase().includes(normalizedSearch))
   ));
+  const resultCount = statusFilter === 'ALL' && !normalizedSearch
+    ? query.data?.totalElements
+    : visibleRequests.length;
 
   return (
     <div className="submitter-service-requests">
@@ -207,10 +232,23 @@ function SubmitterServiceRequestRecords({ token, onUnauthorized }) {
         )}
       </label>
       <p className="submitter-service-requests__count" aria-live="polite">
-        {query.data
-          ? `${normalizedSearch ? visibleRequests.length : query.data.totalElements} ${normalizedSearch ? 'matches on this page' : query.data.totalElements === 1 ? 'service request' : 'service requests'}`
+        {query.data && resultCount !== undefined
+          ? `${resultCount} ${resultCount === 1 ? 'service request' : 'service requests'}${statusFilter !== 'ALL' || normalizedSearch ? ' on this page' : ''}`
           : 'Your service requests'}
       </p>
+      <div className="submitter-service-requests__filters" role="group" aria-label="Filter service requests">
+        {SERVICE_REQUEST_FILTERS.map((filter) => (
+          <button
+            type="button"
+            key={filter.value}
+            className={statusFilter === filter.value ? 'is-active' : ''}
+            aria-pressed={statusFilter === filter.value}
+            onClick={() => setStatusFilter(filter.value)}
+          >
+            {filter.label}
+          </button>
+        ))}
+      </div>
       {query.error && (
         <div className="submitter-service-requests__error" role="alert">
           <CircleAlert size={15} aria-hidden="true" />
@@ -226,49 +264,164 @@ function SubmitterServiceRequestRecords({ token, onUnauthorized }) {
       ) : query.data && visibleRequests.length === 0 ? (
         <div className="submitter-service-requests__state">
           <span className="submitter-hub__empty-icon"><ClipboardList size={22} aria-hidden="true" /></span>
-          <h3>{normalizedSearch ? 'No matching service requests' : 'No service requests yet'}</h3>
+          <h3>{normalizedSearch
+            ? 'No matching service requests'
+            : statusFilter === 'AWAITING_ASSESSMENT'
+              ? 'No requests awaiting assessment'
+              : statusFilter === 'IN_PROGRESS'
+                ? 'No requests in progress'
+                : 'No service requests yet'}</h3>
           <p>{normalizedSearch
             ? 'Try another reference, service or status.'
-            : 'Service requests linked to your account will appear here.'}</p>
+            : statusFilter === 'ALL'
+              ? 'Service requests linked to your account will appear here.'
+              : 'Try another filter or check back for updates.'}</p>
         </div>
       ) : (
-        <div className="submitter-service-requests__list">
-          {visibleRequests.map((request) => {
-            const service = request.serviceRequested || request.title;
-            const stageClass = request.stage.toLowerCase().replaceAll('_', '-');
-            return (
-              <article className="submitter-service-request" key={request.id}>
-                <div className="submitter-service-request__top">
-                  <div className="submitter-service-request__identity">
-                    <p className="submitter-service-request__reference">{request.code || 'Draft · no reference yet'}</p>
-                    <h3>{service}</h3>
-                    {request.title && request.title !== service && <p>{request.title}</p>}
-                  </div>
-                  <span className={`submitter-service-request__status submitter-service-request__status--${stageClass}`}>
-                    {formatStage(request.stage)}
-                  </span>
-                </div>
-                {(request.purpose || request.expectedResult) && (
-                  <p className="submitter-service-request__purpose">{request.purpose || request.expectedResult}</p>
-                )}
-                <div className="submitter-service-request__meta">
-                  {request.department && <span>{request.department}</span>}
-                  {request.serviceRequester && (
-                    <span>{request.serviceRequester.replaceAll('_', ' ').toLowerCase()}</span>
-                  )}
-                  <span>Updated {formatDate(request.updatedAt || request.createdAt)}</span>
-                </div>
-                {request.waitingForYou && (
-                  <p className="submitter-service-request__waiting">{request.waitingForYou}</p>
-                )}
-                <Link className="submitter-service-request__link" to={`/submissions/${request.id}`}>
-                  View request <ArrowRight size={13} aria-hidden="true" />
-                </Link>
-              </article>
-            );
-          })}
+        <div className="submitter-service-requests__table-wrap">
+          <table className="submitter-service-requests__table">
+            <thead>
+              <tr>
+                <th scope="col">Request</th>
+                <th scope="col">Service</th>
+                <th scope="col">Department</th>
+                <th scope="col">Last updated</th>
+                <th scope="col">Status</th>
+                <th scope="col">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visibleRequests.map((request) => {
+                const service = request.serviceRequested || request.title;
+                const stageClass = String(request.stage ?? '').toLowerCase().replaceAll('_', '-');
+                const requestLabel = `${request.code || 'Service request'}: ${service}`;
+                const openDetails = () => setSelectedRequest(request);
+                return (
+                  <tr
+                    key={request.id}
+                    tabIndex={0}
+                    aria-label={`View ${requestLabel}`}
+                    onClick={openDetails}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        openDetails();
+                      }
+                    }}
+                  >
+                    <td data-label="Request">
+                      <span className="submitter-service-requests__reference">{request.code || 'Draft · no reference yet'}</span>
+                      <strong>{request.title}</strong>
+                    </td>
+                    <td data-label="Service">{service}</td>
+                    <td data-label="Department">{request.department || '—'}</td>
+                    <td data-label="Last updated">{formatDate(request.updatedAt || request.createdAt)}</td>
+                    <td data-label="Status">
+                      <span className={`submitter-service-request__status submitter-service-request__status--${stageClass}`}>
+                        {serviceRequestStatusLabel(request.stage)}
+                      </span>
+                    </td>
+                    <td data-label="Action">
+                      <button
+                        type="button"
+                        className="submitter-service-request__link"
+                        aria-label={`View ${requestLabel}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          openDetails();
+                        }}
+                      >
+                        <Eye size={14} aria-hidden="true" />
+                        View
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
+      <DialogPrimitive.Root
+        open={Boolean(selectedRequest)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedRequest(null);
+        }}
+      >
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="submitter-service-request-details-overlay" />
+          <DialogPrimitive.Content className="submitter-service-request-details">
+            <header className="submitter-service-request-details__header">
+              <span className="submitter-service-request-details__icon">
+                <ClipboardList size={20} aria-hidden="true" />
+              </span>
+              <div>
+                <span className="submitter-hub__eyebrow">SERVICE REQUEST</span>
+                <DialogPrimitive.Title className="submitter-service-request-details__title">
+                  {selectedRequest?.serviceRequested || selectedRequest?.title || 'Request details'}
+                </DialogPrimitive.Title>
+                <DialogPrimitive.Description className="submitter-service-request-details__description">
+                  {selectedRequest?.code || 'Draft · no reference yet'}
+                </DialogPrimitive.Description>
+              </div>
+              <DialogPrimitive.Close className="submitter-service-request-details__close" aria-label="Close service request details">
+                <X size={17} aria-hidden="true" />
+              </DialogPrimitive.Close>
+            </header>
+            {selectedRequest && (
+              <>
+                <div className="submitter-service-request-details__body">
+                  <div className="submitter-service-request-details__summary">
+                    <span>Current status</span>
+                    <span className={`submitter-service-request__status submitter-service-request__status--${String(selectedRequest.stage ?? '').toLowerCase().replaceAll('_', '-')}`}>
+                      {serviceRequestStatusLabel(selectedRequest.stage)}
+                    </span>
+                  </div>
+                  <dl className="submitter-service-request-details__grid">
+                    <div><dt>Request title</dt><dd>{selectedRequest.title || '—'}</dd></div>
+                    <div><dt>Service</dt><dd>{selectedRequest.serviceRequested || '—'}</dd></div>
+                    <div><dt>Department</dt><dd>{selectedRequest.department || '—'}</dd></div>
+                    <div><dt>Requested by</dt><dd>{selectedRequest.serviceRequester?.replaceAll('_', ' ').toLowerCase() || '—'}</dd></div>
+                    <div><dt>Submitted</dt><dd>{formatDate(selectedRequest.createdAt)}</dd></div>
+                    <div><dt>Last updated</dt><dd>{formatDate(selectedRequest.updatedAt || selectedRequest.createdAt)}</dd></div>
+                    {selectedRequest.preferredAt && (
+                      <div><dt>Preferred date</dt><dd>{formatDate(selectedRequest.preferredAt)}</dd></div>
+                    )}
+                  </dl>
+                  {(selectedRequest.purpose || selectedRequest.expectedResult) && (
+                    <section className="submitter-service-request-details__note">
+                      <h3>Request details</h3>
+                      <p>{selectedRequest.purpose || selectedRequest.expectedResult}</p>
+                    </section>
+                  )}
+                  {selectedRequest.purpose && selectedRequest.expectedResult && (
+                    <section className="submitter-service-request-details__note">
+                      <h3>Expected result</h3>
+                      <p>{selectedRequest.expectedResult}</p>
+                    </section>
+                  )}
+                  {selectedRequest.waitingForYou && (
+                    <section className="submitter-service-request-details__note submitter-service-request-details__note--attention">
+                      <h3>Next step</h3>
+                      <p>{selectedRequest.waitingForYou}</p>
+                    </section>
+                  )}
+                </div>
+                <footer className="submitter-service-request-details__footer">
+                  <DialogPrimitive.Close asChild>
+                    <Link className="submitter-service-request-details__full-link" to={`/submissions/${selectedRequest.id}`}>
+                      Open full request <ArrowRight size={14} aria-hidden="true" />
+                    </Link>
+                  </DialogPrimitive.Close>
+                  <DialogPrimitive.Close className="submitter-service-request-details__dismiss">
+                    Close
+                  </DialogPrimitive.Close>
+                </footer>
+              </>
+            )}
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
       {query.data?.totalPages > 1 && (
         <nav className="submitter-service-requests__pagination" aria-label="Service request pages">
           <span>Page {page + 1} of {query.data.totalPages}</span>

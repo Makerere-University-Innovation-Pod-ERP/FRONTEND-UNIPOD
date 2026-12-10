@@ -10,10 +10,11 @@ import {
 } from './fixtures/submissions';
 import { receptionHandlers, receptionMockUsers, registeredMockUsers } from './reception-handlers';
 import { coordinatorHandlers, coordinatorMockUsers } from './coordinator-handlers';
+import { coordinatorBriefs } from './fixtures/coordinator';
 import { initialMentorshipFollowUps, initialTrainingSessions } from './fixtures/training';
 import { initialMediaRequests } from './fixtures/media';
 import { transitionError as mediaTransitionError } from '@/lib/media';
-import { initialEquipment } from './fixtures/equipment';
+import { initialEquipment, initialEquipmentFaults } from './fixtures/equipment';
 import {
   initialBookings,
   initialFacilities,
@@ -38,7 +39,6 @@ import { cncState } from './cnc-state';
 
 const mockUsers = {
   'admin@unipod.test': { subject: 'Demo Administrator', roles: ['ROLE_ADMINISTRATOR'] },
-  'factfinding@unipod.test': { subject: 'Joseph Lwanga', roles: ['ROLE_FACT_FINDING_OFFICER'] },
   'reviewer@unipod.test': { subject: 'Dr. Miriam Nsubuga', roles: ['ROLE_REVIEWER'] },
   'submitter@unipod.test': { subject: 'brian.s', roles: ['ROLE_SUBMITTER'] },
   'textile@unipod.test': { subject: 'Faith Nabwire', roles: ['ROLE_TEXTILE_DOMAIN_OWNER'] },
@@ -57,6 +57,34 @@ const mockUsers = {
 
 let trainingSessions = [...initialTrainingSessions];
 let mentorshipFollowUps = [...initialMentorshipFollowUps];
+const mockSubmitters = [
+  { id: 'sub-arthur', email: 'arthur@example.com', fullName: 'Arthur Kanyike', accountKind: 'STUDENT', studentNumber: 'S24/1001', organisationName: null },
+  { id: 'sub-joan', email: 'joan@example.com', fullName: 'Joan Nakazzi', accountKind: 'STUDENT', studentNumber: 'S24/2001', organisationName: null },
+];
+let instructorAvailability = [{
+  id: 'availability-katia-thursday',
+  facilitator: 'Katia Birungi',
+  dayOfWeek: 'THURSDAY',
+  startsAt: '09:00',
+  endsAt: '17:00',
+  effectiveFrom: '2026-01-01',
+  effectiveTo: null,
+}];
+
+function decodeMockToken(request) {
+  const token = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+  try {
+    const part = token.split('.')[1];
+    if (!part) return null;
+    const bytes = Uint8Array.from(
+      atob(part.replace(/-/g, '+').replace(/_/g, '/')),
+      (character) => character.charCodeAt(0),
+    );
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return null;
+  }
+}
 
 function trainingProblem(status, detail) {
   return HttpResponse.json({ status, detail }, { status });
@@ -88,6 +116,7 @@ function updateTrainingParticipant(sessionId, participantId, change) {
 }
 let mediaRequests = [...initialMediaRequests];
 let multimediaEquipment = [...initialEquipment];
+let multimediaEquipmentFaults = [...initialEquipmentFaults];
 let facilities = [...initialFacilities];
 const CNC_STAGES = ['NEW', 'QUOTED', 'PAYMENT_GATE', 'SCHEDULED', 'IN_PRODUCTION', 'READY', 'COLLECTED'];
 let bookings = [...initialBookings];
@@ -150,6 +179,17 @@ function notificationsForRequest(request) {
 }
 let eventContracts = [...initialContracts];
 let partners = [...initialPartners];
+let financePriceListMocks = initialPriceList.map((item, index) => ({
+  id: `00000000-0000-4000-8000-${String(index + 501).padStart(12, '0')}`,
+  departmentId: '00000000-0000-4000-8000-000000000900',
+  service: item.service,
+  unit: ['PER_SESSION', 'PER_HOUR', 'PER_ITEM', 'PER_SESSION'][index],
+  priceUgx: item.rateNumeric,
+  effectiveFrom: '2026-10-01',
+  status: 'ACTIVE',
+  proposedBy: 'finance@unipod.test',
+  updatedAt: '2026-10-01T08:00:00Z',
+}));
 let invoices = [...initialInvoices];
 let notificationRecords = notifications.map((item) => ({ ...item }));
 let nextNotificationNumber = 704;
@@ -173,9 +213,43 @@ const myReviewBySubmission = {
   'IH-26029': {
     decision: 'CHANGES_NEEDED',
     comment: 'The follow-up workflow needs a clearer description of how missed appointments are detected before this can move forward.',
-    decidedAt: '2026-10-02',
+    submittedAt: '2026-10-02',
+    assignmentVersion: 0,
   },
 };
+
+// Mirrors GET /cases/{id}/my-review: the reviewer's own assignment, with the
+// version required by POST /cases/{id}/reviews. Unstarted assignments are not
+// a 404 — the server returns the pending assignment so the client can submit.
+function myReviewFor(id, review) {
+  return {
+    briefId: id,
+    round: 1,
+    position: 1,
+    department: 'QA',
+    status: review?.decision ? 'SUBMITTED' : 'NOT_STARTED',
+    assignmentVersion: review?.assignmentVersion ?? 0,
+    mode: 'PARALLEL',
+    dueDate: '2026-12-30',
+    decision: review?.decision ?? null,
+    comment: review?.comment ?? null,
+    submittedAt: review?.submittedAt ?? null,
+  };
+}
+
+const improvementRequestsBySubmission = new Map([
+  ['IH-26029', {
+    openRequest: {
+      id: 1,
+      cycle: 1,
+      guidanceNote: 'Clarify the follow-up detection method.',
+      dueDate: '2026-11-30',
+      requestedChanges: [{ position: 0, text: 'Explain how missed appointments are detected.' }],
+      version: 0,
+    },
+    previousRequests: [],
+  }],
+]);
 
 export function resetSubmitterInvoiceMocks() {
   submitterInvoices = createSubmitterInvoiceMocks();
@@ -219,6 +293,16 @@ function mockIdentity(request) {
 
 function findSubmissionItem(id) {
   return submissions.find((submission) => submission.id === id);
+}
+
+function myImprovementResponse(submission) {
+  const improvement = improvementRequestsBySubmission.get(submission.id);
+  return {
+    briefId: submission.id,
+    briefStage: submission.stage,
+    openRequest: improvement?.openRequest ?? null,
+    previousRequests: improvement?.previousRequests ?? [],
+  };
 }
 
 function findSubmitterInvoice(request, id) {
@@ -397,7 +481,6 @@ const adminRoles = [
   { role: 'DEPARTMENT_COORDINATOR', staff: true },
   { role: 'DEPARTMENT_HEAD', staff: true },
   { role: 'RECEPTIONIST', staff: true },
-  { role: 'FACT_FINDING_OFFICER', staff: true },
   { role: 'REVIEWER', staff: true },
   { role: 'SECTOR_OFFICER', staff: true },
   { role: 'IP_LIAISON', staff: true },
@@ -413,7 +496,6 @@ let configurableRoles = [
   { id: 'DEPARTMENT_HEAD', name: 'Department Head', permissions: ['CASE_VIEW', 'CASE_DECIDE'], version: 1, editable: true },
   { id: 'DEPARTMENT_COORDINATOR', name: 'Department Coordinator', permissions: ['CASE_VIEW', 'CASE_FORWARD'], version: 1, editable: true },
   { id: 'INNOVATION_COORDINATOR', name: 'Innovation Coordinator', permissions: ['CASE_VIEW', 'CASE_FORWARD', 'CASE_REVIEW'], version: 1, editable: true },
-  { id: 'FACT_FINDING_OFFICER', name: 'Fact-finding Officer', permissions: ['CASE_VIEW'], version: 1, editable: true },
   { id: 'SECTOR_OFFICER', name: 'Sector Officer', permissions: ['CASE_VIEW', 'CASE_FORWARD'], version: 1, editable: true },
   { id: 'IP_LIAISON', name: 'IP Liaison', permissions: ['CASE_VIEW'], version: 1, editable: true },
   { id: 'SUBMITTER', name: 'Submitter', permissions: [], version: 1, editable: true },
@@ -427,11 +509,36 @@ export const handlers = [
     const rawEmail = (body.email || '').trim().toLowerCase();
     const account = (rawEmail && (mockUsers[rawEmail] ?? registeredMockUsers[rawEmail]))
       || mockUsers['telecoms@unipod.test']
-      || mockUsers['factfinding@unipod.test'];
+      || mockUsers['admin@unipod.test'];
     return HttpResponse.json({
       tokenType: 'Bearer',
       accessToken: makeMockToken(account.roles, account.subject, rawEmail),
       expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 8).toISOString(),
+    });
+  }),
+
+  http.get(`${API_BASE_URL}/me`, ({ request }) => {
+    const payload = decodeMockToken(request);
+    const name = typeof payload?.name === 'string' ? payload.name.trim() : '';
+    const email = payload?.email || 'signed-in@unipod.test';
+    const role = String(payload?.roles?.[0] ?? 'ROLE_ADMINISTRATOR').replace(/^ROLE_/, '');
+    return HttpResponse.json({
+      id: 'mock-current-user',
+      email,
+      role,
+      mustChangePassword: false,
+      homeScreen: role === 'SUBMITTER' ? 'MY_SUBMISSIONS' : 'STAFF_HOME',
+      departmentIds: [],
+      profile: name && !name.includes('@')
+        ? {
+          accountKind: 'PUBLIC',
+          fullName: name,
+          displayFirstName: name.split(/\s+/)[0],
+          phone: '',
+          rulesVersion: '1',
+        }
+        : null,
+      capabilities: [],
     });
   }),
 
@@ -441,13 +548,13 @@ export const handlers = [
     const byStage = {};
     for (const item of submissions) byStage[item.stage] = (byStage[item.stage] ?? 0) + 1;
     const needsAttention = submissions
-      .filter((item) => ['IN_FACT_FINDING', 'IMPROVEMENT_REQUESTED', 'SUBMITTED'].includes(item.stage))
+      .filter((item) => ['FORWARDED', 'IMPROVEMENT_REQUESTED', 'SUBMITTED'].includes(item.stage))
       .map((item) => ({
         id: item.id,
         code: item.code,
         title: item.title,
         stage: item.stage,
-        reason: item.stage === 'IMPROVEMENT_REQUESTED' ? 'Improvement requested' : item.stage === 'SUBMITTED' ? 'Not yet in fact-finding' : 'Fact-finding in progress',
+        reason: item.stage === 'IMPROVEMENT_REQUESTED' ? 'Improvement requested' : item.stage === 'SUBMITTED' ? 'Awaiting intake review' : 'Awaiting reviewer assignment',
         updatedAt: item.updatedAt,
       }));
     return HttpResponse.json({
@@ -820,6 +927,19 @@ export const handlers = [
     return HttpResponse.json(toCaseFile(item));
   }),
 
+  // DELETE /me/submissions/{id} — the owner can remove a draft only; later
+  // stages are retained for the audit trail (409).
+  http.delete(`${API_BASE_URL}/me/submissions/:id`, ({ params, request }) => {
+    const identity = mockIdentity(request);
+    if (!identity?.roles?.includes('ROLE_SUBMITTER')) return new HttpResponse(null, { status: 401 });
+    const index = submissions.findIndex((item) => item.id === params.id);
+    const item = index === -1 ? null : submissions[index];
+    if (!item || item.submitterId !== identity.sub) return new HttpResponse(null, { status: 404 });
+    if (item.stage !== 'DRAFT') return new HttpResponse(null, { status: 409 });
+    submissions.splice(index, 1);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
   http.get(`${API_BASE_URL}/me/capabilities`, () => HttpResponse.json({
     canCreateBrief: true,
     canEditDraft: true,
@@ -937,6 +1057,16 @@ export const handlers = [
     item.stage = body.to_stage;
     item.updatedAt = new Date().toISOString().slice(0, 10);
     item.version += 1;
+    // Mirror onto the coordinator-pipeline fixture, which describes the same
+    // cases under its own, separate mock state (see fixtures/coordinator.js).
+    const brief = coordinatorBriefs[item.id];
+    if (brief) {
+      brief.stage = body.to_stage;
+      brief.updatedAt = item.updatedAt;
+      if (body.to_stage === 'IN_REVIEW' && brief.refinement) {
+        brief.refinement = { ...brief.refinement, status: 'resolved' };
+      }
+    }
     return HttpResponse.json(toCaseFile(item));
   }),
 
@@ -947,13 +1077,22 @@ export const handlers = [
     item.title = body.title ?? item.title;
     item.purpose = body.purpose ?? item.purpose;
     item.problemAddressed = body.problemAddressed ?? item.problemAddressed;
-    // RESUBMITTED, not straight back to IN_REVIEW: the real stage model has a
-    // resubmission re-checked by fact-finding before it returns to review
-    // (SRS 8.2, "Resubmitted -> Fact-finding; Under review").
-    item.stage = 'RESUBMITTED';
+    item.lastReplyNote = body.note ?? null;
+    item.stage = item.stage === 'IMPROVEMENT_REQUESTED' ? 'RESUBMITTED' : 'SUBMITTED';
     item.updatedAt = new Date().toISOString().slice(0, 10);
     item.version += 1;
-    return HttpResponse.json(toCaseFile(item));
+    return HttpResponse.json(item);
+  }),
+
+  http.post(`${API_BASE_URL}/submissions/:id/respond-info`, async ({ params, request }) => {
+    const item = submissions.find((submission) => submission.id === params.id);
+    if (!item) return new HttpResponse(null, { status: 404 });
+    const form = await request.formData();
+    item.lastReplyNote = form.get('note') ?? null;
+    item.stage = 'SUBMITTED';
+    item.updatedAt = new Date().toISOString().slice(0, 10);
+    item.version += 1;
+    return HttpResponse.json(item);
   }),
 
   http.post(`${API_BASE_URL}/submissions/:id/register`, ({ params }) => {
@@ -977,27 +1116,135 @@ export const handlers = [
     return HttpResponse.json(item);
   }),
 
-  // POST /cases/:id/fact-finding/complete — advances a case out of
-  // fact-finding to READY_FOR_REVIEW (the real backend's target stage, per
-  // the 2026-11-29 stage-model reconciliation): fact-finding has only marked
-  // it ready, a reviewer isn't assigned yet, so it must not show up in
-  // GET /queues/reviews (below) until the coordinator assigns one and moves
-  // it to IN_REVIEW — which this mock universe has no separate endpoint for
-  // yet (reviewer assignment is mutated on the coordinator's own fixture set
-  // in coordinator-handlers.js, not on this shared `submissions` array; the
-  // two are deliberately kept describing the same cases but are not yet one
-  // merged piece of state — unifying them is a larger change than this fix).
-  http.post(`${API_BASE_URL}/cases/:id/fact-finding/complete`, async ({ params, request }) => {
-    const item = submissions.find((submission) => submission.id === params.id);
+  http.post(`${API_BASE_URL}/cases/:id/refinement-requests`, async ({ params, request }) => {
+    const item = findSubmissionItem(params.id);
     if (!item) return new HttpResponse(null, { status: 404 });
-    const body = await request.json().catch(() => ({}));
-    if (typeof body.version === 'number' && body.version !== item.version) {
-      return HttpResponse.json({ code: 'STALE_VERSION', detail: 'This case was updated elsewhere. Reload and try again.' }, { status: 409 });
+    const body = await request.json();
+    if (!['FORWARDED', 'IN_FACT_FINDING', 'IMPROVEMENT_REQUESTED'].includes(item.stage)) {
+      return HttpResponse.json(
+        { detail: 'The case cannot be moved to Improvement Requested from its current stage.' },
+        { status: 409 },
+      );
     }
-    item.stage = 'READY_FOR_REVIEW';
+    if (body.version !== item.version) {
+      return HttpResponse.json({ detail: 'The case changed. Reload and try again.' }, { status: 409 });
+    }
+    if (!body.guidanceNote || !body.dueDate || !body.requestedChanges?.length) {
+      return HttpResponse.json(
+        { detail: 'A guidance note, due date, and at least one requested change are required.' },
+        { status: 422 },
+      );
+    }
+    item.previousVersionSnapshot = { title: item.title, purpose: item.purpose, problemAddressed: item.problemAddressed };
+    item.stage = 'IMPROVEMENT_REQUESTED';
+    item.version += 1;
+    const requestedChanges = body.requestedChanges.map((text, position) => ({ position, text }));
+    improvementRequestsBySubmission.set(item.id, {
+      openRequest: {
+        id: item.version,
+        cycle: 1,
+        guidanceNote: body.guidanceNote,
+        dueDate: body.dueDate,
+        requestedChanges,
+        version: 0,
+      },
+      previousRequests: [],
+    });
+    return HttpResponse.json({
+      id: item.version,
+      briefId: item.id,
+      cycle: 1,
+      source: 'COORDINATOR',
+      guidanceNote: body.guidanceNote,
+      dueDate: body.dueDate,
+      status: 'OPEN',
+      requestedBy: 'coordinator@unipod.test',
+      requestedAt: new Date().toISOString(),
+      respondedAt: null,
+      requestedChanges,
+    });
+  }),
+
+  http.get(`${API_BASE_URL}/cases/:id/my-improvement`, ({ params }) => {
+    const item = findSubmissionItem(params.id);
+    if (!item) return new HttpResponse(null, { status: 404 });
+    return HttpResponse.json(myImprovementResponse(item));
+  }),
+
+  http.post(`${API_BASE_URL}/cases/:id/improved-version`, async ({ params, request }) => {
+    const item = findSubmissionItem(params.id);
+    if (!item) return new HttpResponse(null, { status: 404 });
+    const improvement = improvementRequestsBySubmission.get(item.id);
+    if (!improvement?.openRequest) {
+      return HttpResponse.json({ detail: 'No improvement request is open on this case.' }, { status: 409 });
+    }
+    const body = await request.json();
+    if (!body.note?.trim()) {
+      return HttpResponse.json({ detail: 'Describe what changed.' }, { status: 422 });
+    }
+    item.title = body.title ?? item.title;
+    item.purpose = body.purpose ?? item.purpose;
+    item.problemAddressed = body.problemAddressed ?? item.problemAddressed;
+    item.stage = 'RESUBMITTED';
     item.updatedAt = new Date().toISOString().slice(0, 10);
     item.version += 1;
-    return HttpResponse.json(toCaseFile(item));
+    improvementRequestsBySubmission.set(item.id, {
+      openRequest: null,
+      previousRequests: [{
+        ...improvement.openRequest,
+        respondedAt: new Date().toISOString(),
+        revision: { versionNumber: 1, whatChanged: body.note, submittedAt: new Date().toISOString(), id: item.version },
+      }],
+    });
+    return HttpResponse.json(item, { status: 201 });
+  }),
+
+  http.get(`${API_BASE_URL}/cases/:id/my-improvement`, ({ params }) => {
+    const item = findSubmissionItem(params.id);
+    if (!item) return new HttpResponse(null, { status: 404 });
+    const open = item.stage === 'IMPROVEMENT_REQUESTED'
+      ? {
+          id: 1,
+          cycle: 1,
+          guidanceNote: item.refinement?.guidance ?? 'Please address the requested changes before resubmitting.',
+          dueDate: item.refinement?.dueDate ?? null,
+          requestedChanges: (item.refinement?.changes ?? []).map((text, index) => ({
+            position: index + 1,
+            text,
+          })),
+          version: 1,
+        }
+      : null;
+    return HttpResponse.json({
+      briefId: item.id,
+      briefStage: item.stage,
+      openRequest: open,
+      previousRequests: [],
+    });
+  }),
+
+  http.post(`${API_BASE_URL}/cases/:id/improved-version`, async ({ params, request }) => {
+    const item = findSubmissionItem(params.id);
+    if (!item) return new HttpResponse(null, { status: 404 });
+    if (item.stage !== 'IMPROVEMENT_REQUESTED') {
+      return HttpResponse.json(
+        { detail: 'This brief is not awaiting an improved version.' },
+        { status: 409 },
+      );
+    }
+    const body = await request.json().catch(() => ({}));
+    item.title = body.title ?? item.title;
+    item.purpose = body.purpose ?? item.purpose;
+    item.problemAddressed = body.problemAddressed ?? item.problemAddressed;
+    item.stage = 'RESUBMITTED';
+    item.updatedAt = new Date().toISOString().slice(0, 10);
+    item.version += 1;
+    return HttpResponse.json({
+      id: item.id,
+      stage: item.stage,
+      version: item.version,
+      whatChanged: body.note ?? null,
+    });
   }),
 
   http.get(`${API_BASE_URL}/queues/reviews`, ({ request }) => {
@@ -1027,15 +1274,44 @@ export const handlers = [
       return HttpResponse.json({ code: 'ALREADY_REVIEWED', detail: 'A decision has already been submitted for this case and cannot be edited.' }, { status: 409 });
     }
     const body = await request.json();
-    const review = { decision: body.decision, comment: body.comment, decidedAt: new Date().toISOString().slice(0, 10) };
+    if (body.assignmentVersion == null) {
+      return HttpResponse.json(
+        { code: 'ASSIGNMENT_VERSION_REQUIRED', detail: 'assignmentVersion is required.' },
+        { status: 422 },
+      );
+    }
+    if (body.assignmentVersion !== 0) {
+      return HttpResponse.json(
+        { code: 'ASSIGNMENT_CHANGED', detail: 'The reviewer assignment changed. Reload and try again.' },
+        { status: 409 },
+      );
+    }
+    if (!body.decision) {
+      return HttpResponse.json(
+        { code: 'DECISION_REQUIRED', detail: 'decision is required.' },
+        { status: 422 },
+      );
+    }
+    if (!String(body.comment ?? '').trim()) {
+      return HttpResponse.json(
+        { code: 'COMMENT_REQUIRED', detail: 'comment is required and must not be blank.' },
+        { status: 422 },
+      );
+    }
+    const review = {
+      decision: body.decision,
+      comment: body.comment,
+      submittedAt: new Date().toISOString(),
+      assignmentVersion: 0,
+    };
     myReviewBySubmission[id] = review;
-    return HttpResponse.json(review);
+    return HttpResponse.json(myReviewFor(id, review));
   }),
 
   http.get(`${API_BASE_URL}/cases/:id/my-review`, ({ params }) => {
-    const review = myReviewBySubmission[params.id];
-    if (!review) return new HttpResponse(null, { status: 404 });
-    return HttpResponse.json(review);
+    const submission = submissions.find((item) => item.id === params.id);
+    if (!submission) return new HttpResponse(null, { status: 404 });
+    return HttpResponse.json(myReviewFor(params.id, myReviewBySubmission[params.id]));
   }),
 
   http.get(`${API_BASE_URL}/notifications`, ({ request }) => {
@@ -1111,6 +1387,36 @@ export const handlers = [
     });
   }),
 
+  http.get(`${API_BASE_URL}/operations/training/instructor-availability`, () =>
+    HttpResponse.json(instructorAvailability)),
+
+  http.post(`${API_BASE_URL}/operations/training/instructor-availability`, async ({ request }) => {
+    const body = await request.json();
+    if (!body.facilitator || !body.dayOfWeek || !body.startsAt || !body.endsAt || !body.effectiveFrom) {
+      return trainingProblem(400, 'Instructor availability details are required.');
+    }
+    const created = { id: `availability-${Date.now()}`, ...body };
+    instructorAvailability = [...instructorAvailability, created];
+    return HttpResponse.json(created, { status: 201 });
+  }),
+
+  http.put(`${API_BASE_URL}/operations/training/instructor-availability/:id`, async ({ params, request }) => {
+    const index = instructorAvailability.findIndex((item) => item.id === params.id);
+    if (index === -1) return trainingProblem(404, 'Instructor availability not found.');
+    const body = await request.json();
+    if (!body.facilitator || !body.dayOfWeek || !body.startsAt || !body.endsAt || !body.effectiveFrom) {
+      return trainingProblem(400, 'Instructor availability details are required.');
+    }
+    const updated = { ...instructorAvailability[index], ...body, id: params.id };
+    instructorAvailability = instructorAvailability.map((item, i) => (i === index ? updated : item));
+    return HttpResponse.json(updated);
+  }),
+
+  http.delete(`${API_BASE_URL}/operations/training/instructor-availability/:id`, ({ params }) => {
+    instructorAvailability = instructorAvailability.filter((item) => item.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
   http.get(`${API_BASE_URL}/operations/training/sessions/:id`, ({ params }) => {
     const session = trainingSessions.find((s) => s.id === params.id);
     return session ? HttpResponse.json(session) : trainingProblem(404, 'Training session not found.');
@@ -1122,6 +1428,7 @@ export const handlers = [
       return trainingProblem(400, 'The session request is invalid.');
     }
     const starts = new Date(body.date);
+    const fee = body.fee ?? 0;
     const newSession = {
       id: `ts-${Date.now()}`,
       title: body.title,
@@ -1135,12 +1442,45 @@ export const handlers = [
       description: body.description ?? null,
       participants: [],
       departmentId: body.departmentId,
-      fee: body.fee ?? 0,
+      fee,
+      studentFee: body.studentFee ?? fee,
+      publicFee: body.publicFee ?? fee,
+      track: body.track ?? 'OTHER',
+      modules: body.modules ?? '',
+      certificateTitle: body.certificateTitle ?? null,
       safetyCourse: Boolean(body.safetyCourse),
       published: body.publish !== false,
     };
     trainingSessions = [...trainingSessions, newSession];
     return HttpResponse.json(newSession, { status: 201 });
+  }),
+
+  http.put(`${API_BASE_URL}/operations/training/sessions/:id`, async ({ params, request }) => {
+    const body = await request.json();
+    if (!body.title || !body.facilitator || !body.date || !body.venue || !(body.capacity >= 1)) {
+      return trainingProblem(400, 'The session request is invalid.');
+    }
+    return updateTrainingSession(params.id, (session) => {
+      const active = session.participants.filter((p) => p.status !== 'CANCELLED');
+      if (body.capacity < active.length) {
+        return { error: 'Capacity cannot drop below the confirmed roster.' };
+      }
+      return {
+        ...session,
+        ...body,
+        status: body.publish === false ? 'DRAFT' : session.status,
+      };
+    });
+  }),
+
+  http.delete(`${API_BASE_URL}/operations/training/sessions/:id`, ({ params }) => {
+    const index = trainingSessions.findIndex((session) => session.id === params.id);
+    if (index === -1) return trainingProblem(404, 'Training session not found.');
+    if (trainingSessions[index].participants.length > 0) {
+      return trainingProblem(409, 'Remove participants before deleting this session.');
+    }
+    trainingSessions = trainingSessions.filter((session) => session.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
   }),
 
   http.post(`${API_BASE_URL}/operations/training/sessions/:id/participants`, async ({ params, request }) => {
@@ -1149,6 +1489,10 @@ export const handlers = [
       const active = session.participants.filter((p) => p.status !== 'CANCELLED');
       if (active.length >= session.capacity) return { error: 'This session is full.' };
       if (active.some((p) => p.regNumber === body.regNumber)) return { error: 'This registration number is already signed up.' };
+      const participantType = body.participantType ?? 'STUDENT';
+      const fee = participantType === 'STUDENT'
+        ? (session.studentFee ?? session.fee ?? 0)
+        : (session.publicFee ?? session.fee ?? 0);
       const added = {
         id: `p-${Date.now()}`,
         name: body.name,
@@ -1156,7 +1500,9 @@ export const handlers = [
         department: body.department,
         contactEmail: body.contactEmail ?? null,
         userId: null,
-        status: session.fee > 0 ? 'PENDING_PAYMENT' : 'CONFIRMED',
+        participantType,
+        fee,
+        status: fee > 0 ? 'PENDING_PAYMENT' : 'CONFIRMED',
         attendance: 'UNMARKED',
         passed: false,
         passedAt: null,
@@ -1185,9 +1531,44 @@ export const handlers = [
       return { ...p, passed: true, passedAt: new Date().toISOString() };
     })),
 
+  http.get(`${API_BASE_URL}/operations/submitters`, ({ request }) => {
+    const q = (new URL(request.url).searchParams.get('q') ?? '').toLowerCase();
+    return HttpResponse.json(mockSubmitters.filter((s) => !q || `${s.fullName} ${s.email} ${s.studentNumber ?? ''}`.toLowerCase().includes(q)));
+  }),
+
+  http.post(`${API_BASE_URL}/bookings/:id/approve`, ({ params }) => updateBooking(params.id, (b) => (
+    b.status === 'PENDING' ? { ...b, status: 'APPROVED' } : { error: [409, 'Only pending bookings can be approved.'] }))),
+
+  http.post(`${API_BASE_URL}/bookings/:id/reschedule`, async ({ params, request }) => {
+    const body = await request.json();
+    return updateBooking(params.id, (b) => (
+      bookings.some((o) => o.id !== b.id && o.facilityId === b.facilityId && BLOCKING.includes(o.status) && overlaps(o.startsAt, o.endsAt, body.startsAt, body.endsAt))
+        ? { error: [409, 'The facility is already booked for that time.'] }
+        : { ...b, startsAt: body.startsAt, endsAt: body.endsAt }));
+  }),
+
+  http.post(`${API_BASE_URL}/bookings/:id/reject`, async ({ params, request }) => {
+    const body = await request.json();
+    return updateBooking(params.id, (b) => (
+      b.status === 'PENDING' ? { ...b, status: 'REJECTED', rejectionReason: body.reason } : { error: [409, 'Only pending bookings can be rejected.'] }));
+  }),
+
+  http.put(`${API_BASE_URL}/bookings/:id/participants`, async ({ request }) => {
+    const body = await request.json();
+    return HttpResponse.json(mockSubmitters.filter((s) => body.submitterIds.includes(s.id)));
+  }),
+
+  http.get(`${API_BASE_URL}/bookings/:id/participants`, () => HttpResponse.json([])),
+
+  http.get(`${API_BASE_URL}/me/training-and-mentorship`, () => HttpResponse.json({
+    followUps: [{ id: 'mf-1', title: 'Pitch deck review', mentor: 'Grace Namuli', scheduledDate: '2027-01-15', focus: 'Investor readiness', status: 'ACTION_REQUIRED', priority: 'NORMAL', programName: '', cohort: '', outcome: 'Strong start', nextSteps: 'Refine the ask', progressPercent: 40, updatedAt: '2026-12-01T08:00:00Z' }],
+    trainingSessions: [{ participantId: 'p-1', sessionId: 'ts-2', title: 'Podcast Mixing Workshop', facilitator: 'Katia Birungi', startsAt: '2027-02-10T06:00:00Z', endsAt: '2027-02-10T08:00:00Z', venue: 'Studio A', status: 'CONFIRMED', attendance: 'UNMARKED', passed: false, fee: 0 }],
+    bookings: [{ id: 'b-1', reference: 'BKG-2026-000200', facilityName: 'Podcast Studio', purpose: 'Podcast: Listener Q&A', startsAt: '2027-03-01T07:00:00Z', endsAt: '2027-03-01T08:00:00Z', status: 'APPROVED' }],
+  })),
+
   http.post(`${API_BASE_URL}/operations/training/mentorship`, async ({ request }) => {
     const body = await request.json();
-    const created = { id: `mf-${Date.now()}`, status: 'PENDING_FOLLOW_UP', notes: null, priority: 'NORMAL', ...body, version: 0 };
+    const created = { id: `mf-${Date.now()}`, status: 'PENDING_FOLLOW_UP', notes: null, priority: 'NORMAL', ...body, version: 0, createdAt: new Date().toISOString() };
     mentorshipFollowUps = [...mentorshipFollowUps, created];
     return HttpResponse.json(created, { status: 201 });
   }),
@@ -1204,6 +1585,13 @@ export const handlers = [
     const updated = { ...current, status, notes: notes ?? current.notes, version: current.version + 1 };
     mentorshipFollowUps = mentorshipFollowUps.map((item, i) => (i === index ? updated : item));
     return HttpResponse.json(updated);
+  }),
+
+  http.delete(`${API_BASE_URL}/operations/training/mentorship/:id`, ({ params }) => {
+    const exists = mentorshipFollowUps.some((item) => item.id === params.id);
+    if (!exists) return trainingProblem(404, 'Follow-up not found.');
+    mentorshipFollowUps = mentorshipFollowUps.filter((item) => item.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
   }),
 
   // Operations / Multimedia - Media Services
@@ -1232,9 +1620,136 @@ export const handlers = [
     return HttpResponse.json(mediaRequests[index]);
   }),
 
+  http.delete(`${API_BASE_URL}/operations/media/requests/:id`, ({ params }) => {
+    const request = mediaRequests.find((item) => item.id === params.id);
+    if (!request) return new HttpResponse(null, { status: 404 });
+    if (request.status === 'DELIVERED' || request.invoiceId) {
+      return HttpResponse.json(
+        { message: 'Only requests without an invoice and before delivery can be cancelled.' },
+        { status: 409 },
+      );
+    }
+    mediaRequests = mediaRequests.filter((item) => item.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
   // Operations / Multimedia - Equipment register, fault reporting
   http.get(`${API_BASE_URL}/operations/equipment`, () => {
     return HttpResponse.json(multimediaEquipment);
+  }),
+
+  http.get(`${API_BASE_URL}/operations/equipment/:id`, ({ params }) => {
+    const item = multimediaEquipment.find((equipment) => equipment.id === params.id);
+    return item ? HttpResponse.json(item) : new HttpResponse(null, { status: 404 });
+  }),
+
+  http.post(`${API_BASE_URL}/operations/equipment`, async ({ request }) => {
+    const body = await request.json();
+    if (!body.name || !body.category || !body.assetTag || !(body.totalQuantity >= 1)) {
+      return HttpResponse.json({ message: 'The equipment request is invalid.' }, { status: 400 });
+    }
+    if (multimediaEquipment.some((item) => item.assetTag === body.assetTag)) {
+      return HttpResponse.json({ message: 'This asset tag is already registered.' }, { status: 409 });
+    }
+    const created = {
+      id: `eq-${Date.now()}`,
+      name: body.name,
+      category: body.category,
+      assetTag: body.assetTag,
+      totalQuantity: body.totalQuantity,
+      availableQuantity: body.totalQuantity,
+      state: 'AVAILABLE',
+      location: body.location ?? '',
+      note: body.note ?? '',
+      updatedAt: new Date().toISOString(),
+    };
+    multimediaEquipment = [...multimediaEquipment, created];
+    return HttpResponse.json(created, { status: 201 });
+  }),
+
+  http.put(`${API_BASE_URL}/operations/equipment/:id`, async ({ params, request }) => {
+    const index = multimediaEquipment.findIndex((equipment) => equipment.id === params.id);
+    if (index === -1) return new HttpResponse(null, { status: 404 });
+    const body = await request.json();
+    if (!body.name || !body.category || !body.assetTag || !(body.totalQuantity >= 1)) {
+      return HttpResponse.json({ message: 'The equipment request is invalid.' }, { status: 400 });
+    }
+    if (multimediaEquipment.some((item) => item.id !== params.id && item.assetTag === body.assetTag)) {
+      return HttpResponse.json({ message: 'This asset tag is already registered.' }, { status: 409 });
+    }
+    const current = multimediaEquipment[index];
+    const borrowed = current.totalQuantity - current.availableQuantity;
+    if (body.totalQuantity < borrowed) {
+      return HttpResponse.json({ message: 'Quantity cannot drop below the units currently in use.' }, { status: 409 });
+    }
+    const updated = {
+      ...current,
+      ...body,
+      availableQuantity: body.totalQuantity - borrowed,
+      updatedAt: new Date().toISOString(),
+    };
+    multimediaEquipment = multimediaEquipment.map((item, i) => (i === index ? updated : item));
+    return HttpResponse.json(updated);
+  }),
+
+  http.delete(`${API_BASE_URL}/operations/equipment/:id`, ({ params }) => {
+    const item = multimediaEquipment.find((equipment) => equipment.id === params.id);
+    if (!item) return new HttpResponse(null, { status: 404 });
+    if (multimediaEquipmentFaults.some((fault) => fault.equipmentId === params.id)) {
+      return HttpResponse.json({ message: 'Equipment with fault history cannot be deleted.' }, { status: 409 });
+    }
+    multimediaEquipment = multimediaEquipment.filter((equipment) => equipment.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.get(`${API_BASE_URL}/operations/equipment/:id/faults`, ({ params }) => {
+    if (!multimediaEquipment.some((item) => item.id === params.id)) return new HttpResponse(null, { status: 404 });
+    return HttpResponse.json(multimediaEquipmentFaults
+      .filter((fault) => fault.equipmentId === params.id)
+      .sort((a, b) => b.reportedAt.localeCompare(a.reportedAt)));
+  }),
+
+  http.patch(`${API_BASE_URL}/operations/equipment/faults/:faultId`, async ({ params, request }) => {
+    const body = await request.json();
+    const faultIndex = multimediaEquipmentFaults.findIndex((fault) => fault.id === params.faultId);
+    if (faultIndex === -1) return new HttpResponse(null, { status: 404 });
+    const current = multimediaEquipmentFaults[faultIndex];
+    if (current.repairStatus === 'RESOLVED') {
+      return HttpResponse.json({ message: 'A resolved fault report cannot be changed.' }, { status: 409 });
+    }
+    if (body.status === 'IN_REPAIR' && !String(body.assignedTo ?? current.assignedTo ?? '').trim()) {
+      return HttpResponse.json({ message: 'Assign a technician before starting the repair.' }, { status: 400 });
+    }
+    if (body.status === 'RESOLVED' && !String(body.resolutionNote ?? '').trim()) {
+      return HttpResponse.json({ message: 'A resolution note is required to close the repair.' }, { status: 400 });
+    }
+    const resolved = body.status === 'RESOLVED';
+    const updated = {
+      ...current,
+      repairStatus: body.status,
+      assignedTo: body.assignedTo ?? current.assignedTo,
+      repairDueAt: body.repairDueAt ?? current.repairDueAt,
+      repairCostUgx: body.repairCostUgx ?? current.repairCostUgx,
+      resolvedAt: resolved ? new Date().toISOString() : current.resolvedAt,
+      resolutionNote: resolved ? body.resolutionNote.trim() : current.resolutionNote,
+      slaBreached: !resolved && Boolean(body.repairDueAt ?? current.repairDueAt)
+        && new Date(body.repairDueAt ?? current.repairDueAt) < new Date(),
+    };
+    multimediaEquipmentFaults[faultIndex] = updated;
+    if (resolved && !multimediaEquipmentFaults.some((fault) => (
+      fault.equipmentId === current.equipmentId && fault.repairStatus !== 'RESOLVED'
+    ))) {
+      const equipmentIndex = multimediaEquipment.findIndex((item) => item.id === current.equipmentId);
+      if (equipmentIndex !== -1) {
+        multimediaEquipment[equipmentIndex] = {
+          ...multimediaEquipment[equipmentIndex],
+          state: 'AVAILABLE',
+          note: updated.resolutionNote,
+          updatedAt: new Date().toISOString().slice(0, 10),
+        };
+      }
+    }
+    return HttpResponse.json(updated);
   }),
 
   http.post(`${API_BASE_URL}/operations/equipment/report-fault`, async ({ request }) => {
@@ -1247,6 +1762,20 @@ export const handlers = [
       note: body.description,
       updatedAt: new Date().toISOString().slice(0, 10),
     };
+    multimediaEquipmentFaults.push({
+      id: `${body.equipmentId}-${Date.now()}`,
+      equipmentId: body.equipmentId,
+      description: body.description,
+      reportedBy: 'staff@example.com',
+      reportedAt: new Date().toISOString(),
+      repairStatus: 'OPEN',
+      assignedTo: null,
+      repairDueAt: null,
+      repairCostUgx: null,
+      resolvedAt: null,
+      resolutionNote: null,
+      slaBreached: false,
+    });
     return HttpResponse.json(multimediaEquipment[index]);
   }),
 
@@ -1483,22 +2012,64 @@ export const handlers = [
     const params = new URL(request.url).searchParams;
     const departmentId = params.get('departmentId');
     const status = params.get('status');
-    const financePrices = initialPriceList.map((item, index) => ({
-      id: `00000000-0000-4000-8000-${String(index + 501).padStart(12, '0')}`,
-      departmentId: '00000000-0000-4000-8000-000000000900',
-      service: item.service,
-      unit: ['PER_SESSION', 'PER_HOUR', 'PER_ITEM', 'PER_SESSION'][index],
-      priceUgx: item.rateNumeric,
-      effectiveFrom: '2026-10-01',
-      status: 'ACTIVE',
-      proposedBy: 'finance@unipod.test',
-      updatedAt: '2026-10-01T08:00:00Z',
-    }));
-    const prices = departmentId ? initialCncPrices : financePrices;
+    const prices = departmentId ? initialCncPrices : financePriceListMocks;
     return HttpResponse.json(prices.filter((item) => (
       (!departmentId || item.departmentId === departmentId)
       && (!status || item.status === status)
     )));
+  }),
+
+  http.get(`${API_BASE_URL}/price-list-items/:id`, ({ params }) => {
+    const item = financePriceListMocks.find((price) => price.id === params.id)
+      ?? initialCncPrices.find((price) => price.id === params.id);
+    return item ? HttpResponse.json(item) : new HttpResponse(null, { status: 404 });
+  }),
+
+  http.post(`${API_BASE_URL}/price-list-items`, async ({ request }) => {
+    const body = await request.json();
+    if (!body.departmentId || !String(body.service ?? '').trim() || !Number.isInteger(body.priceUgx)) {
+      return HttpResponse.json({ message: 'The price list request is invalid.' }, { status: 400 });
+    }
+    const created = {
+      id: crypto.randomUUID(),
+      departmentId: body.departmentId,
+      service: String(body.service).trim(),
+      unit: body.unit ?? 'PER_SESSION',
+      priceUgx: body.priceUgx,
+      effectiveFrom: body.effectiveFrom ?? new Date().toISOString().slice(0, 10),
+      status: 'ACTIVE',
+      proposedBy: 'finance@unipod.test',
+      updatedAt: new Date().toISOString(),
+    };
+    financePriceListMocks = [created, ...financePriceListMocks];
+    return HttpResponse.json(created, { status: 201 });
+  }),
+
+  http.put(`${API_BASE_URL}/price-list-items/:id`, async ({ params, request }) => {
+    const body = await request.json();
+    const item = financePriceListMocks.find((price) => price.id === params.id);
+    if (!item) return new HttpResponse(null, { status: 404 });
+    const updated = {
+      ...item,
+      ...(body.service ? { service: String(body.service).trim() } : {}),
+      ...(body.unit ? { unit: body.unit } : {}),
+      ...(Number.isInteger(body.priceUgx) ? { priceUgx: body.priceUgx } : {}),
+      ...(body.effectiveFrom ? { effectiveFrom: body.effectiveFrom } : {}),
+      updatedAt: new Date().toISOString(),
+    };
+    financePriceListMocks = financePriceListMocks.map((price) => (price.id === params.id ? updated : price));
+    return HttpResponse.json(updated);
+  }),
+
+  http.delete(`${API_BASE_URL}/price-list-items/:id`, ({ params }) => {
+    const item = financePriceListMocks.find((price) => price.id === params.id);
+    if (!item) return new HttpResponse(null, { status: 404 });
+    financePriceListMocks = financePriceListMocks.map((price) => (
+      price.id === params.id
+        ? { ...price, status: 'RETIRED', updatedAt: new Date().toISOString() }
+        : price
+    ));
+    return new HttpResponse(null, { status: 204 });
   }),
 
   // CNC & Carpentry orders
@@ -1610,6 +2181,51 @@ export const handlers = [
     return HttpResponse.json(created, { status: 201 });
   }),
 
+  http.get(`${API_BASE_URL}/media/contracts/:id`, ({ params }) => {
+    const contract = eventContracts.find((item) => item.id === params.id);
+    return contract
+      ? HttpResponse.json(contract)
+      : HttpResponse.json({ status: 404, detail: 'Media contract not found.' }, { status: 404 });
+  }),
+
+  http.put(`${API_BASE_URL}/media/contracts/:id`, async ({ params, request }) => {
+    const index = eventContracts.findIndex((item) => item.id === params.id);
+    if (index === -1) return HttpResponse.json({ status: 404, detail: 'Media contract not found.' }, { status: 404 });
+    const current = eventContracts[index];
+    if (current.status !== 'DRAFT' || current.invoiceIds.length > 0) {
+      return HttpResponse.json({ status: 409, detail: 'Only a draft contract without invoices can be changed.' }, { status: 409 });
+    }
+    const body = await request.json();
+    if (!body.client || !body.event_name || !body.event_date || !(body.agreed_price > 0)) {
+      return HttpResponse.json({ status: 400, detail: 'The contract request is invalid.' }, { status: 400 });
+    }
+    const updated = {
+      ...current,
+      client: body.client,
+      eventName: body.event_name,
+      eventDate: body.event_date,
+      venue: body.venue ?? null,
+      agreedPrice: body.agreed_price,
+      currency: (body.currency ?? current.currency ?? 'UGX').toUpperCase(),
+      milestonePaymentDates: body.milestone_payment_dates ?? [],
+      signedContractDocId: body.signed_contract_doc_id ?? null,
+      assignedStaff: body.assigned_staff ?? [],
+      updatedAt: new Date().toISOString(),
+    };
+    eventContracts = eventContracts.map((item, i) => (i === index ? updated : item));
+    return HttpResponse.json(updated);
+  }),
+
+  http.delete(`${API_BASE_URL}/media/contracts/:id`, ({ params }) => {
+    const contract = eventContracts.find((item) => item.id === params.id);
+    if (!contract) return HttpResponse.json({ status: 404, detail: 'Media contract not found.' }, { status: 404 });
+    if (contract.status !== 'DRAFT' || contract.invoiceIds.length > 0) {
+      return HttpResponse.json({ status: 409, detail: 'Only a draft contract without invoices can be deleted.' }, { status: 409 });
+    }
+    eventContracts = eventContracts.filter((item) => item.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
   http.patch(`${API_BASE_URL}/media/contracts/:id/status`, async ({ params, request }) => {
     const index = eventContracts.findIndex((item) => item.id === params.id);
     if (index === -1) return HttpResponse.json({ status: 404, detail: 'Media contract not found.' }, { status: 404 });
@@ -1645,7 +2261,25 @@ export const handlers = [
     return HttpResponse.json(partners);
   }),
 
-  http.post(`${API_BASE_URL}/operations/partners/:id/renew`, async ({ params, request }) => {
+  http.post(`${API_BASE_URL}/operations/partners`, async ({ request }) => {
+    const body = await request.json();
+    const partner = {
+      id: `partner-${Date.now()}`,
+      status: 'Active',
+      ...body,
+    };
+    partners.push(partner);
+    return HttpResponse.json(partner, { status: 201 });
+  }),
+
+  http.delete(`${API_BASE_URL}/operations/partners/:id`, ({ params }) => {
+    const exists = partners.some((partner) => partner.id === params.id);
+    if (!exists) return new HttpResponse(null, { status: 404 });
+    partners = partners.filter((partner) => partner.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.put(`${API_BASE_URL}/operations/partners/:id/mou`, async ({ params, request }) => {
     const { id } = params;
     const body = await request.json();
     const index = partners.findIndex((p) => p.id === id);
@@ -1653,7 +2287,7 @@ export const handlers = [
 
     partners[index] = {
       ...partners[index],
-      renewalDate: body.renewalDate || '12 Nov 2027',
+      renewalDate: body.renewalDate,
       status: 'Active',
     };
     return HttpResponse.json(partners[index]);
@@ -1780,7 +2414,6 @@ export const handlers = [
     return new HttpResponse(new Blob([`Mock receipt PDF for ${result.invoice.receipt.receiptNumber}`], { type: 'application/pdf' }));
   }),
 
-  // Finance / Overview (Daniel Kato, Finance Officer)
   http.get(`${API_BASE_URL}/finance/overview`, () => {
     return HttpResponse.json(initialFinanceOverview);
   }),

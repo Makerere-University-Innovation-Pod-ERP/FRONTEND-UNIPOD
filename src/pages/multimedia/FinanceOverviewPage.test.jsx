@@ -1,8 +1,12 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
+import { http, HttpResponse } from 'msw';
+import { API_BASE_URL } from '@/services/api-client';
+import { server } from '@/mocks/server';
 import { financeOverviewApi } from '@/services/overview';
+import { initialFinanceOverview } from '@/mocks/fixtures/overview';
 import { FinanceOverviewPage } from './FinanceOverviewPage';
 
 function renderPage() {
@@ -22,6 +26,12 @@ function renderPage() {
 }
 
 describe('FinanceOverviewPage', () => {
+  beforeEach(() => {
+    server.use(
+      http.get(`${API_BASE_URL}/finance/overview`, () => HttpResponse.json(initialFinanceOverview)),
+    );
+  });
+
   it('renders page eyebrow, greeting, and subtitle matching the design', async () => {
     renderPage();
 
@@ -43,7 +53,7 @@ describe('FinanceOverviewPage', () => {
     // Card 2
     expect(screen.getByText('AWAITING REVIEW')).toBeInTheDocument();
     expect(screen.getByText('3')).toBeInTheDocument();
-    expect(screen.getByText('Fact-finding + forwarded')).toBeInTheDocument();
+    expect(screen.getByText('Forwarded to departments')).toBeInTheDocument();
 
     // Card 3
     expect(screen.getAllByText('REFINEMENT REQUESTED').length).toBe(2);
@@ -65,7 +75,7 @@ describe('FinanceOverviewPage', () => {
     expect(await screen.findByText('Pipeline at a glance')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /open reports/i })).toBeInTheDocument();
     expect(screen.getByText('SUBMITTED')).toBeInTheDocument();
-    expect(screen.getByText('FACT-FINDING')).toBeInTheDocument();
+    expect(screen.getByText('FORWARDED')).toBeInTheDocument();
     expect(screen.getByText('UNDER REVIEW')).toBeInTheDocument();
     // Also rendered by the metric card above (Card 3) — same label text, two places on the page.
     expect(screen.getAllByText('REFINEMENT REQUESTED').length).toBe(2);

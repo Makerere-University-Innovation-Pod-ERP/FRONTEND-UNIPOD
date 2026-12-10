@@ -19,6 +19,41 @@ export function useTrainingDepartments(token) {
   });
 }
 
+export function useTrainingInstructorAvailability(token, enabled) {
+  return useQuery({
+    queryKey: ['training', 'instructor-availability'],
+    queryFn: ({ signal }) => trainingApi.instructorAvailability(token, signal),
+    enabled,
+  });
+}
+
+export function useCreateInstructorAvailability(token) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body) => trainingApi.createInstructorAvailability(body, token),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['training', 'instructor-availability'] }),
+  });
+}
+
+export function useUpdateInstructorAvailability(token) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }) => trainingApi.updateInstructorAvailability(id, body, token),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['training', 'instructor-availability'], (old) =>
+        (old ?? []).map((item) => (item.id === updated.id ? updated : item)));
+    },
+  });
+}
+
+export function useDeleteInstructorAvailability(token) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id) => trainingApi.deleteInstructorAvailability(id, token),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['training', 'instructor-availability'] }),
+  });
+}
+
 function useSessionUpdater() {
   const queryClient = useQueryClient();
   return (updatedSession) => {
@@ -34,6 +69,26 @@ export function useCreateSession(token) {
   return useMutation({
     mutationFn: (body) => trainingApi.createSession(body, token),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: TRAINING_OVERVIEW_KEY }),
+  });
+}
+
+export function useUpdateSession(token) {
+  const update = useSessionUpdater();
+  return useMutation({
+    mutationFn: ({ id, body }) => trainingApi.updateSession(id, body, token),
+    onSuccess: update,
+  });
+}
+
+export function useDeleteSession(token) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id) => trainingApi.deleteSession(id, token),
+    onSuccess: (_result, id) => {
+      queryClient.setQueryData(TRAINING_OVERVIEW_KEY, (old) => (old
+        ? { ...old, sessions: old.sessions.filter((session) => session.id !== id) }
+        : old));
+    },
   });
 }
 
@@ -80,6 +135,18 @@ export function useCreateFollowUp(token) {
   return useMutation({
     mutationFn: (body) => trainingApi.createFollowUp(body, token),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: TRAINING_OVERVIEW_KEY }),
+  });
+}
+
+export function useDeleteMentorshipFollowUp(token) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id) => trainingApi.deleteFollowUp(id, token),
+    onSuccess: (_result, id) => {
+      queryClient.setQueryData(TRAINING_OVERVIEW_KEY, (old) => (old
+        ? { ...old, followUps: old.followUps.filter((item) => item.id !== id) }
+        : old));
+    },
   });
 }
 

@@ -8,11 +8,15 @@ import {
   CheckCircle2,
   CircleAlert,
   CircleDashed,
+  CircleHelp,
   CircleSlash,
   LoaderCircle,
   RotateCw,
   Save,
 } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { PageGuide, usePageGuide } from '@/components/PageGuide';
+import { PageHeroBanner } from '@/components/PageHeroBanner';
 import { useDecisionView, useRecordDecision } from '@/hooks/useCoordinator';
 import { ApiError } from '@/services/api-client';
 import { formatDate, formatStage } from '@/lib/presentation';
@@ -32,6 +36,7 @@ import './coordinator.css';
 
 const DECISION_PRESENTATION = {
   pending: { label: 'Pending', Icon: CircleDashed },
+  submitted: { label: 'Submitted', Icon: CheckCircle2 },
   recommended: { label: 'Recommended', Icon: CheckCircle2 },
   changes_needed: { label: 'Changes needed', Icon: CircleAlert },
   not_recommended: { label: 'Not recommended', Icon: CircleSlash },
@@ -44,6 +49,25 @@ const OUTCOME_CONSEQUENCE = {
     'The brief moves to Refinement requested. You then raise the specific changes for the submitter.',
   closed: 'The brief is closed. The written reason is recorded against it and kept in its history.',
 };
+
+const COORDINATOR_DECISION_GUIDE_KEY = 'coordinator-decision-guide-dismissed';
+const COORDINATOR_DECISION_GUIDE_STEPS = [
+  {
+    target: '#coordinator-decision-summary',
+    title: 'Review the brief',
+    description: 'Read the summary and check how many reviewers have submitted their recommendation.',
+  },
+  {
+    target: '#coordinator-decision-reviews',
+    title: 'Weigh the reviewer decisions',
+    description: 'Compare what each reviewer recommended before you record the coordinator outcome.',
+  },
+  {
+    target: '#coordinator-decision-form',
+    title: 'Record the outcome',
+    description: 'Confirm the brief, request an improvement, or close it. A closed decision needs a written reason.',
+  },
+];
 
 const decisionSchema = z
   .object({
@@ -76,6 +100,11 @@ export function CoordinatorDecisionPage({ token, onUnauthorized }) {
   const [searchParams] = useSearchParams();
   const query = useDecisionView(token, id);
   const { data, isLoading, error } = query;
+  const guide = usePageGuide({
+    storageKey: COORDINATOR_DECISION_GUIDE_KEY,
+    steps: COORDINATOR_DECISION_GUIDE_STEPS,
+    ready: !isLoading && Boolean(data),
+  });
 
   const unauthorized = error instanceof ApiError && error.status === 401;
 
@@ -85,19 +114,51 @@ export function CoordinatorDecisionPage({ token, onUnauthorized }) {
 
   return (
     <div className="live-page page-enter">
-      <div className="live-page-heading">
-        <div>
-          <p className="eyebrow">COORDINATOR · DECISION</p>
-          <h1>Record the decision.</h1>
-          <p>Every reviewer&rsquo;s choice and comment, then the outcome for this brief.</p>
-        </div>
-        <div className="heading-actions">
-          <Link className="btn btn-outline" to={id ? `/coordinator/briefs/${id}` : '/coordinator'}>
-            <ArrowLeft size={15} aria-hidden="true" />
-            Back to the brief
-          </Link>
-        </div>
-      </div>
+      <PageHeroBanner
+        id="coordinator-decision-title"
+        className="coordinator-hero"
+        eyebrow="COORDINATOR · DECISION"
+        title={<>Record the <em>decision.</em></>}
+        description="Every reviewer’s choice and comment, then the outcome for this brief."
+        metaPrimary={data ? `${data.reviews?.length ?? 0} reviewer records` : 'Decision record'}
+        metaSecondary={data?.brief ? formatStage(data.brief.stage) : 'Compare reviews & confirm outcome'}
+        icon={CheckCircle2}
+        statValue={data ? (data.reviews?.length ?? 0) : '—'}
+        statLabel="reviews recorded"
+        actions={(
+          <>
+            <TooltipProvider delayDuration={0}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    ref={guide.triggerRef}
+                    type="button"
+                    aria-label="How to use this page"
+                    className={`btn btn-outline inbox-hero-guide-trigger${guide.dismissed ? ' is-compact' : ''}`}
+                    onClick={guide.openGuide}
+                  >
+                    <CircleHelp size={15} aria-hidden="true" />
+                    <span className="guide-trigger-label">How to use this page</span>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent
+                  className="page-guide-trigger-tooltip"
+                  side="bottom"
+                  align="start"
+                  sideOffset={8}
+                  collisionPadding={12}
+                >
+                  Open a guided walkthrough of weighing reviewer decisions and recording the outcome.
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+            <Link className="btn btn-outline" to={id ? `/coordinator/briefs/${id}` : '/coordinator'}>
+              <ArrowLeft size={15} aria-hidden="true" />
+              Back to the brief
+            </Link>
+          </>
+        )}
+      />
 
       {isLoading && (
         <LoadingSkeleton label="Loading the review record…" variant="detail" />
@@ -125,6 +186,7 @@ export function CoordinatorDecisionPage({ token, onUnauthorized }) {
           preselected={searchParams.get('outcome')}
         />
       )}
+      <PageGuide guide={guide} steps={COORDINATOR_DECISION_GUIDE_STEPS} label="Coordinator" titleId="coordinator-decision-tour" />
     </div>
   );
 }
@@ -139,7 +201,7 @@ function DecisionView({ token, id, view, preselected }) {
 
   return (
     <>
-      <section className="live-panel">
+      <section id="coordinator-decision-summary" className="live-panel">
         <div className="coordinator-brief-header">
           <div>
             <p className="coordinator-brief-eyebrow">
@@ -160,7 +222,7 @@ function DecisionView({ token, id, view, preselected }) {
         </p>
       </section>
 
-      <section className="live-panel">
+      <section id="coordinator-decision-reviews" className="live-panel">
         <div className="live-panel-heading">
           <div>
             <p className="eyebrow">REVIEWER DECISIONS</p>
@@ -250,7 +312,7 @@ function DecisionForm({ token, id, brief, canRecordDecision, lockedReason, prese
       });
 
   return (
-    <form className="live-panel" onSubmit={handleSubmit(onSubmit)} noValidate>
+    <form id="coordinator-decision-form" className="live-panel" onSubmit={handleSubmit(onSubmit)} noValidate>
       <div className="live-panel-heading">
         <div>
           <p className="eyebrow">OUTCOME</p>

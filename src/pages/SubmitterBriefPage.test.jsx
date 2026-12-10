@@ -109,6 +109,96 @@ describe('SubmitterBriefPage', () => {
     expect(await screen.findByText('Campus solar map')).toBeInTheDocument();
     expect(backendApi.submitterSubmissionDetail).toHaveBeenCalledWith('test-token', 'IH-26029', expect.any(AbortSignal));
   });
+
+  it('shows and submits a backend information-request reply on the brief page', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(backendApi, 'submitterSubmissionDetail').mockResolvedValue({
+      submission: {
+        id: 'IH-26040',
+        code: 'GEN-2026-014',
+        stage: 'AWAITING_INFORMATION',
+        title: 'Campus solar map',
+        category: 'general',
+        purpose: 'Map solar potential',
+        problemAddressed: 'No shared map exists',
+        informationRequestedNote: 'Please clarify which campus buildings are included.',
+        responsibleSectorName: null,
+        studentNumber: null,
+        programme: null,
+        supervisor: null,
+        receivedAt: '2026-12-01',
+        updatedAt: '2026-12-02',
+      },
+      documents: [],
+    });
+    const replySubmission = vi.spyOn(backendApi, 'replySubmission').mockResolvedValue({
+      id: 'IH-26040',
+      stage: 'SUBMITTED',
+      informationRequestedNote: null,
+      updatedAt: '2026-12-06',
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/submissions/IH-26040']}>
+        <Routes>
+          <Route
+            path="/submissions/:id"
+            element={<SubmitterBriefPage session={SESSION} onUnauthorized={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole('heading', { name: 'Reply to this information request' })).toBeInTheDocument();
+    expect(screen.getByText('Please clarify which campus buildings are included.')).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Your reply/), 'Include the main and satellite campuses.');
+    await user.click(screen.getByRole('button', { name: /send reply to reception/i }));
+
+    expect(replySubmission).toHaveBeenCalledWith('test-token', 'IH-26040', {
+      note: 'Include the main and satellite campuses.',
+    });
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Your reply was sent to reception. Your brief is back in the queue.',
+    );
+  });
+
+  it('shows resubmitted briefs as awaiting coordinator review', async () => {
+    vi.spyOn(backendApi, 'submitterSubmissionDetail').mockResolvedValue({
+      submission: {
+        id: 'IH-26030',
+        code: 'IH-26030',
+        stage: 'RESUBMITTED',
+        title: 'Campus solar map',
+        category: 'student',
+        purpose: 'Map solar potential',
+        problemAddressed: 'No shared map exists',
+        responsibleSectorName: null,
+        studentNumber: null,
+        programme: null,
+        supervisor: null,
+        receivedAt: null,
+        updatedAt: null,
+      },
+      documents: [],
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/submissions/IH-26030']}>
+        <Routes>
+          <Route
+            path="/submissions/:id"
+            element={<SubmitterBriefPage session={SESSION} onUnauthorized={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Campus solar map')).toBeInTheDocument();
+    expect(screen.getByText('Resubmitted', { selector: '.stage-pill' })).toBeInTheDocument();
+    expect(screen.getByText('Awaiting coordinator')).toBeInTheDocument();
+    expect(screen.getByText(/resubmitted brief is waiting for the Innovation Coordinator/i)).toBeInTheDocument();
+    expect(screen.queryByText(/No action is needed right now/)).not.toBeInTheDocument();
+  });
 });
 
 afterEach(() => {

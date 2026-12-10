@@ -50,6 +50,17 @@ describe('authenticated API requests', () => {
     window.removeEventListener(API_ACTION_SUCCESS_EVENT, listener);
   });
 
+  it('reports a login rejection as a credential problem, not an expired session', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(401, {})));
+
+    await expect(request('/auth/login', {
+      body: { email: 'user@example.test', password: 'wrong-password' },
+    })).rejects.toMatchObject({
+      message: 'Unable to sign in. Check your email and password, or contact an administrator.',
+      status: 401,
+    });
+  });
+
   it('renews an expired access token and retries without ending the user session', async () => {
     const oldToken = makeMockToken(['ROLE_SUBMITTER'], 'submitter');
     const [header, encodedPayload, signature] = oldToken.split('.');

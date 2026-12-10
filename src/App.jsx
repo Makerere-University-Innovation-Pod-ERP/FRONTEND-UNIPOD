@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BackendWorkspace } from '@/components/BackendWorkspace';
+import { AccessRestricted } from '@/components/AccessRestricted';
 import {
   clearSession,
   canCreateSubmission,
@@ -12,7 +13,6 @@ import {
 } from '@/lib/auth';
 import {
   COORDINATOR_ONLY_REASON,
-  isFactFindingOfficer,
   isFinanceOfficer,
   isMultimediaOfficer,
   isReceptionist,
@@ -31,6 +31,7 @@ import { LiveDashboard } from '@/pages/LiveDashboard';
 import { LiveSubmissions } from '@/pages/LiveSubmissions';
 import { ReceptionQueuePage } from '@/pages/ReceptionQueuePage';
 import { AdminManagementPage } from '@/pages/admin/AdminManagementPage';
+import { DepartmentManagementPage } from '@/pages/admin/DepartmentManagementPage';
 import { UserManagementPage } from '@/pages/admin/UserManagementPage';
 import { AuditLogPage } from '@/pages/admin/AuditLogPage';
 import { RulesManagerPage } from '@/pages/RulesManagerPage';
@@ -42,16 +43,11 @@ import { SubmitterBriefPage } from '@/pages/SubmitterBriefPage';
 import { RespondToRequestPage } from '@/pages/RespondToRequestPage';
 import { MySubmissionsPage } from '@/pages/MySubmissionsPage';
 import {
-  SubmitterBookingsPage,
   SubmitterInvoicesPage,
   SubmitterServiceRequestsPage,
 } from '@/pages/SubmitterSectionPage';
 import { SubmitterMediaDeliveryPage } from '@/pages/SubmitterMediaDeliveryPage';
-import { FactFindingOverview } from '@/pages/fact-finding/FactFindingOverview';
-import { FactFindingWorkspace } from '@/pages/fact-finding/FactFindingWorkspace';
-import { FactFindingCaseFile } from '@/pages/fact-finding/FactFindingCaseFile';
-import { DepartmentQueue } from '@/pages/fact-finding/DepartmentQueue';
-import { DepartmentResponsePage } from '@/pages/fact-finding/DepartmentResponsePage';
+import { MyTrainingMentorshipPage } from '@/pages/MyTrainingMentorshipPage';
 import { ReviewerOverview } from '@/pages/reviewer/ReviewerOverview';
 import { ReviewerWorkspace } from '@/pages/reviewer/ReviewerWorkspace';
 import { CoordinatorBriefPage } from '@/pages/coordinator/CoordinatorBriefPage';
@@ -64,12 +60,12 @@ import { MediaServicesPage } from '@/pages/multimedia/MediaServicesPage';
 import { StudentsFollowedUpPage } from '@/pages/multimedia/StudentsFollowedUpPage';
 import { EquipmentListPage as MultimediaEquipmentListPage } from '@/pages/multimedia/EquipmentListPage';
 import { ReportFaultPage as MultimediaReportFaultPage } from '@/pages/multimedia/ReportFaultPage';
-import { EquipmentLendingPage as MultimediaEquipmentLendingPage } from '@/pages/multimedia/EquipmentLendingPage';
 import { PodcastBookingPage } from '@/pages/multimedia/PodcastBookingPage';
 import { ContractsPage } from '@/pages/multimedia/ContractsPage';
 import { PartnersMousPage } from '@/pages/multimedia/PartnersMousPage';
 import { FinanceOverviewPage } from '@/pages/multimedia/FinanceOverviewPage';
 import { PriceListsInvoicesPage } from '@/pages/multimedia/PriceListsInvoicesPage';
+import { PaymentVerificationPage } from '@/pages/multimedia/PaymentVerificationPage';
 import { ReportsAnalyticsPage } from '@/pages/ReportsAnalyticsPage';
 import { ReviewerCaseFile } from '@/pages/reviewer/ReviewerCaseFile';
 import { NewOrderPage } from '@/pages/textile/NewOrderPage';
@@ -131,7 +127,6 @@ const TRAINING_READ_ROLES = new Set([
   'ROLE_DEPARTMENT_COORDINATOR',
   'ROLE_INNOVATION_COORDINATOR',
   'ROLE_RECEPTIONIST',
-  'ROLE_FACT_FINDING_OFFICER',
   'ROLE_REVIEWER',
   'ROLE_SECTOR_OFFICER',
   'ROLE_IP_LIAISON',
@@ -153,17 +148,12 @@ function OtherModulePage({ title }) {
   );
 }
 
-function AccessRestricted({ label }) {
-  return <div className="live-panel not-found-live"><p className="eyebrow">ACCESS RESTRICTED</p><h1>{label}</h1></div>;
-}
-
 function AuthenticatedApp({
   session,
   health,
   onLogout,
 }) {
   const browserPush = useBrowserPushNotifications(session.accessToken, onLogout);
-  const canFactFind = isFactFindingOfficer(session.roles);
   const canReview = isReviewer(session.roles);
   const canCoordinate = isInnovationCoordinator(session.roles);
   const canTextile = isTextileDomainOwner(session.roles);
@@ -171,15 +161,15 @@ function AuthenticatedApp({
   const canReception = isReceptionist(session.roles);
   const canFinance = isFinanceOfficer(session.roles);
   const canMultimedia = isMultimediaOfficer(session.roles);
+  const canApproveStudioBookings = ['ROLE_ADMINISTRATOR', 'ROLE_INNOVATION_COORDINATOR', 'ROLE_DEPARTMENT_COORDINATOR', 'ROLE_SECTOR_OFFICER'].some((role) => session.roles.includes(role));
   const isAdministrator = session.roles.includes('ROLE_ADMINISTRATOR');
   const canManageEquipment = isAdministrator || session.roles.includes('ROLE_DEPARTMENT_COORDINATOR');
-  const canReadTraining = session.roles.some((role) => TRAINING_READ_ROLES.has(role));
+  const canReadTraining = canMultimedia || session.roles.some((role) => TRAINING_READ_ROLES.has(role));
   const canReadPartners = session.roles.some((role) => [
     'ROLE_ADMINISTRATOR',
     'ROLE_DEPARTMENT_COORDINATOR',
     'ROLE_INNOVATION_COORDINATOR',
     'ROLE_RECEPTIONIST',
-    'ROLE_FACT_FINDING_OFFICER',
     'ROLE_REVIEWER',
     'ROLE_SECTOR_OFFICER',
     'ROLE_IP_LIAISON',
@@ -191,7 +181,6 @@ function AuthenticatedApp({
     'ROLE_DEPARTMENT_COORDINATOR',
     'ROLE_INNOVATION_COORDINATOR',
     'ROLE_RECEPTIONIST',
-    'ROLE_FACT_FINDING_OFFICER',
     'ROLE_REVIEWER',
     'ROLE_SECTOR_OFFICER',
     'ROLE_IP_LIAISON',
@@ -228,7 +217,7 @@ function AuthenticatedApp({
     ? <Page token={session.accessToken} onUnauthorized={onLogout} />
     : <AccessRestricted label="Equipment management access is required." />);
   const multimediaEquipment = (Page) => (canMultimedia || canManageEquipment
-    ? <Page token={session.accessToken} onUnauthorized={onLogout} />
+    ? <Page token={session.accessToken} roles={session.roles} onUnauthorized={onLogout} />
     : <AccessRestricted label="Equipment management access is required." />);
   const textileEquipment = (Page) => (canTextile || canManageEquipment
     ? <Page token={session.accessToken} onUnauthorized={onLogout} />
@@ -249,28 +238,6 @@ function AuthenticatedApp({
     <BrowserRouter>
       <BackendWorkspace session={session} health={health} onLogout={onLogout} textileOnly={TEXTILE_ONLY}>
         <Routes>
-          {isTelecoms ? (
-            <>
-              {/* Telecoms Operations (Domain 6: Assignment 11) - Only Telecoms screens */}
-              <Route path="/" element={<Navigate to="/telecoms/requests" replace />} />
-              <Route path="/overview" element={<Navigate to="/telecoms/requests" replace />} />
-              <Route path="/telecoms" element={<Navigate to="/telecoms/requests" replace />} />
-              <Route path="/telecoms/requests/new" element={telecoms(NewRequestPage)} />
-              <Route path="/telecoms/review" element={telecoms(RequestReviewPage)} />
-              <Route path="/telecoms/board" element={telecoms(RequestBoardPage)} />
-              <Route path="/telecoms/requests" element={telecoms(RequestsIndexPage)} />
-              <Route path="/telecoms/requests/:id" element={telecoms(RequestPage)} />
-              <Route path="/telecoms/lab-booking" element={telecoms(LabBookingPage)} />
-              <Route path="/telecoms/equipment" element={telecoms(EquipmentListPage)} />
-              <Route path="/telecoms/equipment/lending" element={telecoms(EquipmentLendingPage)} />
-              <Route path="/telecoms/bootcamps" element={telecoms(BootcampSessionsPage)} />
-              <Route path="/telecoms/stock" element={telecoms(TelecomsStockListPage)} />
-              <Route path="/telecoms/stock/movements" element={telecoms(TelecomsStockMovementPage)} />
-              <Route path="/notifications/open/:entityType/:entityId" element={<NotificationRecordRedirectPage token={session.accessToken} onUnauthorized={onLogout} />} />
-              <Route path="/notifications" element={<NotificationsPage token={session.accessToken} roles={session.roles} onUnauthorized={onLogout} browserPush={browserPush} />} />
-              <Route path="*" element={<Navigate to="/telecoms/requests" replace />} />
-            </>
-          ) : (
             <>
               {TEXTILE_ONLY ? null : <>
           <Route path="/overview" element={<Navigate to="/" replace />} />
@@ -292,13 +259,15 @@ function AuthenticatedApp({
           <Route path="/multimedia/mentorship" element={multimedia(StudentsFollowedUpPage)} />
           <Route path="/multimedia/equipment" element={multimediaEquipment(MultimediaEquipmentListPage)} />
           <Route path="/multimedia/equipment/report-fault" element={multimediaEquipment(MultimediaReportFaultPage)} />
-          <Route path="/multimedia/equipment/lending" element={multimediaEquipment(MultimediaEquipmentLendingPage)} />
-          <Route path="/multimedia/podcast" element={multimedia(PodcastBookingPage)} />
+          <Route path="/multimedia/podcast" element={canMultimedia || canApproveStudioBookings
+            ? <PodcastBookingPage token={session.accessToken} roles={session.roles} onUnauthorized={onLogout} />
+            : <AccessRestricted label="Multimedia screens are only available to the Multimedia officer." />} />
           <Route path="/multimedia/contracts" element={multimedia(ContractsPage)} />
           <Route path="/partners" element={canReadPartners ? <PartnersMousPage token={session.accessToken} roles={session.roles} onUnauthorized={onLogout} /> : <AccessRestricted label="Your account cannot view partners." />} />
           <Route path="/multimedia/partners" element={canReadPartners ? <PartnersMousPage token={session.accessToken} roles={session.roles} onUnauthorized={onLogout} /> : <AccessRestricted label="Your account cannot view partners." />} />
           <Route path="/operations/partners" element={canReadPartners ? <PartnersMousPage token={session.accessToken} roles={session.roles} onUnauthorized={onLogout} /> : <AccessRestricted label="Your account cannot view partners." />} />
           <Route path="/finance/partners" element={canReadPartners ? <PartnersMousPage token={session.accessToken} roles={session.roles} onUnauthorized={onLogout} /> : <AccessRestricted label="Your account cannot view partners." />} />
+          <Route path="/finance/payments" element={finance(PaymentVerificationPage)} />
           <Route path="/finance/invoices" element={finance(PriceListsInvoicesPage)} />
           <Route path="/finance/prices" element={finance(PriceListsInvoicesPage)} />
           <Route path="/invoices" element={finance(PriceListsInvoicesPage)} />
@@ -311,10 +280,11 @@ function AuthenticatedApp({
           <Route path="/my-submissions" element={session.roles.includes('ROLE_SUBMITTER') ? <MySubmissionsPage token={session.accessToken} onUnauthorized={onLogout} /> : <AccessRestricted label="This page is for submitter accounts." />} />
           <Route path="/my-submissions/service-requests" element={submitter(SubmitterServiceRequestsPage)} />
           <Route path="/my-submissions/invoices" element={submitter(SubmitterInvoicesPage)} />
+          <Route path="/my-submissions/training-mentorship" element={submitter(MyTrainingMentorshipPage)} />
           <Route path="/my-submissions/media/:id" element={submitter(SubmitterMediaDeliveryPage)} />
-          <Route path="/my-submissions/bookings" element={submitter(SubmitterBookingsPage)} />
           <Route path="/reception" element={session.roles.some((role) => SUBMISSION_INTAKE_ROLES.includes(role)) ? <ReceptionQueuePage token={session.accessToken} onUnauthorized={onLogout} /> : <AccessRestricted label="Your account cannot view the reception queue." />} />
           <Route path="/management" element={session.roles.includes('ROLE_ADMINISTRATOR') ? <AdminManagementPage token={session.accessToken} onUnauthorized={onLogout} /> : <AccessRestricted label="Administrator access is required." />} />
+          <Route path="/department-management" element={session.roles.includes('ROLE_ADMINISTRATOR') ? <DepartmentManagementPage token={session.accessToken} onUnauthorized={onLogout} /> : <AccessRestricted label="Administrator access is required." />} />
           <Route path="/user-management" element={session.roles.includes('ROLE_ADMINISTRATOR') ? <UserManagementPage token={session.accessToken} onUnauthorized={onLogout} /> : <AccessRestricted label="Administrator access is required." />} />
           <Route path="/audit-log" element={session.roles.includes('ROLE_ADMINISTRATOR') ? <AuditLogPage token={session.accessToken} onUnauthorized={onLogout} /> : <AccessRestricted label="Administrator access is required." />} />
           <Route path="/rules/manager" element={isAdministrator ? <RulesManagerPage token={session.accessToken} /> : <AccessRestricted label="The department rules manager is only available to administrators." />} />
@@ -330,11 +300,6 @@ function AuthenticatedApp({
           <Route path="/reception/missing-documents" element={reception(MissingDocumentsPage)} />
           <Route path="/reception/walk-in" element={reception(WalkInSubmissionPage)} />
           <Route path="/reception/walk-in/confirmation" element={canReception ? <WalkInSubmittedPage staffName={session.subject} /> : <AccessRestricted label="The Reception screens are only available to reception staff." />} />
-          <Route path="/fact-finding" element={canFactFind ? <FactFindingOverview token={session.accessToken} onUnauthorized={onLogout} /> : <AccessRestricted label="Fact-finding is only available to fact-finding officers." />} />
-          <Route path="/fact-finding/queue" element={canFactFind ? <FactFindingWorkspace token={session.accessToken} onUnauthorized={onLogout} /> : <AccessRestricted label="Fact-finding is only available to fact-finding officers." />} />
-          <Route path="/fact-finding/cases/:id" element={canFactFind ? <FactFindingCaseFile token={session.accessToken} onUnauthorized={onLogout} /> : <AccessRestricted label="Fact-finding is only available to fact-finding officers." />} />
-          <Route path="/fact-finding/department" element={canFactFind ? <DepartmentQueue token={session.accessToken} onUnauthorized={onLogout} /> : <AccessRestricted label="Fact-finding is only available to fact-finding officers." />} />
-          <Route path="/fact-finding/department/:id" element={canFactFind ? <DepartmentResponsePage token={session.accessToken} onUnauthorized={onLogout} /> : <AccessRestricted label="Fact-finding is only available to fact-finding officers." />} />
           <Route path="/reviewer" element={canReview ? <ReviewerOverview token={session.accessToken} onUnauthorized={onLogout} /> : <AccessRestricted label="The reviewer workspace is only available to reviewers." />} />
           <Route path="/reviewer/workspace" element={canReview ? <ReviewerWorkspace token={session.accessToken} onUnauthorized={onLogout} /> : <AccessRestricted label="The reviewer workspace is only available to reviewers." />} />
           <Route path="/coordinator" element={canCoordinate ? <CoordinatorBriefPage token={session.accessToken} onUnauthorized={onLogout} /> : <AccessRestricted label={COORDINATOR_ONLY_REASON} />} />

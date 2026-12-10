@@ -29,7 +29,27 @@ async function acceptAllRules(user) {
   }
 }
 
+async function acceptProcessOverview(user) {
+  await user.click(await screen.findByRole('button', { name: /^accept and continue$/i }));
+}
+
 describe('NewSubmissionPage wizard', () => {
+  it('requires submitters to acknowledge the process overview on arrival', async () => {
+    const user = userEvent.setup();
+    renderPage({ isSubmitter: true });
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('WHAT HAPPENS NEXT')).toBeInTheDocument();
+    expect(within(dialog).getByRole('heading', { name: 'Your idea has room to grow.' })).toBeInTheDocument();
+    expect(within(dialog).getByText(/reception reviews your brief/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/your brief is connected to your account/i)).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: /close/i })).not.toBeInTheDocument();
+
+    await acceptProcessOverview(user);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText(/step 01 of 05/i)).toBeInTheDocument();
+  });
+
   it('blocks advancing past Details until the required fields are filled', async () => {
     const user = userEvent.setup();
     renderPage();
@@ -69,6 +89,8 @@ describe('NewSubmissionPage wizard', () => {
     await user.click(screen.getByRole('button', { name: /^(next|continue)$/i }));
 
     expect(await screen.findByText(/step 04 of 05/i)).toBeInTheDocument();
+    expect(screen.getByText('Good-faith participation').closest('li')).toHaveClass('is-required');
+    expect(screen.getByText('Impartial review').closest('li')).toHaveClass('is-reference');
     expect(await screen.findByText(/originality and attribution/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^(next|continue)$/i }));
     expect(await screen.findByText(/must accept the rules/i)).toBeInTheDocument();
@@ -76,6 +98,13 @@ describe('NewSubmissionPage wizard', () => {
     await acceptAllRules(user);
     await user.click(screen.getByRole('button', { name: /^(next|continue)$/i }));
     expect(await screen.findByText(/step 05 of 05/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Project overview' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Student details' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Your documents' })).toBeInTheDocument();
+    expect(screen.getByText('Solar Dryer for Smallholder Farmers')).toBeInTheDocument();
+    expect(screen.getByText('brief.pdf')).toBeInTheDocument();
+    expect(screen.getByText('recommendation.pdf')).toBeInTheDocument();
+    expect(screen.getByText('Accepted', { exact: true })).toBeInTheDocument();
   }, 30000);
 
   it('does not create a brief from an implicit form submission', async () => {
@@ -85,6 +114,7 @@ describe('NewSubmissionPage wizard', () => {
       title: 'Community solar dryer',
     });
     const { container } = renderPage({ isSubmitter: true });
+    await acceptProcessOverview(user);
 
     await user.click(screen.getByRole('radio', { name: /general innovation/i }));
     await user.click(screen.getByRole('button', { name: /^(next|continue)$/i }));
@@ -121,6 +151,7 @@ describe('NewSubmissionPage wizard', () => {
     });
     const submitSubmission = vi.spyOn(backendApi, 'submitSubmission').mockResolvedValue(created);
     renderPage({ isSubmitter: true });
+    await acceptProcessOverview(user);
 
     expect(screen.queryByLabelText(/submitter id/i)).not.toBeInTheDocument();
     await user.click(screen.getByRole('radio', { name: /general innovation/i }));
@@ -173,6 +204,7 @@ describe('NewSubmissionPage wizard', () => {
       isSubmitter: true,
       initialEntry: '/submissions/new?category=service_request',
     });
+    await acceptProcessOverview(user);
 
     expect(screen.getByRole('heading', { name: 'Request a UniPod service.' })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /service request/i })).toBeChecked();
@@ -223,6 +255,7 @@ describe('NewSubmissionPage wizard', () => {
       isSubmitter: true,
       initialEntry: '/submissions/new?category=service_request',
     });
+    await acceptProcessOverview(user);
 
     await user.click(screen.getByRole('button', { name: /^next$/i }));
     await user.click(screen.getByRole('button', { name: /^next$/i }));
@@ -234,6 +267,7 @@ describe('NewSubmissionPage wizard', () => {
   it('previews and removes a selected document before continuing', async () => {
     const user = userEvent.setup();
     const { container } = renderPage({ isSubmitter: true });
+    await acceptProcessOverview(user);
     await user.click(screen.getByRole('radio', { name: /general innovation/i }));
     await user.click(screen.getByRole('button', { name: /^(next|continue)$/i }));
     await user.type(screen.getByPlaceholderText(/give the project a clear/i), 'Community solar dryer');
@@ -257,6 +291,7 @@ describe('NewSubmissionPage wizard', () => {
   it('does not let submitters mark a recommendation letter as verified', async () => {
     const user = userEvent.setup();
     const { container } = renderPage({ isSubmitter: true });
+    await acceptProcessOverview(user);
     await user.click(screen.getByRole('button', { name: /^(next|continue)$/i }));
 
     expect(screen.getByText(/fields marked \*/i)).toBeInTheDocument();
@@ -278,6 +313,7 @@ describe('NewSubmissionPage wizard', () => {
     const createSubmission = vi.spyOn(backendApi, 'createSubmission').mockResolvedValue({ id: 'draft-1', title: 'Untitled' });
     const submitSubmission = vi.spyOn(backendApi, 'submitSubmission');
     renderPage({ isSubmitter: true });
+    await acceptProcessOverview(user);
 
     await user.click(screen.getByRole('button', { name: /^(next|continue)$/i }));
     await user.type(screen.getByPlaceholderText(/give the project a clear/i), 'Half-finished idea');
@@ -293,6 +329,7 @@ describe('NewSubmissionPage wizard', () => {
     const createSubmission = vi.spyOn(backendApi, 'createSubmission').mockResolvedValue({ id: 'draft-2', title: 'Untitled' });
     const updateSubmission = vi.spyOn(backendApi, 'updateSubmission').mockResolvedValue({ id: 'draft-2', title: 'Untitled' });
     renderPage({ isSubmitter: true });
+    await acceptProcessOverview(user);
 
     await user.click(screen.getByRole('button', { name: /^(next|continue)$/i }));
     await user.type(screen.getByPlaceholderText(/give the project a clear/i), 'Draft one');
@@ -307,31 +344,39 @@ describe('NewSubmissionPage wizard', () => {
     expect(updateSubmission).toHaveBeenCalledWith('test-token', 'draft-2', expect.objectContaining({ purpose: 'More context now.' }));
   });
 
-  it('resumes an existing draft, prefilling its fields from /me/submissions/{id}', async () => {
+  it('resumes an existing draft, prefilling its fields and stored documents', async () => {
     const user = userEvent.setup();
-    vi.spyOn(backendApi, 'submitterSubmissionDetail').mockResolvedValue({
-      submission: {
-        id: 'draft-3',
-        category: 'student',
-        title: 'Resumed idea',
-        purpose: 'Resumed purpose.',
-        problemAddressed: 'Resumed problem.',
-        studentNumber: 'S24/0001',
-        programme: 'BSc Software Engineering',
-        supervisor: 'Dr. Resumed',
-        recommendationLetterStatus: 'not_required',
-        acceptedRulesVersion: null,
-      },
-      documents: [],
+    vi.spyOn(backendApi, 'submitterDraftDetail').mockResolvedValue({
+      id: 'draft-3',
+      category: 'student',
+      title: 'Resumed idea',
+      purpose: 'Resumed purpose.',
+      problemAddressed: 'Resumed problem.',
+      studentNumber: 'S24/0001',
+      programme: 'BSc Software Engineering',
+      supervisor: 'Dr. Resumed',
+      recommendationLetterStatus: 'not_required',
+      acceptedRulesVersion: null,
+      documents: [{
+        id: 'document-3',
+        name: 'Project brief or description document',
+        originalFilename: 'resumed-brief.pdf',
+        status: 'SUBMITTED',
+      }],
     });
     renderPage({ isSubmitter: true, initialEntry: '/submissions/draft-3/edit' });
 
-    expect(backendApi.submitterSubmissionDetail).toHaveBeenCalledWith('test-token', 'draft-3', expect.any(AbortSignal));
+    expect(backendApi.submitterDraftDetail).toHaveBeenCalledWith('test-token', 'draft-3', expect.any(AbortSignal));
+    await acceptProcessOverview(user);
     await screen.findByRole('radio', { name: /student project/i, checked: true });
     await user.click(screen.getByRole('button', { name: /^(next|continue)$/i }));
 
     expect(await screen.findByDisplayValue('Resumed idea')).toBeInTheDocument();
     expect(screen.getByDisplayValue('Resumed purpose.')).toBeInTheDocument();
     expect(screen.getByDisplayValue('S24/0001')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^(next|continue)$/i }));
+    await screen.findByText(/step 03 of 05/i);
+    await user.click(screen.getByRole('button', { name: /^(next|continue)$/i }));
+    expect(await screen.findByText(/step 04 of 05/i)).toBeInTheDocument();
   });
 });
