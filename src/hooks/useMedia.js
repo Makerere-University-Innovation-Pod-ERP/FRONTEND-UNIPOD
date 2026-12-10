@@ -61,6 +61,18 @@ export function useUpdateMediaStatus(token) {
   });
 }
 
+export function useDeliverMediaRequest(token) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, payload }) => mediaApi.deliverRequest(id, payload, token),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: MEDIA_OVERVIEW_KEY });
+      queryClient.invalidateQueries({ queryKey: ['media', 'requests'] });
+    },
+  });
+}
+
 
 export function useMediaStudios(token, enabled) {
   return useQuery({
