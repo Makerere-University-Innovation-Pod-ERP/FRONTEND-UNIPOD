@@ -111,7 +111,7 @@ export const bookingsApi = {
   /**
    * @param {{facilityId: string, purpose: string, startsAt: string, endsAt: string, attendees: number,
    *   operator?: string, requestType?: 'FACILITY'|'EQUIPMENT', isEquipmentRequest?: boolean,
-   *   equipmentName?: string, purposeDetail?: string, participantIds?: string[]}} body
+   *   equipmentName?: string, purposeDetail?: string, participantIds?: string[], equipmentNeeded?: string[]}} body
    */
   async create(body, token, signal) {
     return bookingSchema.parse(await request('/bookings', { method: 'POST', body, token, signal }));

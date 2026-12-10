@@ -290,4 +290,31 @@ describe('PodcastBookingPage', () => {
     expect(within(free).getByText('Free')).toBeInTheDocument();
     expect(within(free).getByRole('button', { name: /^approve$/i })).toBeEnabled();
   });
+
+  it('captures head count and equipment, and keeps the count within the studio capacity', async () => {
+    let createBody;
+    server.events.on('request:start', async ({ request }) => {
+      if (request.method === 'POST' && new URL(request.url).pathname.endsWith('/bookings')) createBody = await request.clone().json();
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await fillSlot(user, { date: '2027-02-12', start: '09:00', end: '10:00' });
+    const people = screen.getByLabelText(/people in the studio \(up to 6\)/i);
+
+    await user.type(people, '9');
+    expect(screen.getByText('Podcast Studio holds 6 people at most.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /request booking/i })).toBeDisabled();
+
+    await user.clear(people);
+    await user.type(people, '4');
+    await user.click(screen.getByRole('checkbox', { name: 'Microphones' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Cameras' }));
+    await user.click(screen.getByRole('button', { name: /request booking/i }));
+
+    expect(await screen.findByText(/waiting for approval/i)).toBeInTheDocument();
+    expect(createBody.attendees).toBe(4);
+    expect(createBody.equipmentNeeded).toEqual(['MICROPHONES', 'CAMERAS']);
+    expect(createBody.purposeDetail).toContain('Equipment: Microphones, Cameras');
+    server.events.removeAllListeners();
+  });
 });

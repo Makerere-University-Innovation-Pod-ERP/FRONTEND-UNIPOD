@@ -586,3 +586,10 @@
 .podcast-booking-page .pod-payment[data-tone="amber"]{background:color-mix(in srgb,var(--amber) 16%,transparent);color:var(--amber)}
 .podcast-booking-page .pod-payment[data-tone="blue"]{background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue)}
 .podcast-booking-page .pod-payment[data-tone="rose"]{background:color-mix(in srgb,var(--rose) 14%,transparent);color:var(--rose)}
+
+/* Studio needs (C-FE4). */
+.podcast-booking-page .pod-equipment{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;border:0}
+.podcast-booking-page .pod-equipment legend{margin-bottom:7px;padding:0;font:700 12px var(--font-sans);color:var(--ink)}
+.podcast-booking-page .pod-equipment label{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border:1.5px solid var(--border);border-radius:999px;font:700 12px var(--font-sans);color:var(--ink-soft);cursor:pointer}
+.podcast-booking-page .pod-equipment label.is-on{border-color:var(--forest);background:color-mix(in srgb,var(--forest) 9%,var(--surface));color:var(--forest)}
+.podcast-booking-page .pod-equipment input{width:auto;margin:0}

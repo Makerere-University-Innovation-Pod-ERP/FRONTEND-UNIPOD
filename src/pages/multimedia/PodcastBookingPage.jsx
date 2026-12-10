@@ -45,6 +45,15 @@ const APPROVER_ROLES = ['ROLE_ADMINISTRATOR', 'ROLE_INNOVATION_COORDINATOR', 'RO
 const todayIso = () => new Date().toISOString().slice(0, 10);
 const STUDIO_PATTERN = /podcast|studio|booth/i;
 
+// C-FE4: what the studio is asked to set up. Codes follow the proposed `equipmentNeeded` field.
+const STUDIO_EQUIPMENT = [
+  { code: 'MICROPHONES', label: 'Microphones' },
+  { code: 'HEADPHONES', label: 'Headphones' },
+  { code: 'AUDIO_MIXER', label: 'Audio mixer' },
+  { code: 'CAMERAS', label: 'Cameras' },
+  { code: 'LIGHTING', label: 'Lighting' },
+];
+
 const EMPTY_FORM = {
   facilityId: '',
   date: todayIso(),
@@ -53,6 +62,8 @@ const EMPTY_FORM = {
   showName: '',
   participants: '',
   producer: '',
+  people: '',
+  equipment: [],
 };
 
 function toInstant(date, time) {
@@ -135,7 +146,17 @@ export function PodcastBookingPage({ token, roles = [] }) {
 
   const serverConflict = bookingConflict(createBooking.error);
   const participantNames = guests.map(submitterLabel);
-  const ready = facilityId && validRange && form.showName.trim() && form.producer.trim() && participantNames.length > 0;
+  // Left empty, the head count follows the guest list; it can be raised for crew who have no account.
+  const people = form.people === '' ? participantNames.length : Number(form.people);
+  const capacity = studio?.capacity > 0 ? studio.capacity : null;
+  const peopleProblem = participantNames.length === 0
+    ? null
+    : !Number.isInteger(people) || people < participantNames.length
+      ? `The head count cannot be fewer than the ${participantNames.length} guest${participantNames.length === 1 ? '' : 's'} added.`
+      : capacity && people > capacity
+        ? `${studio.name} holds ${capacity} people at most.`
+        : null;
+  const ready = facilityId && validRange && form.showName.trim() && form.producer.trim() && participantNames.length > 0 && !peopleProblem;
 
   const upcoming = (upcomingQuery.data ?? [])
     .filter((booking) => !booking.isEquipmentRequest && studioOptions.some((s) => s.id === booking.facilityId)
@@ -205,6 +226,14 @@ export function PodcastBookingPage({ token, roles = [] }) {
     };
   }
 
+  function toggleEquipment(code) {
+    setConfirmed(null);
+    setForm((prev) => ({
+      ...prev,
+      equipment: prev.equipment.includes(code) ? prev.equipment.filter((item) => item !== code) : [...prev.equipment, code],
+    }));
+  }
+
   async function linkGuests(bookingId, guestIds, attempts) {
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
       try {
@@ -221,15 +250,23 @@ export function PodcastBookingPage({ token, roles = [] }) {
     event.preventDefault();
     if (!ready || clashes.length > 0 || createBooking.isPending || linkingGuests) return;
     const guestIds = guests.map((guest) => guest.id);
+    const equipment = STUDIO_EQUIPMENT.filter((item) => form.equipment.includes(item.code));
     let saved;
     try {
       saved = await createBooking.mutateAsync({
         facilityId,
         requestType: 'FACILITY',
         purpose: `Podcast: ${form.showName.trim()}`,
-        purposeDetail: `Show: ${form.showName.trim()} · Taking part: ${participantNames.join(', ')} · Producer: ${form.producer.trim()}`,
+        // Equipment is repeated in the detail text so it is kept even before the backend stores equipmentNeeded.
+        purposeDetail: [
+          `Show: ${form.showName.trim()}`,
+          `Taking part: ${participantNames.join(', ')}`,
+          `Producer: ${form.producer.trim()}`,
+          equipment.length ? `Equipment: ${equipment.map((item) => item.label).join(', ')}` : null,
+        ].filter(Boolean).join(' · '),
+        ...(equipment.length ? { equipmentNeeded: equipment.map((item) => item.code) } : {}),
         operator: form.producer.trim(),
-        attendees: participantNames.length,
+        attendees: people,
         participantIds: guestIds,
         startsAt,
         endsAt,
@@ -588,6 +625,30 @@ export function PodcastBookingPage({ token, roles = [] }) {
                 <label htmlFor="pod-producer">Producer*</label>
                 <input id="pod-producer" required value={form.producer} onChange={set('producer')} />
               </div>
+              <div className="form-field">
+                <label htmlFor="pod-people">People in the studio{capacity ? ` (up to ${capacity})` : ''}</label>
+                <input
+                  id="pod-people"
+                  type="number"
+                  min={Math.max(1, participantNames.length)}
+                  max={capacity ?? undefined}
+                  value={form.people}
+                  onChange={set('people')}
+                  placeholder={participantNames.length ? `${participantNames.length} (your guests)` : 'Counts your guests'}
+                  aria-invalid={peopleProblem ? true : undefined}
+                  aria-describedby={peopleProblem ? 'pod-people-problem' : undefined}
+                />
+                {peopleProblem && <small id="pod-people-problem" className="tx-field-error" role="alert">{peopleProblem}</small>}
+              </div>
+              <fieldset className="pod-equipment">
+                <legend>Equipment needed</legend>
+                {STUDIO_EQUIPMENT.map((item) => (
+                  <label key={item.code} className={form.equipment.includes(item.code) ? 'is-on' : undefined}>
+                    <input type="checkbox" checked={form.equipment.includes(item.code)} onChange={() => toggleEquipment(item.code)} />
+                    {item.label}
+                  </label>
+                ))}
+              </fieldset>
 
             <div className="tx-actions">
               <button type="submit" className="btn btn-primary" disabled={!ready || clashes.length > 0 || createBooking.isPending || linkingGuests}>
