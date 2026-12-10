@@ -266,4 +266,28 @@ describe('PodcastBookingPage', () => {
     expect(await screen.findByText(/BKG-2026-000902 withdrawn/i)).toBeInTheDocument();
     expect(rejectBody.reason).toMatch(/guests could not be linked/i);
   });
+
+  it('shows no payment badge until the server says whether payment applies', async () => {
+    renderPage();
+    await screen.findAllByRole('row', { name: /view details of bkg-/i });
+    expect(screen.queryByText(/^(free|paid|requires payment)$/i)).not.toBeInTheDocument();
+  });
+
+  it('badges each booking and holds approval until a required payment is confirmed', async () => {
+    const base = { facilityId: 'fac-podcast', facilityName: 'Podcast Studio', attendees: 2, status: 'PENDING', createdAt: '2026-11-01T08:00:00Z' };
+    server.use(http.get(`${API_BASE_URL}/bookings`, () => HttpResponse.json({
+      page: 0, size: 100, totalElements: 2, totalPages: 1,
+      items: [
+        { ...base, id: 'b-pay', reference: 'BKG-PAY', purpose: 'Podcast: Paid show', startsAt: '2027-03-01T07:00:00Z', endsAt: '2027-03-01T08:00:00Z', paymentRequired: true, paymentStatus: 'AWAITING_PROOF' },
+        { ...base, id: 'b-free', reference: 'BKG-FREE', purpose: 'Podcast: Student show', startsAt: '2027-03-02T07:00:00Z', endsAt: '2027-03-02T08:00:00Z', paymentRequired: false },
+      ],
+    })));
+    renderPage(['ROLE_ADMINISTRATOR']);
+    const paid = await screen.findByTestId('podcast-booking-b-pay');
+    expect(within(paid).getByText('Requires payment')).toBeInTheDocument();
+    expect(within(paid).getByRole('button', { name: /^approve$/i })).toBeDisabled();
+    const free = screen.getByTestId('podcast-booking-b-free');
+    expect(within(free).getByText('Free')).toBeInTheDocument();
+    expect(within(free).getByRole('button', { name: /^approve$/i })).toBeEnabled();
+  });
 });

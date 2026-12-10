@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 import { AlertTriangle, Calendar, Check, CheckCircle2, Clock, LoaderCircle, Mic, Pencil, Plus, Sparkles, X } from 'lucide-react';
 import { useApproveBooking, useBookings, useCreateBooking, useFacilities, useRejectBooking, useTimetable } from '@/hooks/useBookings';
 import { BLOCKING_BOOKING_STATUSES, guestsSavedWithBooking, rangesOverlap } from '@/services/bookings';
-import { bookingConflict, conflictLine, conflictSummary } from '@/lib/bookings';
+import { bookingConflict, bookingPayment, conflictLine, conflictSummary } from '@/lib/bookings';
 import { SubmitterPicker } from '@/components/SubmitterPicker';
 import { useSetBookingParticipants } from '@/hooks/useSubmitters';
 import { submitterLabel } from '@/services/submitters';
@@ -383,6 +383,7 @@ export function PodcastBookingPage({ token, roles = [] }) {
                   {visibleBookings.map((booking) => {
                     const when = dayParts(booking.startsAt);
                     const isPast = booking.endsAt < pageOpenedAt;
+                    const payment = bookingPayment(booking);
                     return (
                       <tr
                         key={booking.id}
@@ -417,6 +418,7 @@ export function PodcastBookingPage({ token, roles = [] }) {
                           <span className="pod-status" data-tone={booking.status === 'PENDING' ? 'amber' : 'green'}>
                             {booking.status === 'PENDING' ? 'Awaiting approval' : 'Approved'}
                           </span>
+                          {payment && <span className="pod-payment" data-tone={payment.tone}>{payment.label}</span>}
                         </td>
                       {canDecide && (
                         <td data-label="Decision" onClick={(event) => event.stopPropagation()}>
@@ -434,7 +436,15 @@ export function PodcastBookingPage({ token, roles = [] }) {
                             </div>
                           ) : (
                             <div className="pod-decision">
-                              <button type="button" className="btn btn-primary" disabled={approveBooking.isPending} onClick={() => approve(booking)}><Check size={14} />Approve</button>
+                              <button
+                                type="button"
+                                className="btn btn-primary"
+                                disabled={approveBooking.isPending || payment?.blocksApproval}
+                                title={payment?.blocksApproval ? 'Payment has to be confirmed before this booking can be approved.' : undefined}
+                                onClick={() => approve(booking)}
+                              >
+                                <Check size={14} />Approve
+                              </button>
                               <button type="button" className="btn btn-outline" onClick={() => { setRejecting(booking.id); setRejectReason(''); }}><X size={14} />Reject</button>
                             </div>
                           )) : <span className="pod-decided">Decided</span>}

@@ -41,6 +41,10 @@ export const bookingSchema = z.object({
   returnNotes: z.string().nullish(),
   // Proposed C-BE3: guests saved with the booking. Absent on a backend that does not support it yet.
   participantIds: z.array(z.string()).nullish(),
+  // Proposed C-BE1. Absent until the payment rule is configured on the backend (decision 1).
+  paymentRequired: z.boolean().nullish(),
+  paymentStatus: z.string().nullish(),
+  invoiceId: z.string().nullish(),
   createdAt: z.string(),
   updatedAt: z.string().nullish(),
 });

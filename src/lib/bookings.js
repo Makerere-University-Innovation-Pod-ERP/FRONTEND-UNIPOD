@@ -41,3 +41,18 @@ export function conflictLine(conflict) {
 export function conflictSummary(conflict) {
   return [conflict.detail, ...conflict.conflicts.map(conflictLine)].filter(Boolean).join(' ');
 }
+
+/**
+ * Whether payment applies to a booking (C-FE3), or null when the server has not said.
+ * `blocksApproval` mirrors the media payment gate; the backend still enforces it.
+ */
+export function bookingPayment(booking) {
+  if (booking?.paymentRequired == null) return null;
+  if (!booking.paymentRequired || booking.paymentStatus === 'FREE') {
+    return { label: 'Free', tone: 'green', blocksApproval: false };
+  }
+  if (booking.paymentStatus === 'CONFIRMED') return { label: 'Paid', tone: 'green', blocksApproval: false };
+  if (booking.paymentStatus === 'PROOF_SUBMITTED') return { label: 'Payment being checked', tone: 'blue', blocksApproval: true };
+  if (booking.paymentStatus === 'REJECTED') return { label: 'Payment rejected', tone: 'rose', blocksApproval: true };
+  return { label: 'Requires payment', tone: 'amber', blocksApproval: true };
+}

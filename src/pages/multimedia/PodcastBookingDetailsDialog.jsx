@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { CalendarDays, Clock, Mic, Pencil, UserRound, Users, X } from 'lucide-react';
 import { useBookingParticipants } from '@/hooks/useSubmitters';
 import { submitterLabel } from '@/services/submitters';
+import { bookingPayment } from '@/lib/bookings';
 
 const STATUS = {
   PENDING: { label: 'Awaiting approval', tone: 'amber' },
@@ -31,6 +32,7 @@ export function PodcastBookingDetailsDialog({ token, booking, canSeeGuests, onEd
   const closeRef = useRef(null);
   const guests = useBookingParticipants(token, canSeeGuests ? booking.id : null);
   const status = STATUS[booking.status] ?? { label: booking.status, tone: 'blue' };
+  const payment = bookingPayment(booking);
 
   useEffect(() => {
     const previous = document.activeElement;
@@ -55,6 +57,7 @@ export function PodcastBookingDetailsDialog({ token, booking, canSeeGuests, onEd
             <p className="eyebrow">{booking.reference}</p>
             <h2 id="pod-details-title">{booking.purpose}</h2>
             <span className="pod-status" data-tone={status.tone}>{status.label}</span>
+            {payment && <span className="pod-payment" data-tone={payment.tone}>{payment.label}</span>}
           </div>
           <button ref={closeRef} type="button" className="podcast-booking-modal-close" aria-label="Close details" onClick={onClose}><X size={17} /></button>
         </header>

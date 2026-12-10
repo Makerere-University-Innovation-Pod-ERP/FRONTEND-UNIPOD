@@ -579,3 +579,10 @@
 .podcast-booking-page .pod-unlinked p{margin:0}
 .podcast-booking-page .pod-unlinked__actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .podcast-booking-page .pod-unlinked__actions small{font-size:12px}
+
+/* Payment or waiver badge (C-FE3). */
+.podcast-booking-page .pod-payment{display:inline-block;margin:5px 0 0 6px;padding:2px 9px;border-radius:999px;font:700 11px var(--font-sans);background:color-mix(in srgb,var(--green) 14%,transparent);color:var(--green)}
+.podcast-booking-page td .pod-payment{display:block;width:max-content;margin-left:0}
+.podcast-booking-page .pod-payment[data-tone="amber"]{background:color-mix(in srgb,var(--amber) 16%,transparent);color:var(--amber)}
+.podcast-booking-page .pod-payment[data-tone="blue"]{background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue)}
+.podcast-booking-page .pod-payment[data-tone="rose"]{background:color-mix(in srgb,var(--rose) 14%,transparent);color:var(--rose)}
