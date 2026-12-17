@@ -352,7 +352,6 @@ function AuthenticatedApp({
           {TEXTILE_ONLY && <Route path="*" element={<Navigate to={TEXTILE_HOME} replace />} />}
           {!TEXTILE_ONLY && <Route path="*" element={<div className="live-panel not-found-live"><p className="eyebrow">404 · NOT FOUND</p><h1>This page isn't in the workspace.</h1><a className="btn btn-primary" href="/">Return to overview</a></div>} />}
             </>
-          )}
         </Routes>
       </BackendWorkspace>
     </BrowserRouter>
