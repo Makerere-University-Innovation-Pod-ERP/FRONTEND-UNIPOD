@@ -12,7 +12,7 @@ import {
   useQuoteMediaRequest,
   useUpdateMediaStatus,
 } from '@/hooks/useMedia';
-import { nextMediaStep } from '@/lib/media';
+import { mediaSlaState, nextMediaStep } from '@/lib/media';
 import { ErrorBanner, Loading } from './shared';
 import '../notifications.css';
 import './MediaServicesPage.css';
@@ -62,6 +62,17 @@ function formatSchedule(value) {
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+function SlaBadge({ sla }) {
+  if (!sla) return null;
+  const tone = sla.overdue ? 'overdue' : sla.dueSoon ? 'due-soon' : 'on-track';
+  const suffix = sla.overdue ? ' · overdue' : sla.dueSoon ? ' · due soon' : '';
+  return (
+    <span className={`media-sla media-sla--${tone}`} title={`SLA deadline ${formatSchedule(sla.dueAt)}`}>
+      SLA {formatSchedule(sla.dueAt)}{suffix}
+    </span>
+  );
 }
 
 function DialogFact({ icon: Icon, label, value }) {
@@ -236,6 +247,7 @@ export function MediaServicesPage({ token }) {
   const selectedPayment = selectedRequest?.payment?.status ?? 'NOT_REQUESTED';
   const selectedStep = selectedRequest ? nextMediaStep(selectedRequest) : null;
   const selectedSchedule = selectedRequest ? formatSchedule(selectedRequest.date) : '';
+  const selectedSla = selectedRequest ? mediaSlaState(selectedRequest) : null;
 
   const handleQuote = () => {
     if (!selectedRequest || !selectedPriceItemId) return;
@@ -389,6 +401,7 @@ export function MediaServicesPage({ token }) {
                           <Calendar size={13} aria-hidden="true" />
                           {formatSchedule(item.date) || 'Not scheduled'}
                         </span>
+                        <SlaBadge sla={mediaSlaState(item)} />
                       </td>
                       <td>
                         <span className={`media-table-pill media-table-pill--payment-${paymentStatus.toLowerCase().replace('_', '-')}`}>
@@ -457,6 +470,9 @@ export function MediaServicesPage({ token }) {
                 <DialogFact icon={User} label="Assignee" value={selectedRequest.assignee || 'Unassigned'} />
                 <DialogFact icon={MapPin} label="Studio / Venue" value={selectedRequest.studio || 'Not set'} />
                 <DialogFact icon={Calendar} label="Scheduled slot" value={selectedSchedule || 'Not scheduled'} />
+                {selectedSla && (
+                  <DialogFact icon={Calendar} label="SLA deadline" value={<SlaBadge sla={selectedSla} />} />
+                )}
                 <DialogFact
                   icon={Lock}
                   label="Payment"

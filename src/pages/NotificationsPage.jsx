@@ -360,6 +360,7 @@ export function NotificationsPage({ token, roles = [], onUnauthorized, browserPu
 function notificationMeta(type = '') {
   const normalized = type.toUpperCase();
   if (normalized.includes('BOOKING')) return { icon: CalendarDays, label: 'Bookings', tone: 'gold' };
+  if (normalized.startsWith('MEDIA_')) return { icon: CalendarDays, label: 'Media', tone: 'gold' };
   if (normalized.includes('INVOICE') || normalized.includes('PAYMENT')) {
     return { icon: CircleDollarSign, label: 'Finance', tone: 'sage' };
   }

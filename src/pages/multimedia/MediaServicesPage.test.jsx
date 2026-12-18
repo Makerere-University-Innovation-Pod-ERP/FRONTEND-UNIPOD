@@ -110,6 +110,28 @@ describe('MediaServicesPage', () => {
     expect(mediaRequestSchema.parse(REQUEST_SHAPE)).toEqual(REQUEST_SHAPE);
   });
 
+  it('keeps the backend slaDueAt field when parsing a board card', () => {
+    const parsed = mediaRequestSchema.parse({ ...REQUEST_SHAPE, slaDueAt: '2026-12-21T10:00:00Z' });
+    expect(parsed.slaDueAt).toBe('2026-12-21T10:00:00Z');
+  });
+
+  it('shows the SLA deadline and overdue state on an open board card', async () => {
+    const user = userEvent.setup();
+    const overdue = {
+      ...requests[1],
+      id: 'media-req-sla',
+      title: 'Overdue coverage',
+      status: 'SCHEDULED',
+      slaDueAt: '2020-01-01T10:00:00Z',
+    };
+    renderPage([overdue]);
+
+    expect(await screen.findByText(/sla .* overdue/i)).toBeInTheDocument();
+
+    await user.click(await screen.findByRole('button', { name: /view media request: overdue coverage/i }));
+    expect(await screen.findByText('SLA deadline')).toBeInTheDocument();
+  });
+
   it('renders the creative hero and production pipeline heading', async () => {
     renderPage();
 
