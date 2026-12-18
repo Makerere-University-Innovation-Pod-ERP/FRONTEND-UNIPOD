@@ -376,6 +376,36 @@
   color: var(--muted);
 }
 
+.media-sla {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 3px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.media-sla--on-track {
+  border-color: color-mix(in srgb, var(--green) 22%, transparent);
+  background: var(--green-bg);
+  color: var(--green);
+}
+
+.media-sla--due-soon {
+  border-color: color-mix(in srgb, var(--amber) 22%, transparent);
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+
+.media-sla--overdue {
+  border-color: color-mix(in srgb, var(--rose) 22%, transparent);
+  background: var(--rose-bg);
+  color: var(--rose);
+}
+
 .media-table-pill {
   display: inline-flex;
   min-height: 25px;

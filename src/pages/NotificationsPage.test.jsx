@@ -96,6 +96,36 @@ describe('NotificationsPage', () => {
     expect(screen.getAllByText('Casework')).toHaveLength(milestones.length);
   });
 
+  it('groups media SLA notifications as Media', async () => {
+    const notices = [
+      ['MEDIA_SCHEDULE_OVERAGE', 'Media request scheduled: MRQ-2026-000003'],
+      ['MEDIA_SCHEDULE_OVERDUE', 'Media request past its SLA: MRQ-2026-000003'],
+    ];
+    vi.spyOn(notificationsApi, 'list').mockResolvedValue({
+      items: notices.map(([type, title], index) => ({
+        id: `sla-notice-${index}`,
+        type,
+        title,
+        body: 'SLA update.',
+        entityType: 'media_request',
+        entityId: 'media-req-1',
+        createdAt: '2026-12-18T09:00:00Z',
+        readAt: null,
+        read: false,
+      })),
+      page: 0,
+      size: 20,
+      totalElements: notices.length,
+      totalPages: 1,
+    });
+
+    renderPage(['ROLE_SUBMITTER']);
+
+    expect(await screen.findByText('Media request scheduled: MRQ-2026-000003')).toBeInTheDocument();
+    expect(screen.getByText('Media request past its SLA: MRQ-2026-000003')).toBeInTheDocument();
+    expect(screen.getAllByText('Media')).toHaveLength(notices.length);
+  });
+
   it('marks a notification read and refreshes the unread count', async () => {
     const user = userEvent.setup();
     renderPage();

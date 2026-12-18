@@ -26,6 +26,7 @@ export const mediaRequestSchema = z.object({
   quotedPriceUgx: z.number().int().nonnegative().nullable().optional(),
   paymentExempt: z.boolean().optional(),
   date: z.string().optional(),
+  slaDueAt: z.string().optional(),
   description: z.string().optional(),
   payment: z.object({ status: mediaPaymentStatusSchema }).nullable().optional(),
   invoiceId: z.string().nullable().optional(),

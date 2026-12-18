@@ -52,3 +52,23 @@ export function transitionError(request, toStatus) {
   }
   return step.blockedReason;
 }
+
+const OPEN_MEDIA_STATUSES = ['REQUESTED', 'SCHEDULED', 'IN_PRODUCTION'];
+const DUE_SOON_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Derived SLA state for a board card. Null when the backend sent no deadline
+ * (older or payment-exempt requests), the value is invalid, or the request has
+ * closed — so only deadlines that still matter are flagged to staff.
+ */
+export function mediaSlaState(request, now = new Date()) {
+  if (!request?.slaDueAt || !OPEN_MEDIA_STATUSES.includes(request.status)) return null;
+  const due = new Date(request.slaDueAt);
+  if (Number.isNaN(due.getTime())) return null;
+  const remaining = due.getTime() - now.getTime();
+  return {
+    dueAt: request.slaDueAt,
+    overdue: remaining < 0,
+    dueSoon: remaining >= 0 && remaining <= DUE_SOON_WINDOW_MS,
+  };
+}
