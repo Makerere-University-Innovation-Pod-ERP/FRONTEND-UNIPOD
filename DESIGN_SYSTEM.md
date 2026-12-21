@@ -21,7 +21,9 @@ dark-mode pass a one-file change instead of a hunt through every page.
   from the Mak palette too. Components here (`.btn`, `.stage-pill`,
   `.live-table`, `.api-error`, …) already reference these variables, so
   nothing in that file needed per-component edits — only the token values
-  changed.
+  changed. The old duplicate hardcoded shell block above `:root` has since
+  been removed; only the passkey and top-bar utilities with no token-based
+  duplicate remain above it.
 
 ## The palette
 
@@ -59,15 +61,6 @@ All text/background pairs above were checked against WCAG 2.2 AA
   admin) is styled through the hand-rolled `src/api.css` classes instead.
   It's now re-themed and ready if anyone builds a screen with those
   components, but it isn't where most of the visual system actually lives.
-- **`src/api.css` has a dead, shadowed block at the top of the file**
-  (roughly its first ~35 physical lines) — an older, hardcoded-hex
-  version of many of the same rules (`.btn-primary`, `.live-sidebar`,
-  `.stage-pill`, …) that a merge left in place. CSS cascade rules mean
-  the later, token-based rules (from `:root{...}` onward) win and are
-  what actually renders, so this didn't need touching to retheme — but
-  it's dead weight that could confuse the next person who edits colors
-  in the wrong (shadowed) place. Worth a dedicated cleanup pass; not
-  touched here to keep this change scoped to the palette.
 - No official MUTIC/UniPod brand book was available — these hex values
   are extracted from the live Makerere crest asset, not a published style
   guide. If the university or UniPod has exact approved hex codes, only
