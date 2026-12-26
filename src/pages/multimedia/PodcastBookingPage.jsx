@@ -4,7 +4,6 @@ import { Calendar, Check, CheckCircle2, Clock, LoaderCircle, Mic, Pencil, Plus, 
 import { useApproveBooking, useBookings, useCreateBooking, useFacilities, useRejectBooking, useTimetable } from '@/hooks/useBookings';
 import { BLOCKING_BOOKING_STATUSES, rangesOverlap } from '@/services/bookings';
 import { SubmitterPicker } from '@/components/SubmitterPicker';
-import { useSetBookingParticipants } from '@/hooks/useSubmitters';
 import { submitterLabel } from '@/services/submitters';
 import { EditPodcastBookingDialog } from './EditPodcastBookingDialog';
 import { PodcastBookingDetailsDialog } from './PodcastBookingDetailsDialog';
@@ -52,6 +51,7 @@ const EMPTY_FORM = {
   showName: '',
   participants: '',
   producer: '',
+  equipment: '',
 };
 
 function toInstant(date, time) {
@@ -82,7 +82,6 @@ function formatDay(value) {
 export function PodcastBookingPage({ token, roles = [] }) {
   const facilitiesQuery = useFacilities(token);
   const createBooking = useCreateBooking(token);
-  const setGuests = useSetBookingParticipants(token);
   const approveBooking = useApproveBooking(token);
   const rejectBooking = useRejectBooking(token);
   const canDecide = roles.some((role) => APPROVER_ROLES.includes(role));
@@ -93,7 +92,6 @@ export function PodcastBookingPage({ token, roles = [] }) {
   const [rejecting, setRejecting] = useState(null);
   const [rejectReason, setRejectReason] = useState('');
   const [guests, setGuestList] = useState([]);
-  const [guestWarning, setGuestWarning] = useState('');
   const [form, setForm] = useState(EMPTY_FORM);
   const [confirmed, setConfirmed] = useState(null);
   const [showBookingForm, setShowBookingForm] = useState(false);
@@ -201,23 +199,20 @@ export function PodcastBookingPage({ token, roles = [] }) {
   function onSubmit(event) {
     event.preventDefault();
     if (!ready || clashes.length > 0) return;
+    const equipment = form.equipment.trim();
     createBooking.mutate({
       facilityId,
       requestType: 'FACILITY',
       purpose: `Podcast: ${form.showName.trim()}`,
-      purposeDetail: `Show: ${form.showName.trim()} · Taking part: ${participantNames.join(', ')} · Producer: ${form.producer.trim()}`,
+      purposeDetail: `Show: ${form.showName.trim()} · Taking part: ${participantNames.join(', ')} · Producer: ${form.producer.trim()}${equipment ? ` · Equipment needed: ${equipment}` : ''}`,
       operator: form.producer.trim(),
       attendees: participantNames.length,
       startsAt,
       endsAt,
+      // the guests are saved with the booking in one step, so a booking can never exist with its guests unlinked
+      guestIds: guests.map((guest) => guest.id),
     }, {
-      onSuccess: async (saved) => {
-        setGuestWarning('');
-        try {
-          await setGuests.mutateAsync({ bookingId: saved.id, submitterIds: guests.map((guest) => guest.id) });
-        } catch (reason) {
-          setGuestWarning(`The booking was saved, but the guests could not be linked: ${reason instanceof Error ? reason.message : 'try again from the booking.'}`);
-        }
+      onSuccess: (saved) => {
         setConfirmed(saved);
         setGuestList([]);
         setForm({ ...EMPTY_FORM, facilityId });
@@ -265,7 +260,6 @@ export function PodcastBookingPage({ token, roles = [] }) {
         error={facilitiesQuery.error || upcomingQuery.error || (!showBookingForm && createBooking.error)}
         fallback="Could not book the podcast slot."
       />
-      {guestWarning && <p className="api-error api-error-banner" role="alert">{guestWarning}</p>}
       {confirmed && !showBookingForm && (
         <p className="tx-success podcast-booking-notice">
           <CheckCircle2 size={15} />Requested {confirmed.reference}: {confirmed.purpose} on {formatDay(confirmed.startsAt)} ({formatTime(confirmed.startsAt)}–{formatTime(confirmed.endsAt)}). It is waiting for approval.
@@ -492,6 +486,16 @@ export function PodcastBookingPage({ token, roles = [] }) {
                 <label htmlFor="pod-producer">Producer*</label>
                 <input id="pod-producer" required value={form.producer} onChange={set('producer')} />
               </div>
+              <div className="form-field">
+                <label htmlFor="pod-equipment">Equipment needed</label>
+                <input id="pod-equipment" value={form.equipment} onChange={set('equipment')} placeholder="e.g. 2 microphones, a camera (optional)" maxLength={200} />
+              </div>
+              {studio?.capacity > 0 && (
+                <p className={`pod-capacity${participantNames.length > studio.capacity ? ' is-over' : ''}`} role="status">
+                  {studio.name} fits {studio.capacity} {studio.capacity === 1 ? 'person' : 'people'}
+                  {participantNames.length > studio.capacity ? `. You have listed ${participantNames.length}, which is more than it fits.` : '.'}
+                </p>
+              )}
 
             <div className="tx-actions">
               <button type="submit" className="btn btn-primary" disabled={!ready || clashes.length > 0 || createBooking.isPending}>

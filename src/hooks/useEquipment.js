@@ -82,3 +82,30 @@ export function useUpdateEquipmentRepair(token) {
     },
   });
 }
+
+const LOANS_KEY = ['equipment', 'loans'];
+
+export function useEquipmentLoans(token) {
+  return useQuery({
+    queryKey: LOANS_KEY,
+    queryFn: ({ signal }) => equipmentApi.loans(token, signal),
+    enabled: Boolean(token),
+  });
+}
+
+function useLoanMutation(token, mutationFn) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    // a loan changes the stock too, so refresh the register as well
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: LOANS_KEY });
+      queryClient.invalidateQueries({ queryKey: EQUIPMENT_KEY });
+    },
+  });
+}
+
+export const useRequestEquipmentLoan = (token) => useLoanMutation(token, (body) => equipmentApi.requestLoan(body, token));
+export const useApproveEquipmentLoan = (token) => useLoanMutation(token, ({ id, note }) => equipmentApi.approveLoan(id, note, token));
+export const useDeclineEquipmentLoan = (token) => useLoanMutation(token, ({ id, reason }) => equipmentApi.declineLoan(id, reason, token));
+export const useReturnEquipmentLoan = (token) => useLoanMutation(token, ({ id, condition }) => equipmentApi.returnLoan(id, condition, token));

@@ -63,20 +63,28 @@ describe('ContractsPage', () => {
     expect(screen.queryByRole('dialog', { name: /new event-coverage contract/i })).not.toBeInTheDocument();
   });
 
-  it('refuses to sign a draft until a signed document ID is given, then signs it', async () => {
+  it('rejects an empty signed contract file with a clear message', async () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(await screen.findByTestId('contract-row-ct-2'));
     const dialog = await screen.findByRole('dialog');
+    await user.upload(within(dialog).getByLabelText(/signed contract/i), new File([], 'empty.pdf', { type: 'application/pdf' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/file is empty/i);
+    expect(within(dialog).getByRole('button', { name: /upload & mark signed/i })).toBeDisabled();
+  });
 
-    await user.click(within(dialog).getByRole('button', { name: /mark signed/i }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/signed contract document/i);
+  it('filters to contracts that need chasing', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByTestId('contract-row-ct-1');
+    await user.click(screen.getByRole('button', { name: /unsigned, event passed/i }));
+    expect(screen.getByTestId('contract-row-ct-2')).toBeInTheDocument();
+    expect(screen.queryByTestId('contract-row-ct-1')).not.toBeInTheDocument();
 
-    await user.type(within(dialog).getByLabelText(/signed contract document id/i), '6a1f3c2e-0000-4000-8000-000000000099');
-    await user.click(within(dialog).getByRole('button', { name: /mark signed/i }));
-
-    expect(await within(dialog).findByRole('button', { name: /start coverage/i })).toBeInTheDocument();
-  }, 15000);
+    await user.click(screen.getByRole('button', { name: /payment date passed/i }));
+    expect(screen.getByTestId('contract-row-ct-1')).toBeInTheDocument();
+    expect(screen.queryByTestId('contract-row-ct-2')).not.toBeInTheDocument();
+  });
 
   it('only offers the transitions the backend allows', async () => {
     const user = userEvent.setup();
@@ -105,5 +113,26 @@ describe('ContractsPage', () => {
     await user.click(within(dialog).getByRole('button', { name: /create contract/i }));
 
     expect(await screen.findByText('Nile Breweries Foundation')).toBeInTheDocument();
+  }, 15000);
+
+  // keep last: it signs ct-2 in the shared mock data
+  it('signs a draft only by uploading the signed contract, then shows the file', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByTestId('contract-row-ct-2'));
+    const dialog = await screen.findByRole('dialog');
+
+    // no typed ID any more, and nothing to click until a file is chosen
+    expect(within(dialog).queryByLabelText(/document id/i)).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: /upload & mark signed/i })).toBeDisabled();
+
+    const file = new File(['%PDF-1.4 signed'], 'gala-signed.pdf', { type: 'application/pdf' });
+    await user.upload(within(dialog).getByLabelText(/signed contract/i), file);
+    expect(within(dialog).getByText(/gala-signed\.pdf/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: /upload & mark signed/i }));
+
+    expect(await within(dialog).findByRole('button', { name: /start coverage/i })).toBeInTheDocument();
+    expect(await within(dialog).findByText('Signed contract MCTR-2026-0002')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: /download/i })).toBeInTheDocument();
   }, 15000);
 });

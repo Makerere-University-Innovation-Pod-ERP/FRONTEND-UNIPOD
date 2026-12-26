@@ -15,6 +15,7 @@ import { initialMentorshipFollowUps, initialTrainingSessions } from './fixtures/
 import { initialMediaRequests } from './fixtures/media';
 import { transitionError as mediaTransitionError } from '@/lib/media';
 import { initialEquipment, initialEquipmentFaults } from './fixtures/equipment';
+import { initialEquipmentLoans } from './fixtures/loans';
 import {
   initialBookings,
   initialFacilities,
@@ -117,6 +118,7 @@ function updateTrainingParticipant(sessionId, participantId, change) {
 let mediaRequests = [...initialMediaRequests];
 let multimediaEquipment = [...initialEquipment];
 let multimediaEquipmentFaults = [...initialEquipmentFaults];
+let multimediaLoans = [...initialEquipmentLoans];
 let facilities = [...initialFacilities];
 const CNC_STAGES = ['NEW', 'QUOTED', 'PAYMENT_GATE', 'SCHEDULED', 'IN_PRODUCTION', 'READY', 'COLLECTED'];
 let bookings = [...initialBookings];
@@ -1636,6 +1638,41 @@ export const handlers = [
   }),
 
   // Operations / Multimedia - Equipment register, fault reporting
+  // loans first: `/operations/equipment/:id` below would otherwise swallow `/operations/equipment/loans`
+  http.get(`${API_BASE_URL}/operations/equipment/loans`, () => HttpResponse.json({ items: multimediaLoans })),
+
+  http.post(`${API_BASE_URL}/operations/equipment/loans`, async ({ request }) => {
+    const body = await request.json();
+    const item = multimediaEquipment.find((equipment) => equipment.id === body.equipmentId);
+    if (!item) return HttpResponse.json({ status: 404, detail: 'Equipment not found.' }, { status: 404 });
+    if ((body.quantity ?? 1) > item.availableQuantity) {
+      return HttpResponse.json({ status: 409, detail: `Only ${item.availableQuantity} available.` }, { status: 409 });
+    }
+    const created = {
+      id: `LOAN-${String(multimediaLoans.length + 1).padStart(6, '0')}`,
+      equipmentId: item.id, equipmentName: item.name, quantity: body.quantity ?? 1,
+      borrowerName: body.borrowerName, borrowerType: body.borrowerType ?? 'Student', borrowerContact: body.borrowerContact,
+      dateOut: body.dateOut, dateBack: body.dateBack, outgoingCondition: body.outgoingCondition ?? null, incomingCondition: null,
+      status: 'PENDING_APPROVAL', managerApproval: null, createdAt: new Date().toISOString(),
+    };
+    multimediaLoans = [created, ...multimediaLoans];
+    return HttpResponse.json(created, { status: 201 });
+  }),
+
+  http.post(`${API_BASE_URL}/operations/equipment/loans/:id/:action`, async ({ params, request }) => {
+    const index = multimediaLoans.findIndex((loan) => loan.id === params.id);
+    if (index === -1) return HttpResponse.json({ status: 404, detail: 'Loan not found.' }, { status: 404 });
+    const loan = multimediaLoans[index];
+    const body = await request.json().catch(() => ({}));
+    let next;
+    if (params.action === 'approve' && loan.status === 'PENDING_APPROVAL') next = { ...loan, status: 'ACTIVE', managerApproval: { by: 'manager@unipod.test' } };
+    else if (params.action === 'decline' && loan.status === 'PENDING_APPROVAL') next = { ...loan, status: 'DECLINED' };
+    else if (params.action === 'return' && ['ACTIVE', 'OVERDUE'].includes(loan.status)) next = { ...loan, status: 'RETURNED', incomingCondition: body.condition };
+    if (!next) return HttpResponse.json({ status: 409, detail: `That loan cannot be ${params.action}d from ${loan.status}.` }, { status: 409 });
+    multimediaLoans = multimediaLoans.map((item, i) => (i === index ? next : item));
+    return HttpResponse.json(next);
+  }),
+
   http.get(`${API_BASE_URL}/operations/equipment`, () => {
     return HttpResponse.json(multimediaEquipment);
   }),
@@ -2227,6 +2264,35 @@ export const handlers = [
     eventContracts = eventContracts.filter((item) => item.id !== params.id);
     return new HttpResponse(null, { status: 204 });
   }),
+
+  http.post(`${API_BASE_URL}/media/contracts/:id/document`, async ({ params, request }) => {
+    const index = eventContracts.findIndex((item) => item.id === params.id);
+    if (index === -1) return HttpResponse.json({ status: 404, detail: 'Media contract not found.' }, { status: 404 });
+    const current = eventContracts[index];
+    if (current.status !== 'DRAFT') {
+      return HttpResponse.json({ status: 409, detail: 'Only a draft media contract can be signed.' }, { status: 409 });
+    }
+    const form = await request.formData();
+    const file = form.get('file');
+    if (!file || !file.size) return HttpResponse.json({ status: 400, detail: 'The signed contract file is empty.' }, { status: 400 });
+    const document = {
+      id: '6a1f3c2e-0000-4000-8000-0000000000aa',
+      contractId: current.id,
+      name: form.get('name') || `Signed contract ${current.code}`,
+      originalFilename: file.name,
+      contentType: file.type || 'application/pdf',
+      fileSize: file.size,
+      uploadedAt: new Date().toISOString(),
+      uploadedBy: 'grace@unipod.test',
+      downloadUrl: `/api/media/contracts/${current.id}/document/file`,
+    };
+    const updated = { ...current, status: 'SIGNED', signedContractDocId: document.id, signedContractDocument: document, signedBy: 'grace@unipod.test', signedAt: document.uploadedAt };
+    eventContracts = eventContracts.map((item, i) => (i === index ? updated : item));
+    return HttpResponse.json(document, { status: 201 });
+  }),
+
+  http.get(`${API_BASE_URL}/media/contracts/:id/document/file`, () =>
+    new HttpResponse('%PDF-1.4 test', { headers: { 'Content-Type': 'application/pdf' } })),
 
   http.patch(`${API_BASE_URL}/media/contracts/:id/status`, async ({ params, request }) => {
     const index = eventContracts.findIndex((item) => item.id === params.id);

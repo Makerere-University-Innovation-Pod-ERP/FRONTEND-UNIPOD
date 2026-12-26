@@ -4,6 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { Toaster } from 'sonner';
+import { http, HttpResponse } from 'msw';
+import { server } from '@/mocks/server';
+import { API_BASE_URL } from '@/services/api-client';
 import { PodcastBookingPage } from './PodcastBookingPage';
 
 function renderPage() {
@@ -81,6 +84,32 @@ describe('PodcastBookingPage', () => {
     await fillSlot(user, { date: '2027-01-25', start: '09:00', end: '10:00' });
     await user.click(screen.getByRole('button', { name: /request booking/i }));
     expect(await screen.findByText(/waiting for approval/i)).toBeInTheDocument();
+  });
+
+  it('sends the guests and equipment with the booking in one request', async () => {
+    let sent;
+    server.use(http.post(`${API_BASE_URL}/bookings`, async ({ request }) => {
+      sent = await request.json();
+      return HttpResponse.json({ status: 400, detail: 'stop here' }, { status: 400 }); // enough to capture the payload
+    }));
+    const user = userEvent.setup();
+    renderPage();
+    await fillSlot(user, { date: '2027-02-02', start: '09:00', end: '10:00' });
+    await user.type(screen.getByLabelText(/equipment needed/i), '2 microphones');
+    await user.click(screen.getByRole('button', { name: /request booking/i }));
+    await screen.findByText(/stop here/);
+    expect(sent.guestIds).toHaveLength(1);
+    expect(sent.purposeDetail).toMatch(/Equipment needed: 2 microphones/);
+  });
+
+  it('shows the server\'s conflict message when the booking is refused', async () => {
+    server.use(http.post(`${API_BASE_URL}/bookings`, () =>
+      HttpResponse.json({ status: 409, detail: 'The facility is already booked for that time.' }, { status: 409 })));
+    const user = userEvent.setup();
+    renderPage();
+    await fillSlot(user, { date: '2027-02-03', start: '09:00', end: '10:00' });
+    await user.click(screen.getByRole('button', { name: /request booking/i }));
+    expect(await screen.findByText(/already booked for that time/i)).toBeInTheDocument();
   });
 
   it('lets an administrator approve a pending studio booking and hides the decision for the officer', async () => {

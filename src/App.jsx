@@ -58,6 +58,7 @@ import { CoordinatorVersionsPage } from '@/pages/coordinator/CoordinatorVersions
 import { TrainingMentorshipPage } from '@/pages/multimedia/TrainingMentorshipPage';
 import { MediaServicesPage } from '@/pages/multimedia/MediaServicesPage';
 import { StudentsFollowedUpPage } from '@/pages/multimedia/StudentsFollowedUpPage';
+import { EquipmentLendingPage as MultimediaEquipmentLendingPage } from '@/pages/multimedia/EquipmentLendingPage';
 import { EquipmentListPage as MultimediaEquipmentListPage } from '@/pages/multimedia/EquipmentListPage';
 import { ReportFaultPage as MultimediaReportFaultPage } from '@/pages/multimedia/ReportFaultPage';
 import { PodcastBookingPage } from '@/pages/multimedia/PodcastBookingPage';
@@ -259,6 +260,7 @@ function AuthenticatedApp({
           <Route path="/media" element={mediaPage(MediaServicesPage)} />
           <Route path="/multimedia/mentorship" element={multimedia(StudentsFollowedUpPage)} />
           <Route path="/multimedia/equipment" element={multimediaEquipment(MultimediaEquipmentListPage)} />
+          <Route path="/multimedia/equipment/lending" element={multimediaEquipment(MultimediaEquipmentLendingPage)} />
           <Route path="/multimedia/equipment/report-fault" element={multimediaEquipment(MultimediaReportFaultPage)} />
           <Route path="/multimedia/podcast" element={canMultimedia || canApproveStudioBookings
             ? <PodcastBookingPage token={session.accessToken} roles={session.roles} onUnauthorized={onLogout} />

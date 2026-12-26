@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { invoicesApi } from '@/services/invoices';
 import { contractsApi } from '@/services/contracts';
 
 const CONTRACTS_KEY = ['contracts', 'list'];
@@ -46,6 +47,28 @@ export function useDeleteContract(token) {
       queryClient.setQueryData(CONTRACTS_KEY, (old) => (old ?? []).filter((item) => item.id !== id));
       queryClient.removeQueries({ queryKey: ['contracts', 'detail', id] });
     },
+  });
+}
+
+export function useUploadContractDocument(token) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, file, name }) => contractsApi.uploadSignedDocument(id, { file, name }, token),
+    onSuccess: (_document, { id }) => {
+      queryClient.invalidateQueries({ queryKey: CONTRACTS_KEY });
+      queryClient.invalidateQueries({ queryKey: ['contracts', 'detail', id] });
+    },
+  });
+}
+
+export function useContractInvoices(token, ids) {
+  return useQueries({
+    queries: (ids ?? []).map((id) => ({
+      queryKey: ['contracts', 'invoice', id],
+      queryFn: ({ signal }) => invoicesApi.getInvoice(id, token, signal),
+      enabled: Boolean(token && id),
+      staleTime: 30_000,
+    })),
   });
 }
 

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { request } from './api-client';
+import { request, requestFile } from './api-client';
 
 export const CONTRACT_STATUSES = ['DRAFT', 'SIGNED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'];
 
@@ -33,6 +33,27 @@ const milestonePaymentDatesSchema = z.preprocess(
   z.array(z.union([milestoneSchema, z.string()])),
 );
 
+export const contractDocumentSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  originalFilename: z.string().nullish(),
+  contentType: z.string().nullish(),
+  fileSize: z.number().nullish(),
+  uploadedAt: z.string(),
+  uploadedBy: z.string().nullish(),
+  downloadUrl: z.string().nullish(),
+});
+
+const milestoneCheckSchema = z.object({
+  scheduledTotal: z.number().default(0),
+  agreedPrice: z.number().default(0),
+  overScheduled: z.boolean().default(false),
+  overBy: z.number().default(0),
+  message: z.string().nullish(),
+});
+
+export const SIGNED_DOCUMENT_TYPES = '.pdf,.doc,.docx,.jpg,.jpeg,.png';
+
 export const eventContractSchema = z.object({
   id: z.string(),
   code: z.string(),
@@ -44,6 +65,11 @@ export const eventContractSchema = z.object({
   currency: z.string().default('UGX'),
   milestonePaymentDates: milestonePaymentDatesSchema,
   signedContractDocId: z.string().nullish(),
+  signedBy: z.string().nullish(),
+  signedAt: z.string().nullish(),
+  clientEmail: z.string().nullish(),
+  milestoneCheck: milestoneCheckSchema.nullish(),
+  signedContractDocument: contractDocumentSchema.nullish(),
   assignedStaff: z.array(z.unknown()).nullish().transform((value) => (value ?? []).map(String)),
   status: z.enum(CONTRACT_STATUSES),
   invoiceIds: z.array(z.string()).nullish().transform((value) => value ?? []),
@@ -111,6 +137,21 @@ export const contractsApi = {
       token,
       signal,
     });
+  },
+
+  /** Uploads the signed contract and moves the DRAFT contract to SIGNED in one step. */
+  async uploadSignedDocument(id, { file, name }, token, signal) {
+    const body = new FormData();
+    body.append('file', file, file.name);
+    if (name?.trim()) body.append('name', name.trim());
+    return contractDocumentSchema.parse(
+      await request(`/media/contracts/${encodeURIComponent(id)}/document`, { method: 'POST', body, token, signal }),
+    );
+  },
+
+  /** The signed contract as a Blob, ready to save or open. */
+  async downloadSignedDocument(id, token, signal) {
+    return requestFile(`/media/contracts/${encodeURIComponent(id)}/document/file`, token, signal);
   },
 
   async transition(id, status, signedContractDocId, token, signal) {

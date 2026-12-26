@@ -301,6 +301,7 @@ export function BackendWorkspace({
         { label: 'Students Followed Up', href: '/multimedia/mentorship', icon: Users },
         { label: 'Book a Podcast Slot', href: '/multimedia/podcast', icon: CalendarDays },
         { label: 'Equipment Register', href: '/multimedia/equipment', icon: List },
+        { label: 'Equipment Lending', href: '/multimedia/equipment/lending', icon: ArrowLeftRight },
         { label: 'Event Contracts', href: '/multimedia/contracts', icon: Handshake },
       ],
     }] : []),

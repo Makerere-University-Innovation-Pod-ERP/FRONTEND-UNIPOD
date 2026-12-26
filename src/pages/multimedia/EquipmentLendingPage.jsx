@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowLeftRight, Check, CheckCircle, Clock, LoaderCircle, Package, Plus, Search, Sparkles, TriangleAlert, X } from 'lucide-react';
-import { useBookings, useCreateBooking, useDecideAllocation, useFacilities, useReturnAllocation } from '@/hooks/useBookings';
+import { useApproveEquipmentLoan, useDeclineEquipmentLoan, useEquipmentList, useEquipmentLoans, useRequestEquipmentLoan, useReturnEquipmentLoan } from '@/hooks/useEquipment';
 import { AllocationStatusBadge, ErrorBanner, Loading } from './shared';
 import '../notifications.css';
 import './EquipmentLendingPage.css';
@@ -32,27 +32,30 @@ const GUIDE_STEPS = [
 ];
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
+// who the backend lets decide and record returns (EquipmentRoles.MANAGE); requests are open to the same people here
 const LOAN_MANAGER_ROLES = [
   'ROLE_ADMINISTRATOR',
-  'ROLE_INNOVATION_COORDINATOR',
   'ROLE_DEPARTMENT_COORDINATOR',
-  'ROLE_SECTOR_OFFICER',
+  'ROLE_MULTIMEDIA_OFFICER',
 ];
 const LOAN_FILTERS = [
   { key: 'ALL', label: 'All loans' },
-  { key: 'PENDING', label: 'Pending' },
-  { key: 'OUT', label: 'Out' },
+  { key: 'PENDING_APPROVAL', label: 'Pending' },
+  { key: 'ACTIVE', label: 'Out' },
+  { key: 'OVERDUE', label: 'Overdue' },
   { key: 'RETURNED', label: 'Returned' },
-  { key: 'REJECTED', label: 'Declined' },
+  { key: 'DECLINED', label: 'Declined' },
 ];
+// the shared badge speaks in booking terms
+const BADGE_STATUS = { PENDING_APPROVAL: 'PENDING', ACTIVE: 'OUT', RETURNED: 'RETURNED', DECLINED: 'REJECTED', OVERDUE: 'OUT' };
 
 const EMPTY_LOAN_FORM = {
-  facilityId: '',
-  equipmentName: '',
+  equipmentId: '',
+  quantity: '1',
   borrowerName: '',
   borrowerType: 'Student',
   borrowerContact: '',
-  reason: '',
+  outgoingCondition: '',
   dateOut: todayIso(),
   dateBack: '',
 };
@@ -63,16 +66,13 @@ function formatDay(value) {
   return value ? new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 }
 
-function isOverdue(loan) {
-  return loan.status === 'OUT' && new Date(loan.endsAt) < new Date();
-}
-
 export function EquipmentLendingPage({ token, roles = [] }) {
-  const bookingsQuery = useBookings(token);
-  const facilitiesQuery = useFacilities(token);
-  const createBooking = useCreateBooking(token);
-  const decideAllocation = useDecideAllocation(token);
-  const returnAllocation = useReturnAllocation(token);
+  const loansQuery = useEquipmentLoans(token);
+  const equipmentQuery = useEquipmentList(token);
+  const requestLoan = useRequestEquipmentLoan(token);
+  const approveLoan = useApproveEquipmentLoan(token);
+  const declineLoanMutation = useDeclineEquipmentLoan(token);
+  const returnLoanMutation = useReturnEquipmentLoan(token);
   const canManageLoans = roles.some((role) => LOAN_MANAGER_ROLES.includes(role));
 
   const [showForm, setShowForm] = useState(false);
@@ -89,18 +89,19 @@ export function EquipmentLendingPage({ token, roles = [] }) {
   const [loanSearch, setLoanSearch] = useState('');
   const loanRequestCloseRef = useRef(null);
 
-  const loans = (bookingsQuery.data ?? []).filter((booking) => booking.isEquipmentRequest);
-  const facilities = facilitiesQuery.data ?? [];
-  const bookableFacilities = facilities.filter((facility) => facility.status !== 'MAINTENANCE');
+  const loans = loansQuery.data ?? [];
+  // only items that can actually go out: working, and with a unit left
+  const lendable = (equipmentQuery.data ?? []).filter((item) => ['AVAILABLE', 'IN_USE', 'LOANED'].includes(item.state) && item.availableQuantity > 0);
+  const chosen = lendable.find((item) => item.id === form.equipmentId);
 
-  const outCount = loans.filter((loan) => loan.status === 'OUT').length;
-  const pendingCount = loans.filter((loan) => loan.status === 'PENDING').length;
-  const overdueCount = loans.filter(isOverdue).length;
+  const outCount = loans.filter((loan) => ['ACTIVE', 'OVERDUE'].includes(loan.status)).length;
+  const pendingCount = loans.filter((loan) => loan.status === 'PENDING_APPROVAL').length;
+  const overdueCount = loans.filter((loan) => loan.status === 'OVERDUE').length;
   const returnedCount = loans.filter((loan) => loan.status === 'RETURNED').length;
   const filteredLoans = loans.filter((loan) => {
     const matchesStatus = activeLoanStatus === 'ALL' || loan.status === activeLoanStatus;
     const query = loanSearch.trim().toLowerCase();
-    const matchesSearch = !query || `${loan.reference} ${loan.equipmentName} ${loan.operator} ${loan.facilityName}`.toLowerCase().includes(query);
+    const matchesSearch = !query || `${loan.id} ${loan.equipmentName} ${loan.borrowerName}`.toLowerCase().includes(query);
     return matchesStatus && matchesSearch;
   });
 
@@ -141,8 +142,17 @@ export function EquipmentLendingPage({ token, roles = [] }) {
   async function onSubmitNewLoan(event) {
     event.preventDefault();
     setFormError('');
-    if (!form.facilityId || !form.equipmentName.trim() || !form.borrowerName.trim() || !form.dateOut || !form.dateBack) {
-      setFormError('Location, equipment, borrower, date out and return date are required.');
+    const quantity = Number(form.quantity);
+    if (!form.equipmentId || !form.borrowerName.trim() || !form.borrowerContact.trim() || !form.dateOut || !form.dateBack) {
+      setFormError('Equipment, borrower, contact, date out and return date are required.');
+      return;
+    }
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      setFormError('Enter how many units are being borrowed.');
+      return;
+    }
+    if (chosen && quantity > chosen.availableQuantity) {
+      setFormError(`Only ${chosen.availableQuantity} of ${chosen.name} ${chosen.availableQuantity === 1 ? 'is' : 'are'} available.`);
       return;
     }
     if (form.dateBack < form.dateOut) {
@@ -150,17 +160,15 @@ export function EquipmentLendingPage({ token, roles = [] }) {
       return;
     }
     try {
-      await createBooking.mutateAsync({
-        facilityId: form.facilityId,
-        requestType: 'EQUIPMENT',
-        isEquipmentRequest: true,
-        equipmentName: form.equipmentName.trim(),
-        purpose: form.reason.trim() || `Equipment loan for ${form.borrowerName.trim()}`,
-        purposeDetail: `Borrower: ${form.borrowerName.trim()} (${form.borrowerType})${form.borrowerContact.trim() ? ` · Contact: ${form.borrowerContact.trim()}` : ''}`,
-        operator: form.borrowerName.trim(),
-        attendees: 1,
-        startsAt: new Date(`${form.dateOut}T08:00:00`).toISOString(),
-        endsAt: new Date(`${form.dateBack}T18:00:00`).toISOString(),
+      await requestLoan.mutateAsync({
+        equipmentId: form.equipmentId,
+        quantity,
+        borrowerName: form.borrowerName.trim(),
+        borrowerType: form.borrowerType,
+        borrowerContact: form.borrowerContact.trim(),
+        dateOut: form.dateOut,
+        dateBack: form.dateBack,
+        ...(form.outgoingCondition.trim() ? { outgoingCondition: form.outgoingCondition.trim() } : {}),
       });
       setActionNotice('Loan request submitted for manager approval.');
       setForm(EMPTY_LOAN_FORM);
@@ -174,7 +182,7 @@ export function EquipmentLendingPage({ token, roles = [] }) {
     event.preventDefault();
     if (!declineReason.trim()) return;
     const ok = await run(
-      () => decideAllocation.mutateAsync({ id: declineId, decision: 'DECLINED', note: declineReason.trim() }),
+      () => declineLoanMutation.mutateAsync({ id: declineId, reason: declineReason.trim() }),
       'Loan declined.',
     );
     if (ok) {
@@ -185,12 +193,11 @@ export function EquipmentLendingPage({ token, roles = [] }) {
 
   async function onCompleteReturn(event) {
     event.preventDefault();
+    const note = returnNotes.trim();
     const ok = await run(
-      () => returnAllocation.mutateAsync({
+      () => returnLoanMutation.mutateAsync({
         id: returnId,
-        returnedAt: new Date().toISOString(),
-        condition: returnCondition,
-        notes: returnNotes.trim(),
+        condition: `${RETURN_CONDITION_LABELS[returnCondition]}${note ? `: ${note}` : ''}`,
       }),
       'Return recorded.',
     );
@@ -204,7 +211,7 @@ export function EquipmentLendingPage({ token, roles = [] }) {
   const returnLoan = loans.find((loan) => loan.id === returnId);
   const declineLoan = loans.find((loan) => loan.id === declineId);
 
-  const guide = usePageGuide({ storageKey: GUIDE_KEY, steps: GUIDE_STEPS, ready: !bookingsQuery.isPending });
+  const guide = usePageGuide({ storageKey: GUIDE_KEY, steps: GUIDE_STEPS, ready: !loansQuery.isPending });
 
   return (
     <div className="live-page page-enter equipment-lending-page">
@@ -243,7 +250,7 @@ export function EquipmentLendingPage({ token, roles = [] }) {
         </div>
       </section>
 
-      <ErrorBanner error={bookingsQuery.error || facilitiesQuery.error || actionError} fallback="Could not complete this equipment loan action." />
+      <ErrorBanner error={loansQuery.error || equipmentQuery.error || actionError} fallback="Could not complete this equipment loan action." />
       {actionNotice && <p className="tx-success equipment-lending-notice">{actionNotice}</p>}
 
       <section className="live-metrics tx-metrics equipment-loan-metrics" aria-label="Equipment lending KPI metrics">
@@ -267,7 +274,7 @@ export function EquipmentLendingPage({ token, roles = [] }) {
 
       {returnLoan && canManageLoans && (
         <section className="live-panel tx-narrow equipment-loan-form-panel">
-          <h3 className="tx-panel-title">Record return: {returnLoan.equipmentName} ({returnLoan.reference})</h3>
+          <h3 className="tx-panel-title">Record return: {returnLoan.equipmentName} ({returnLoan.id})</h3>
           <form className="tx-form" onSubmit={onCompleteReturn}>
             <div className="form-field">
               <label htmlFor="eq-return-condition">Condition on return*</label>
@@ -280,8 +287,8 @@ export function EquipmentLendingPage({ token, roles = [] }) {
               <textarea id="eq-return-notes" rows={3} value={returnNotes} onChange={(event) => setReturnNotes(event.target.value)} placeholder="e.g. All accessories returned, lens cap missing." />
             </div>
             <div className="tx-actions">
-              <button type="submit" className="btn btn-primary" disabled={returnAllocation.isPending}>
-                {returnAllocation.isPending ? <LoaderCircle className="spin" size={15} /> : <CheckCircle size={15} />}Confirm return
+              <button type="submit" className="btn btn-primary" disabled={returnLoanMutation.isPending}>
+                {returnLoanMutation.isPending ? <LoaderCircle className="spin" size={15} /> : <CheckCircle size={15} />}Confirm return
               </button>
               <button type="button" className="btn btn-outline" onClick={() => setReturnId(null)}>Cancel</button>
             </div>
@@ -291,14 +298,14 @@ export function EquipmentLendingPage({ token, roles = [] }) {
 
       {declineLoan && canManageLoans && (
         <section className="live-panel tx-narrow equipment-loan-form-panel">
-          <h3 className="tx-panel-title">Decline loan: {declineLoan.equipmentName} ({declineLoan.reference})</h3>
+          <h3 className="tx-panel-title">Decline loan: {declineLoan.equipmentName} ({declineLoan.id})</h3>
           <form className="tx-form" onSubmit={onDecline}>
             <div className="form-field">
               <label htmlFor="eq-decline-reason">Reason*</label>
               <textarea id="eq-decline-reason" required rows={2} value={declineReason} onChange={(event) => setDeclineReason(event.target.value)} />
             </div>
             <div className="tx-actions">
-              <button type="submit" className="btn btn-primary" disabled={!declineReason.trim() || decideAllocation.isPending}>Decline loan</button>
+              <button type="submit" className="btn btn-primary" disabled={!declineReason.trim() || declineLoanMutation.isPending}>Decline loan</button>
               <button type="button" className="btn btn-outline" onClick={() => setDeclineId(null)}>Cancel</button>
             </div>
           </form>
@@ -333,14 +340,14 @@ export function EquipmentLendingPage({ token, roles = [] }) {
             </div>
             <form className="tx-form equipment-loan-modal-form" onSubmit={onSubmitNewLoan}>
             <div className="form-grid">
-              <label className="form-field">Kept at (studio / facility)*
-                <select required value={form.facilityId} onChange={onFormChange('facilityId')}>
-                  <option value="" disabled>{facilitiesQuery.isPending ? 'Loading…' : 'Choose where the item is kept'}</option>
-                  {bookableFacilities.map((facility) => <option key={facility.id} value={facility.id}>{facility.name}</option>)}
+              <label className="form-field">Equipment*
+                <select required value={form.equipmentId} onChange={onFormChange('equipmentId')}>
+                  <option value="" disabled>{equipmentQuery.isPending ? 'Loading…' : 'Choose the item to lend'}</option>
+                  {lendable.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.availableQuantity} available)</option>)}
                 </select>
               </label>
-              <label className="form-field">Equipment*
-                <input required value={form.equipmentName} onChange={onFormChange('equipmentName')} placeholder="e.g. Canon R6 camera kit" />
+              <label className="form-field">Quantity*
+                <input type="number" min="1" max={chosen?.availableQuantity ?? undefined} required value={form.quantity} onChange={onFormChange('quantity')} />
               </label>
               <label className="form-field">Borrower type
                 <select value={form.borrowerType} onChange={onFormChange('borrowerType')}>
@@ -352,11 +359,11 @@ export function EquipmentLendingPage({ token, roles = [] }) {
               <label className="form-field">Borrower name*
                 <input required value={form.borrowerName} onChange={onFormChange('borrowerName')} placeholder="e.g. Kato Ivan (22/U/1042)" />
               </label>
-              <label className="form-field">Contact
-                <input value={form.borrowerContact} onChange={onFormChange('borrowerContact')} placeholder="0772-XXXXXX or name@mak.ac.ug" />
+              <label className="form-field">Contact*
+                <input required value={form.borrowerContact} onChange={onFormChange('borrowerContact')} placeholder="0772-XXXXXX or name@mak.ac.ug" />
               </label>
-              <label className="form-field">Reason
-                <input value={form.reason} onChange={onFormChange('reason')} placeholder="e.g. Event coverage at Main Hall" />
+              <label className="form-field">Condition going out
+                <input value={form.outgoingCondition} onChange={onFormChange('outgoingCondition')} placeholder="e.g. Good, lens cap included" />
               </label>
               <label className="form-field">Date out*
                 <input type="date" required min={todayIso()} value={form.dateOut} onChange={onFormChange('dateOut')} />
@@ -367,8 +374,8 @@ export function EquipmentLendingPage({ token, roles = [] }) {
             </div>
             {formError && <p className="tx-field-error" role="alert">{formError}</p>}
             <div className="tx-actions">
-              <button type="submit" className="btn btn-primary" disabled={createBooking.isPending}>
-                {createBooking.isPending ? <LoaderCircle className="spin" size={15} /> : null}Submit for approval
+              <button type="submit" className="btn btn-primary" disabled={requestLoan.isPending}>
+                {requestLoan.isPending ? <LoaderCircle className="spin" size={15} /> : null}Submit for approval
               </button>
               <button type="button" className="btn btn-outline" onClick={() => { setForm(EMPTY_LOAN_FORM); setShowForm(false); }}>Cancel</button>
             </div>
@@ -384,12 +391,12 @@ export function EquipmentLendingPage({ token, roles = [] }) {
             <h2>Active & historical loans</h2>
             <p className="equipment-loans-description">Review request status, loan periods and return conditions.</p>
             {!canManageLoans && (
-              <p className="field-note equipment-loans-role-note">Loan requests, approvals and returns are handled by coordinators and administrators.</p>
+              <p className="field-note equipment-loans-role-note">Loan requests, approvals and returns are handled by the Multimedia officer, coordinators and administrators.</p>
             )}
           </div>
           <span className="equipment-loans-count">{filteredLoans.length} of {loans.length} loans</span>
         </div>
-        {bookingsQuery.isPending ? (
+        {loansQuery.isPending ? (
           <Loading label="Loading equipment loans…" variant="table" />
         ) : (
           <>
@@ -433,42 +440,43 @@ export function EquipmentLendingPage({ token, roles = [] }) {
               </thead>
               <tbody>
                 {filteredLoans.map((loan) => {
-                  const overdue = isOverdue(loan);
+                  const overdue = loan.status === 'OVERDUE';
+                  const isOut = loan.status === 'ACTIVE' || overdue;
                   return (
                     <tr key={loan.id} data-testid={`loan-row-${loan.id}`} className={overdue ? 'tx-attention' : ''}>
-                      <td className="tx-mono">{loan.reference}</td>
-                      <td><b className="tx-strong">{loan.equipmentName || '—'}</b> <small>{loan.facilityName}</small></td>
-                      <td>{loan.operator || '—'}{loan.purposeDetail ? <small> {loan.purposeDetail}</small> : null}</td>
-                      <td>{formatDay(loan.startsAt)} → {formatDay(loan.endsAt)}</td>
+                      <td className="tx-mono">{loan.id}</td>
+                      <td><b className="tx-strong">{loan.equipmentName || '—'}</b>{loan.quantity > 1 ? <small> × {loan.quantity}</small> : null}</td>
+                      <td>{loan.borrowerName || '—'}<small> {[loan.borrowerType, loan.borrowerContact].filter(Boolean).join(' · ')}</small></td>
+                      <td>{formatDay(loan.dateOut)} → {formatDay(loan.dateBack)}</td>
                       <td>
-                        {loan.conditionOut ? `Out: ${RETURN_CONDITION_LABELS[loan.conditionOut] ?? loan.conditionOut}` : '—'}
-                        {loan.conditionReturned ? ` · Back: ${RETURN_CONDITION_LABELS[loan.conditionReturned] ?? loan.conditionReturned}` : ''}
+                        {loan.outgoingCondition ? `Out: ${loan.outgoingCondition}` : '—'}
+                        {loan.incomingCondition ? ` · Back: ${loan.incomingCondition}` : ''}
                       </td>
-                      <td><AllocationStatusBadge status={loan.status} overdue={overdue} /></td>
+                      <td><AllocationStatusBadge status={BADGE_STATUS[loan.status] ?? loan.status} overdue={overdue} /></td>
                       <td>
-                        {loan.status === 'PENDING' && (canManageLoans ? (
+                        {loan.status === 'PENDING_APPROVAL' && (canManageLoans ? (
                           <div className="tx-actions">
                             <button
                               type="button"
                               className="btn btn-sm btn-primary"
-                              disabled={decideAllocation.isPending}
-                              onClick={() => run(() => decideAllocation.mutateAsync({ id: loan.id, decision: 'APPROVED', note: 'Approved for checkout.' }), `Loan ${loan.reference} approved — item is now out.`)}
+                              disabled={approveLoan.isPending}
+                              onClick={() => run(() => approveLoan.mutateAsync({ id: loan.id }), `Loan ${loan.id} approved — item is now out.`)}
                             >
                               <Check size={14} />Approve
                             </button>
                             <button type="button" className="btn btn-sm btn-outline" onClick={() => { setDeclineId(loan.id); setDeclineReason(''); }}><X size={14} />Decline</button>
                           </div>
                         ) : <span className="live-note">Awaiting manager review</span>)}
-                        {loan.status === 'OUT' && (canManageLoans ? (
+                        {isOut && (canManageLoans ? (
                           <button type="button" className="btn btn-sm btn-outline" onClick={() => setReturnId(loan.id)}><CheckCircle size={14} />Mark returned</button>
                         ) : <span className="live-note">On loan</span>)}
-                        {loan.status === 'REJECTED' && <span className="live-note">{loan.rejectionReason || 'Declined'}</span>}
+                        {loan.status === 'DECLINED' && <span className="live-note">Declined</span>}
                         {loan.status === 'RETURNED' && <span className="live-note">Closed</span>}
                       </td>
                     </tr>
                   );
                 })}
-                {filteredLoans.length === 0 && !bookingsQuery.error && (
+                {filteredLoans.length === 0 && !loansQuery.error && (
                   <tr><td colSpan={7} className="equipment-loans-empty">
                     {loans.length === 0 ? 'No loan records yet.' : 'No loans match these filters.'}
                   </td></tr>
