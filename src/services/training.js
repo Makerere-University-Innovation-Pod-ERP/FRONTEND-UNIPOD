@@ -247,6 +247,11 @@ export const trainingApi = {
     });
   },
 
+  /** Opt-in: phrases the assistant could not understand, so its language rules can improve. */
+  async reportNaviFeedback(entries, token, signal) {
+    await request(`${base}/navi-feedback`, { method: 'POST', body: { entries }, token, signal });
+  },
+
   async deleteFollowUp(id, token, signal) {
     await request(`${base}/mentorship/${encodeURIComponent(id)}`, {
       method: 'DELETE',

@@ -1417,6 +1417,8 @@ export const handlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
+  http.post(`${API_BASE_URL}/operations/training/navi-feedback`, () => new HttpResponse(null, { status: 202 })),
+
   http.get(`${API_BASE_URL}/operations/training/sessions/:id`, ({ params }) => {
     const session = trainingSessions.find((s) => s.id === params.id);
     return session ? HttpResponse.json(session) : trainingProblem(404, 'Training session not found.');

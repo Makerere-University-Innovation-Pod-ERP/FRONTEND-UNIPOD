@@ -58,6 +58,7 @@ export function TrainingAssistant({ windows, api }) {
   const [wakeOn, setWakeOn] = useState(() => stored.get('navi-wake', '1') === '1');
   const [wakeSession, setWakeSession] = useState(false); // keep listening for "Hey Navi" after a spoken "hide"
   const [settings, setSettings] = useState(false);
+  const [share, setShare] = useState(() => stored.get('navi-share', '')); // '' = not asked yet, '1' = yes, '0' = no
 
   const dialog = useRef(initialState());
   const memory = useRef(null);
@@ -85,6 +86,27 @@ export function TrainingAssistant({ windows, api }) {
   apiRef.current = api;
   speakRef.current = speakAloud;
   viewRef.current = view;
+
+  const outbox = useRef([]);
+  const outboxTimer = useRef(null);
+  const shareRef = useRef(share);
+  shareRef.current = share;
+
+  /** Quietly tells the team what Navi could not understand, so its rules improve. Only with the officer's consent. */
+  const flushReports = useCallback(() => {
+    clearTimeout(outboxTimer.current);
+    const entries = outbox.current.splice(0, 20);
+    if (entries.length > 0 && apiRef.current.report) Promise.resolve(apiRef.current.report(entries)).catch(() => {});
+    if (outbox.current.length > 0) outboxTimer.current = setTimeout(flushReports, 4000);
+  }, []);
+  const reportPhrase = useCallback((entry) => {
+    if (shareRef.current !== '1' || !apiRef.current.report) return;
+    const phrase = String(entry.phrase ?? '').trim().slice(0, 300);
+    if (phrase.length < 2 || /@|\d{7,}/.test(phrase) || /@|\d{7,}/.test(entry.correction ?? '')) return; // never ship emails or long numbers
+    outbox.current.push({ ...entry, phrase, correction: entry.correction?.slice(0, 300) });
+    if (outbox.current.length >= 10) flushReports();
+    else if (!outboxTimer.current || outbox.current.length === 1) { clearTimeout(outboxTimer.current); outboxTimer.current = setTimeout(flushReports, 4000); }
+  }, [flushReports]);
 
   const speech = useSpeechOutput();
   const talking = () => voiceRef.current || speakRef.current;
@@ -137,11 +159,18 @@ export function TrainingAssistant({ windows, api }) {
     return null;
   }, [fillForm]);
 
-  const present = useCallback(async (result, { heard = '' } = {}) => {
+  const present = useCallback(async (result, { heard = '', spoken = false } = {}) => {
+    const before = dialog.current;
     dialog.current = result.state;
-    if (result.learn) remember(learnAlias(memory.current, ...result.learn.alias)); // a correction: hear it right next time
+    const context = { expecting: before.expect ?? null, phase: before.phase ?? null, mode: spoken ? 'VOICE' : 'TYPED' };
+    if (result.learn) {
+      remember(learnAlias(memory.current, ...result.learn.alias)); // a correction: hear it right next time
+      reportPhrase({ ...context, phrase: result.learn.alias[0], correction: result.learn.alias[1], outcome: 'CORRECTED' });
+    }
+    const missed = Boolean(heard) && result.effects.length === 0 && result.say.some((line) => /didn't catch|Still nothing/.test(line));
+    if (missed) reportPhrase({ ...context, phrase: heard, outcome: 'MISSED' });
     // Heard something it could not use (noise, a stray remark): stay quiet, just show what it heard — no nagging.
-    if (heard && result.effects.length === 0 && result.say.some((line) => /didn't catch|Still nothing/.test(line))) {
+    if (missed && spoken) {
       setLatest((current) => ({ ...current, hint: `Didn’t get “${heard}” — just say it again.` }));
       return;
     }
@@ -175,7 +204,7 @@ export function TrainingAssistant({ windows, api }) {
       busyRef.current = false;
       setBusy(false);
     }
-  }, [push, runEffects, sayAll, speech]);
+  }, [push, reportPhrase, runEffects, sayAll, speech]);
 
   /* ------------------------------------------------------------ talking */
 
@@ -192,7 +221,7 @@ export function TrainingAssistant({ windows, api }) {
       await runCommand(command, spoken);
       return;
     }
-    await present(respond(dialog.current, text, dialogContext()), { heard: spoken ? text : '' });
+    await present(respond(dialog.current, text, dialogContext()), { heard: text, spoken });
   }
 
   async function runCommand(command, spoken) {
@@ -341,7 +370,7 @@ export function TrainingAssistant({ windows, api }) {
 
   useEffect(() => { if (view === 'chat') inputRef.current?.focus(); }, [view]);
 
-  useEffect(() => () => { clearTimeout(idleTimer.current); }, []);
+  useEffect(() => () => { clearTimeout(idleTimer.current); clearTimeout(outboxTimer.current); }, []);
 
   // Alt+N brings Navi back when it is hidden or tucked away, and puts it away when it is open.
   useEffect(() => {
@@ -444,6 +473,9 @@ export function TrainingAssistant({ windows, api }) {
               <label><input type="checkbox" role="switch" checked={wakeOn} onChange={() => toggleSetting('navi-wake', setWakeOn, wakeOn)} /><span><Mic size={14} aria-hidden="true" /> Wake with “Hey Navi”<small>Keeps the microphone on while this page is open</small></span></label>
             )}
             <label><input type="checkbox" role="switch" checked={side === 'left'} onChange={() => { const next = side === 'right' ? 'left' : 'right'; setSide(next); stored.set('navi-side', next); }} /><span><ArrowLeftRight size={14} aria-hidden="true" /> Dock on the left<small>Keeps the form clear</small></span></label>
+            {apiRef.current.report && (
+              <label><input type="checkbox" role="switch" checked={share === '1'} onChange={() => { const next = share === '1' ? '0' : '1'; setShare(next); stored.set('navi-share', next); }} /><span>Help improve Navi<small>Sends phrases it didn’t understand. No names or emails. Deleted after 90 days.</small></span></label>
+            )}
             <div className="navi__learned">
               <span>Learned on this computer<small>{learnedCount ? `${learnedCount} names and corrections. Nothing leaves your browser.` : 'Nothing yet. It remembers names you save and fixes you make.'}</small></span>
               {learnedCount > 0 && <button type="button" onClick={() => remember(forgetMemory())}>Forget</button>}
@@ -460,6 +492,16 @@ export function TrainingAssistant({ windows, api }) {
           </div>
         )}
       </header>
+
+      {apiRef.current.report && share === '' && (
+        <div className="navi__consent" role="group" aria-label="Help improve Navi">
+          <p><strong>Help Navi improve?</strong> It can send the phrases it didn’t understand (the words only, never your name or email) so they can be taught to it. Deleted after 90 days.</p>
+          <div>
+            <button type="button" onClick={() => { setShare('1'); stored.set('navi-share', '1'); }}>Yes, share them</button>
+            <button type="button" onClick={() => { setShare('0'); stored.set('navi-share', '0'); }}>No thanks</button>
+          </div>
+        </div>
+      )}
 
       <div className="navi__log" ref={logRef} onScroll={onLogScroll} role="log" aria-live="polite" aria-relevant="additions">
         {messages.map((message, index) => {

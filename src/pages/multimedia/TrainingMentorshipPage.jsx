@@ -25,6 +25,7 @@ import { SubmitterPicker } from '@/components/SubmitterPicker';
 import { submitterLabel } from '@/services/submitters';
 import { ErrorBanner, Loading } from './shared';
 import { checkAvailability, dayName, formatDay, similarNames } from '@/lib/availability';
+import { trainingApi } from '@/services/training';
 import { TrainingAssistant } from './TrainingAssistant';
 import { checkSession, formatWhen, instructorHours } from '@/lib/session';
 import './TrainingMentorshipPage.css';
@@ -433,6 +434,7 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
     fill: (patch) => setAvailabilityForm((current) => ({ ...current, ...patch })),
     save: persistAvailability,
     remove: removeAvailability,
+    report: (entries) => trainingApi.reportNaviFeedback(entries, token),
     close() {
       setShowAvailabilityModal(false);
       setEditingAvailabilityId(null);

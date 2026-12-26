@@ -14,6 +14,7 @@ function setup(windows = []) {
     save: vi.fn().mockResolvedValue({ ok: true }),
     remove: vi.fn().mockResolvedValue({ ok: true }),
     close: vi.fn(),
+    report: vi.fn().mockResolvedValue(undefined),
   };
   const user = userEvent.setup();
   render(<TrainingAssistant windows={windows} api={api} />);
@@ -116,6 +117,30 @@ describe('TrainingAssistant', () => {
     await say(user, 'Add Mary Namutebi Tuesday 9am to 11am from today no end date');
     await user.click(await screen.findByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(api.close).toHaveBeenCalled());
+  });
+
+  it('sends nothing until the officer agrees, then reports what it could not understand', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { api, user } = setup();
+    await user.click(screen.getByRole('button', { name: /open navi/i }));
+    expect(screen.getByText(/Help Navi improve/)).toBeInTheDocument();
+
+    await say(user, 'I want to add an availability');
+    await screen.findByText('Who is the instructor?');
+    await say(user, 'zzzz qqqq');
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(api.report).not.toHaveBeenCalled(); // no consent yet
+
+    await user.click(screen.getByRole('button', { name: 'Yes, share them' }));
+    expect(screen.queryByText(/Help Navi improve/)).not.toBeInTheDocument();
+    await say(user, 'blorp flarg');
+    await say(user, 'mail me at a@b.com');
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(api.report).toHaveBeenCalledTimes(1);
+    const sent = api.report.mock.calls[0][0];
+    expect(sent).toEqual([expect.objectContaining({ phrase: 'blorp flarg', outcome: 'MISSED', mode: 'TYPED', expecting: 'days' })]);
+    expect(JSON.stringify(sent)).not.toContain('a@b.com'); // emails are never sent
+    vi.useRealTimers();
   });
 
   it('has no call button, only "Ask Navi"', () => {
