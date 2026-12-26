@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
@@ -106,11 +106,14 @@ describe('TrainingMentorshipPage', () => {
     renderPage();
     await user.click(await screen.findByRole('button', { name: /new session/i }));
     const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: /create session/i }));
-    const alert = await within(dialog).findByRole('alert');
-    expect(alert).toHaveTextContent(/things need fixing/i);
-    expect(alert).toHaveTextContent(/enter a session title/i);
-    expect(within(dialog).getByLabelText(/^title/i)).toHaveAttribute('aria-invalid', 'true');
+    const submit = within(dialog).getByRole('button', { name: /create session/i });
+    expect(submit).toBeDisabled();
+    expect(dialog).toHaveTextContent('Still needed: title, department, facilitator, capacity, date and time, venue.');
+
+    await user.type(within(dialog).getByLabelText(/capacity/i), '0');
+    expect(dialog).toHaveTextContent('Must be at least 1 seat.');
+    expect(within(dialog).getByLabelText(/capacity/i)).toHaveAttribute('aria-invalid', 'true');
+    expect(submit).toBeDisabled();
   });
 
   it('opens instructor scheduling in a dedicated dialog and closes it with Escape', async () => {
@@ -130,6 +133,26 @@ describe('TrainingMentorshipPage', () => {
     await user.click(effectiveToButton);
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('guides the user while they fill in an availability window', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: /manage availability/i }));
+    const dialog = await screen.findByRole('dialog', { name: /instructor availability/i });
+    const submit = within(dialog).getByRole('button', { name: /add availability/i });
+
+    expect(submit).toBeDisabled();
+    expect(dialog).toHaveTextContent('Still needed: instructor name.');
+
+    await user.type(within(dialog).getByLabelText(/instructor/i), 'Zed Testperson');
+    expect(submit).toBeEnabled();
+    expect(dialog).toHaveTextContent(/Zed Testperson is available every Monday, 09:00.17:00 \(8 hours\)/);
+    expect(dialog).toHaveTextContent(/First session day: Mon/);
+
+    fireEvent.change(within(dialog).getByLabelText(/available until/i), { target: { value: '08:00' } });
+    expect(dialog).toHaveTextContent('Must be later than 09:00.');
+    expect(submit).toBeDisabled();
   });
 
   it('only links to machine booking for CNC owners or administrators', async () => {

@@ -24,6 +24,8 @@ import {
 import { SubmitterPicker } from '@/components/SubmitterPicker';
 import { submitterLabel } from '@/services/submitters';
 import { ErrorBanner, Loading } from './shared';
+import { checkAvailability, dayName, formatDay, similarNames } from '@/lib/availability';
+import { checkSession, formatWhen, instructorHours } from '@/lib/session';
 import './TrainingMentorshipPage.css';
 import './TrainingMentorshipRefresh.css';
 import { PageGuide, PageGuideTrigger, usePageGuide } from '@/components/PageGuide';
@@ -57,7 +59,8 @@ const AVAILABILITY_DEFAULTS = {
   dayOfWeek: 'MONDAY',
   startsAt: '09:00',
   endsAt: '17:00',
-  effectiveFrom: new Date().toISOString().slice(0, 10),
+  // en-CA prints YYYY-MM-DD in the user's own time zone
+  effectiveFrom: new Date().toLocaleDateString('en-CA'),
   effectiveTo: '',
 };
 const DAYS_OF_WEEK = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
@@ -88,6 +91,23 @@ function formatDateTime(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   return date.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', ' ·');
+}
+
+/** Date stub and time range for the session window; a same-day session shows its date once. */
+function sessionWhen(startValue, endValue) {
+  const start = new Date(startValue);
+  if (!startValue || Number.isNaN(start.getTime())) return null;
+  const clock = (date) => date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const end = endValue ? new Date(endValue) : null;
+  const sameDay = end && end.toDateString() === start.toDateString();
+  const minutes = end ? Math.round((end - start) / 60000) : 0;
+  return {
+    month: start.toLocaleDateString('en-GB', { month: 'short' }),
+    day: start.getDate(),
+    weekday: start.toLocaleDateString('en-GB', { weekday: 'long' }),
+    range: !end ? clock(start) : sameDay ? `${clock(start)} – ${clock(end)}` : `${clock(start)} – ${formatDateTime(endValue)}`,
+    length: sameDay && minutes > 0 ? [Math.floor(minutes / 60) && `${Math.floor(minutes / 60)} h`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(' ') : '',
+  };
 }
 
 function toLocalDateTime(value) {
@@ -134,13 +154,13 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
   const [showAvailabilityModal, setShowAvailabilityModal] = useState(false);
   const [newSession, setNewSession] = useState(NEW_SESSION_DEFAULTS);
   const [createError, setCreateError] = useState('');
-  const [invalidFields, setInvalidFields] = useState([]);
   const [newParticipant, setNewParticipant] = useState(NEW_PARTICIPANT_DEFAULTS);
   const [participantAccount, setParticipantAccount] = useState(null);
   const [rosterError, setRosterError] = useState('');
   const [acceptedRuleIds, setAcceptedRuleIds] = useState([]);
   const [availabilityForm, setAvailabilityForm] = useState(AVAILABILITY_DEFAULTS);
   const [availabilityError, setAvailabilityError] = useState('');
+  const [endDateCleared, setEndDateCleared] = useState(false);
 
   useEffect(() => {
     if (!showCreateForm && !showAvailabilityModal && !editSession) return undefined;
@@ -170,6 +190,18 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
   const isMultimediaSession = newSession.departmentId === multimediaDepartment?.id;
   const instructorAvailability = instructorAvailabilityQuery.data ?? [];
   const availableFacilitators = [...new Set(instructorAvailability.map((window) => window.facilitator))];
+  const availabilityCheck = checkAvailability(availabilityForm, instructorAvailability, editingAvailabilityId);
+  const nameSuggestions = similarNames(availabilityForm.facilitator, availableFacilitators);
+  const availabilitySaving = createInstructorAvailabilityMutation.isPending || updateInstructorAvailabilityMutation.isPending;
+  const needsFacility = roles.includes('ROLE_MULTIMEDIA_OFFICER');
+  const sessionFacility = multimediaFacilities.find((facility) => facility.id === newSession.facilityId);
+  const sessionCheck = checkSession(newSession, {
+    // the server only applies instructor hours to Multimedia sessions
+    windows: isMultimediaSession && instructorAvailabilityQuery.data ? instructorAvailability : null,
+    sessions: overview?.sessions ?? [],
+    facility: sessionFacility,
+    needsFacility,
+  });
   const passedCount = sessions.reduce((total, session) => total + session.participants.filter((p) => p.passed).length, 0);
   const seatsFilled = sessions.reduce((total, session) => total + session.enrolledCount, 0);
   const totalSeats = sessions.reduce((total, session) => total + session.capacity, 0);
@@ -187,7 +219,6 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
     return (event) => {
       const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
       setNewSession((prev) => ({ ...prev, [field]: value }));
-      setInvalidFields((prev) => (prev.includes(field) ? prev.filter((name) => name !== field) : prev));
     };
   }
 
@@ -202,28 +233,8 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
   async function submitNewSession(event) {
     event.preventDefault();
     setCreateError('');
-    setInvalidFields([]);
+    if (!sessionCheck.valid) return;
     const capacity = Number(newSession.capacity);
-    const problems = [];
-    if (!newSession.title.trim()) problems.push(['title', 'Enter a session title.']);
-    if (!newSession.departmentId) problems.push(['departmentId', 'Choose a department.']);
-    if (!newSession.facilitator.trim()) problems.push(['facilitator', 'Choose or enter a facilitator.']);
-    if (!newSession.date) problems.push(['date', 'Pick a start date and time.']);
-    if (!newSession.venue.trim()) problems.push(['venue', 'Enter a venue.']);
-    if (!Number.isInteger(capacity) || capacity < 1) problems.push(['capacity', 'Capacity must be at least 1 seat.']);
-    if (newSession.date && newSession.endsAt && new Date(newSession.endsAt) <= new Date(newSession.date)) {
-      problems.push(['endsAt', 'The end time must be after the start time.']);
-    }
-    if (problems.length > 0) {
-      setInvalidFields(problems.map(([field]) => field));
-      setCreateError({
-        title: problems.length === 1 ? 'One thing needs fixing' : `${problems.length} things need fixing`,
-        items: problems.map(([, message]) => message),
-      });
-      const firstId = { departmentId: 'department', endsAt: 'ends' }[problems[0][0]] ?? problems[0][0];
-      document.getElementById(`new-session-${firstId}`)?.focus();
-      return;
-    }
     try {
       await createSessionMutation.mutateAsync({
         title: newSession.title.trim(),
@@ -363,7 +374,9 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
 
   async function submitAvailability(event) {
     event.preventDefault();
+    if (!availabilityCheck.valid) return;
     setAvailabilityError('');
+    setEndDateCleared(false);
     const body = {
       ...availabilityForm,
       effectiveTo: availabilityForm.effectiveTo || null,
@@ -439,6 +452,7 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
 
   const activeParticipants = (selectedSession?.participants ?? []).filter((p) => p.status !== 'CANCELLED');
   const sessionFull = selectedSession ? activeParticipants.length >= selectedSession.capacity : false;
+  const when = selectedSession ? sessionWhen(selectedSession.date, selectedSession.endsAt) : null;
 
   const guide = usePageGuide({ storageKey: safety ? 'safety-course-guide-dismissed' : GUIDE_KEY, steps: GUIDE_STEPS, ready: !overviewQuery.isPending });
 
@@ -562,6 +576,19 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
               <span><Clock3 size={14} />Weekly time windows</span>
               <span><Calendar size={14} />Effective date ranges</span>
             </div>
+            {instructorAvailabilityQuery.data && (
+              <ul className="training-week" aria-label="Instructors available on each day">
+                {DAYS_OF_WEEK.map((day) => {
+                  const count = new Set(instructorAvailability.filter((window) => window.dayOfWeek === day).map((window) => window.facilitator)).size;
+                  return (
+                    <li key={day} className={count ? 'is-covered' : undefined} title={`${dayName(day)}: ${count} ${count === 1 ? 'instructor' : 'instructors'}`}>
+                      <span>{dayName(day).slice(0, 3)}</span>
+                      <b>{count || '–'}</b>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
           <button
             type="button"
@@ -615,9 +642,22 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
                         required
                         maxLength={200}
                         placeholder="Instructor name"
+                        list="availability-names"
+                        autoComplete="off"
+                        aria-describedby="availability-name-hint"
                         value={availabilityForm.facilitator}
                         onChange={(event) => setAvailabilityForm((current) => ({ ...current, facilitator: event.target.value }))}
                       />
+                      <datalist id="availability-names">
+                        {availableFacilitators.map((name) => <option key={name} value={name} />)}
+                      </datalist>
+                      <p className="availability-hint" id="availability-name-hint">
+                        {nameSuggestions.length > 0 ? (
+                          <>Did you mean {nameSuggestions.map((name) => (
+                            <button key={name} type="button" onClick={() => setAvailabilityForm((current) => ({ ...current, facilitator: name }))}>{name}</button>
+                          ))}</>
+                        ) : 'Pick a saved name if this person already has a schedule.'}
+                      </p>
                     </div>
                     <div className="training-form-field">
                       <label htmlFor="availability-day">Day of week</label>
@@ -626,8 +666,11 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
                         value={availabilityForm.dayOfWeek}
                         onChange={(event) => setAvailabilityForm((current) => ({ ...current, dayOfWeek: event.target.value }))}
                       >
-                        {DAYS_OF_WEEK.map((day) => <option key={day} value={day}>{day}</option>)}
+                        {DAYS_OF_WEEK.map((day) => <option key={day} value={day}>{dayName(day)}</option>)}
                       </select>
+                      {availabilityCheck.firstDate && (
+                        <p className="availability-hint">First session day: <b>{formatDay(availabilityCheck.firstDate)}</b></p>
+                      )}
                     </div>
                     <div className="training-form-field">
                       <label htmlFor="availability-start" data-required="true">Available from</label>
@@ -646,17 +689,26 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
                         type="time"
                         required
                         value={availabilityForm.endsAt}
+                        aria-invalid={Boolean(availabilityCheck.errors.endsAt) || undefined}
+                        aria-describedby="availability-end-hint"
                         onChange={(event) => setAvailabilityForm((current) => ({ ...current, endsAt: event.target.value }))}
                       />
+                      <p className={`availability-hint${availabilityCheck.errors.endsAt ? ' is-error' : ''}`} id="availability-end-hint" aria-live="polite">
+                        {availabilityCheck.errors.endsAt ?? ''}
+                      </p>
                     </div>
                     <div className="training-form-field">
                       <label htmlFor="availability-from-date" data-required="true">Effective from</label>
-                      <input
+                      <SubmissionDatePicker
                         id="availability-from-date"
-                        type="date"
-                        required
+                        label="Effective from"
                         value={availabilityForm.effectiveFrom}
-                        onChange={(event) => setAvailabilityForm((current) => ({ ...current, effectiveFrom: event.target.value }))}
+                        popoverClassName="training-effective-to-calendar"
+                        onChange={(effectiveFrom) => {
+                          const stale = Boolean(availabilityForm.effectiveTo) && availabilityForm.effectiveTo < effectiveFrom;
+                          setEndDateCleared(stale);
+                          setAvailabilityForm((current) => ({ ...current, effectiveFrom, effectiveTo: stale ? '' : current.effectiveTo }));
+                        }}
                       />
                     </div>
                     <div className="training-form-field">
@@ -668,7 +720,10 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
                           value={availabilityForm.effectiveTo}
                           min={availabilityForm.effectiveFrom}
                           popoverClassName="training-effective-to-calendar"
-                          onChange={(effectiveTo) => setAvailabilityForm((current) => ({ ...current, effectiveTo }))}
+                          onChange={(effectiveTo) => {
+                            setEndDateCleared(false);
+                            setAvailabilityForm((current) => ({ ...current, effectiveTo }));
+                          }}
                         />
                         {availabilityForm.effectiveTo && (
                           <button
@@ -681,11 +736,30 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
                           </button>
                         )}
                       </div>
+                      <p className={`availability-hint${availabilityCheck.errors.effectiveTo ? ' is-error' : ''}`} aria-live="polite">
+                        {availabilityCheck.errors.effectiveTo
+                          ?? (endDateCleared ? 'End date cleared because it was before the new start date.' : 'Leave empty if there is no end date.')}
+                      </p>
                     </div>
+                  </div>
+                  <div aria-live="polite">
+                    {availabilityCheck.errors.overlap && <p className="availability-summary is-error">{availabilityCheck.errors.overlap}</p>}
+                    {availabilityCheck.valid && (
+                      <p className="availability-summary">
+                        <b>{availabilityForm.facilitator.trim()}</b> is available every <b>{dayName(availabilityForm.dayOfWeek)}, {availabilityCheck.startsAt}–{availabilityCheck.endsAt}</b> ({availabilityCheck.hours} {availabilityCheck.hours === 1 ? 'hour' : 'hours'}), from <b>{formatDay(availabilityCheck.firstDate)}</b>{' '}
+                        {availabilityForm.effectiveTo ? <>until <b>{formatDay(availabilityForm.effectiveTo)}</b>.</> : <>with <b>no end date</b>.</>}
+                      </p>
+                    )}
                   </div>
                   {availabilityError && <p className="tx-field-error training-create-error" role="alert">{availabilityError}</p>}
                   <div className="training-availability-submit">
-                    <p>Availability windows are used to prevent sessions being booked outside an instructor’s schedule.</p>
+                    <p>
+                      {availabilityCheck.missing.length > 0
+                        ? `Still needed: ${availabilityCheck.missing.join(', ')}.`
+                        : availabilityCheck.valid
+                          ? 'Availability windows are used to prevent sessions being booked outside an instructor’s schedule.'
+                          : 'Fix the highlighted problem to continue.'}
+                    </p>
                     {editingAvailabilityId && (
                       <button type="button" className="btn btn-outline" onClick={cancelAvailabilityEdit}>
                         Cancel edit
@@ -694,7 +768,7 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
                     <button
                       type="submit"
                       className="btn btn-primary"
-                      disabled={createInstructorAvailabilityMutation.isPending || updateInstructorAvailabilityMutation.isPending}
+                      disabled={availabilitySaving || !availabilityCheck.valid}
                     >
                       {createInstructorAvailabilityMutation.isPending || updateInstructorAvailabilityMutation.isPending
                         ? 'Saving…'
@@ -886,27 +960,36 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
                   <span className="training-view-chip">{selectedSession.studentFee > 0 || selectedSession.publicFee > 0 || selectedSession.fee > 0 ? 'Paid' : 'Free'}</span>
                 </div>
               </div>
+              <div className="training-view-seats" style={{ '--fill': `${Math.min(100, Math.round((selectedSession.enrolledCount / Math.max(1, selectedSession.capacity)) * 100))}%` }}>
+                <strong>{selectedSession.enrolledCount}<small>/{selectedSession.capacity}</small></strong>
+                <span>seats filled</span>
+              </div>
               <button type="button" onClick={() => setSelectedSessionId(null)} className="ops-modal-close" aria-label="Close">
                 <X size={16} />
               </button>
             </div>
 
             <div className="training-view-body">
-              <div className="training-view-facts">
-                <div className="training-view-fact"><span className="training-view-fact__icon"><User size={15} aria-hidden="true" /></span><div><small>Facilitator</small><strong>{selectedSession.facilitator}</strong></div></div>
-                <div className="training-view-fact"><span className="training-view-fact__icon"><Calendar size={15} aria-hidden="true" /></span><div><small>Date &amp; time</small><strong>{formatDateTime(selectedSession.date)}{selectedSession.endsAt ? ` – ${formatDateTime(selectedSession.endsAt)}` : ''}</strong></div></div>
-                <div className="training-view-fact"><span className="training-view-fact__icon"><MapPin size={15} aria-hidden="true" /></span><div><small>Venue</small><strong>{selectedSession.venue}</strong></div></div>
-                <div className="training-view-fact">
-                  <span className="training-view-fact__icon"><Users size={15} aria-hidden="true" /></span>
-                  <div>
-                    <small>Enrolled</small>
-                    <strong>{selectedSession.enrolledCount} of {selectedSession.capacity} seats filled</strong>
-                    <span className="training-view-meter" role="presentation"><i style={{ width: `${Math.min(100, Math.round((selectedSession.enrolledCount / Math.max(1, selectedSession.capacity)) * 100))}%` }} /></span>
-                  </div>
+              <div className="training-view-ticket">
+                <div className="training-view-date" aria-hidden="true">
+                  <span>{when?.month ?? 'Date'}</span>
+                  <strong>{when?.day ?? '—'}</strong>
+                  <small>{when?.weekday ?? 'To be set'}</small>
                 </div>
-                <div className="training-view-fact"><span className="training-view-fact__icon"><Wallet size={15} aria-hidden="true" /></span><div><small>Student fee</small><strong>{selectedSession.studentFee > 0 ? `UGX ${selectedSession.studentFee.toLocaleString()}` : 'Free'}</strong></div></div>
-                <div className="training-view-fact"><span className="training-view-fact__icon"><Wallet size={15} aria-hidden="true" /></span><div><small>Public fee</small><strong>{selectedSession.publicFee > 0 ? `UGX ${selectedSession.publicFee.toLocaleString()}` : 'Free'}</strong></div></div>
+                <dl className="training-view-details">
+                  <div>
+                    <dt><Calendar size={14} aria-hidden="true" />Date &amp; time</dt>
+                    <dd>{when ? <>{when.day} {when.month} · {when.range}{when.length && <em>{when.length}</em>}</> : '—'}</dd>
+                  </div>
+                  <div><dt><MapPin size={14} aria-hidden="true" />Venue</dt><dd>{selectedSession.venue}</dd></div>
+                  <div><dt><User size={14} aria-hidden="true" />Facilitator</dt><dd>{selectedSession.facilitator}</dd></div>
+                </dl>
               </div>
+
+              <dl className="training-view-fees">
+                <div><dt><Wallet size={14} aria-hidden="true" />Student fee</dt><dd>{selectedSession.studentFee > 0 ? `UGX ${selectedSession.studentFee.toLocaleString()}` : 'Free'}</dd></div>
+                <div><dt><Wallet size={14} aria-hidden="true" />Public fee</dt><dd>{selectedSession.publicFee > 0 ? `UGX ${selectedSession.publicFee.toLocaleString()}` : 'Free'}</dd></div>
+              </dl>
 
               {selectedSession.description && <p className="training-view-desc">{selectedSession.description}</p>}
               {selectedSession.modules && (
@@ -936,7 +1019,7 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
             <div>
               <div className="ops-roster-head"><b>Participant Roster</b><span>{activeParticipants.length} signed up</span></div>
               {activeParticipants.length === 0 ? (
-                <p className="live-empty">Nobody has signed up yet.</p>
+                <p className="live-empty training-view-empty"><Users size={20} aria-hidden="true" />Nobody has signed up yet.</p>
               ) : (
                 <div className="ops-roster">
                   {activeParticipants.map((participant) => {
@@ -1275,7 +1358,7 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
                   <div className="training-form-grid">
                     <div className="training-form-field training-form-field--wide">
                       <label htmlFor="new-session-title" data-required="true">Title</label>
-                      <input id="new-session-title" aria-invalid={invalidFields.includes('title') || undefined} autoFocus maxLength={255} placeholder="e.g. Podcast Production Essentials" value={newSession.title} onChange={setSessionField('title')} />
+                      <input id="new-session-title" autoFocus maxLength={255} placeholder="e.g. Podcast Production Essentials" value={newSession.title} onChange={setSessionField('title')} />
                     </div>
                     {!safety && (
                       <div className="training-form-field">
@@ -1287,7 +1370,7 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
                     )}
                     <div className="training-form-field">
                       <label htmlFor="new-session-department" data-required="true">Department</label>
-                      <select id="new-session-department" aria-invalid={invalidFields.includes('departmentId') || undefined} value={newSession.departmentId} onChange={setSessionField('departmentId')} disabled={departmentsQuery.isPending}>
+                      <select id="new-session-department" value={newSession.departmentId} onChange={setSessionField('departmentId')} disabled={departmentsQuery.isPending}>
                         <option value="">{departmentsQuery.isPending ? 'Loading departments…' : 'Choose a department'}</option>
                         {selectableDepartments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
                       </select>
@@ -1305,28 +1388,42 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
                     <div className="training-form-field">
                       <label htmlFor="new-session-facilitator" data-required="true">Facilitator</label>
                       {isMultimediaSession ? (
-                        <select id="new-session-facilitator" aria-invalid={invalidFields.includes('facilitator') || undefined} value={newSession.facilitator} onChange={setSessionField('facilitator')}>
+                        <select id="new-session-facilitator" aria-invalid={Boolean(sessionCheck.errors.facilitator) || undefined} value={newSession.facilitator} onChange={setSessionField('facilitator')}>
                           <option value="">Choose an available instructor</option>
                           {availableFacilitators.map((name) => <option key={name} value={name}>{name}</option>)}
                         </select>
                       ) : (
-                        <input id="new-session-facilitator" aria-invalid={invalidFields.includes('facilitator') || undefined} maxLength={200} placeholder="Instructor name" value={newSession.facilitator} onChange={setSessionField('facilitator')} />
+                        <input id="new-session-facilitator" aria-invalid={Boolean(sessionCheck.errors.facilitator) || undefined} maxLength={200} placeholder="Instructor name" value={newSession.facilitator} onChange={setSessionField('facilitator')} />
                       )}
                       {isMultimediaSession && !instructorAvailabilityQuery.isPending && availableFacilitators.length === 0 && (
                         <small className="tx-field-error">Configure recurring availability before creating a Multimedia session.</small>
                       )}
+                      <p className={`availability-hint${sessionCheck.errors.facilitator ? ' is-error' : ''}`} aria-live="polite">
+                        {sessionCheck.errors.facilitator ?? (isMultimediaSession && newSession.facilitator
+                          ? `Available: ${instructorHours(instructorAvailability, newSession.facilitator)}`
+                          : '')}
+                      </p>
                     </div>
                     <div className="training-form-field">
                       <label htmlFor="new-session-capacity" data-required="true">Capacity</label>
-                      <input id="new-session-capacity" aria-invalid={invalidFields.includes('capacity') || undefined} type="number" min="1" placeholder="e.g. 20" value={newSession.capacity} onChange={setSessionField('capacity')} />
+                      <input id="new-session-capacity" aria-invalid={Boolean(sessionCheck.errors.capacity) || undefined} type="number" min="1" placeholder="e.g. 20" value={newSession.capacity} onChange={setSessionField('capacity')} />
+                      <p className={`availability-hint${sessionCheck.errors.capacity ? ' is-error' : ''}`} aria-live="polite">
+                        {sessionCheck.errors.capacity ?? (sessionFacility ? `${sessionFacility.name} holds up to ${sessionFacility.capacity}.` : '')}
+                      </p>
                     </div>
                     <div className="training-form-field">
                       <label htmlFor="new-session-date" data-required="true">Date & time</label>
-                      <input id="new-session-date" aria-invalid={invalidFields.includes('date') || undefined} type="datetime-local" value={newSession.date} onChange={setSessionField('date')} />
+                      <input id="new-session-date" type="datetime-local" value={newSession.date} onChange={setSessionField('date')} />
+                      <p className="availability-hint" aria-live="polite">
+                        {sessionCheck.inPast ? <b className="availability-warning">This time has already passed. Check the date.</b> : ''}
+                      </p>
                     </div>
                     <div className="training-form-field">
                       <label htmlFor="new-session-ends">Ends <small>Optional</small></label>
-                      <input id="new-session-ends" aria-invalid={invalidFields.includes('endsAt') || undefined} type="datetime-local" value={newSession.endsAt} min={newSession.date || undefined} onChange={setSessionField('endsAt')} />
+                      <input id="new-session-ends" aria-invalid={Boolean(sessionCheck.errors.endsAt) || undefined} type="datetime-local" value={newSession.endsAt} min={newSession.date || undefined} onChange={setSessionField('endsAt')} />
+                      <p className={`availability-hint${sessionCheck.errors.endsAt ? ' is-error' : ''}`} aria-live="polite">
+                        {sessionCheck.errors.endsAt ?? 'Leave empty for a 2-hour session.'}
+                      </p>
                     </div>
                     {roles.includes('ROLE_MULTIMEDIA_OFFICER') ? (
                       <div className="training-form-field training-form-field--wide">
@@ -1351,6 +1448,7 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
                             <option key={facility.id} value={facility.id}>{facility.name}</option>
                           ))}
                         </select>
+                        {sessionCheck.errors.facility && <p className="availability-hint is-error" role="status">{sessionCheck.errors.facility}</p>}
                         {facilitiesQuery.error && <small className="tx-field-error">Could not load facilities: {facilitiesQuery.error.message}</small>}
                         {!facilitiesQuery.isPending && !facilitiesQuery.error && multimediaFacilities.length === 0 && (
                           <small className="tx-field-error">No available Multimedia facilities are configured yet.</small>
@@ -1359,7 +1457,7 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
                     ) : (
                       <div className="training-form-field training-form-field--wide">
                         <label htmlFor="new-session-venue" data-required="true">Venue</label>
-                        <input id="new-session-venue" aria-invalid={invalidFields.includes('venue') || undefined} maxLength={255} placeholder="Room, studio or online location" value={newSession.venue} onChange={setSessionField('venue')} />
+                        <input id="new-session-venue" maxLength={255} placeholder="Room, studio or online location" value={newSession.venue} onChange={setSessionField('venue')} />
                       </div>
                     )}
                   </div>
@@ -1425,14 +1523,26 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
                   <span className="training-safety-toggle__icon"><ShieldCheck size={16} aria-hidden="true" /></span>
                   <span><strong>Safety course</strong><small>Record a verified safety pass for each attendee who completes the course.</small></span>
                 </label>
+                <div aria-live="polite">
+                  {sessionCheck.valid && (
+                    <p className="availability-summary">
+                      <b>{newSession.title.trim()}</b> runs <b>{formatWhen(sessionCheck.start)}</b> for <b>{sessionCheck.hours} {sessionCheck.hours === 1 ? 'hour' : 'hours'}</b>, taught by <b>{newSession.facilitator}</b> in <b>{newSession.venue}</b>, with <b>{newSession.capacity} {Number(newSession.capacity) === 1 ? 'seat' : 'seats'}</b>.{' '}
+                      {safety
+                        ? (Number(newSession.fee) ? `Fee: UGX ${Number(newSession.fee).toLocaleString('en-UG')}.` : 'It is free.')
+                        : `Students pay ${Number(newSession.studentFee) ? `UGX ${Number(newSession.studentFee).toLocaleString('en-UG')}` : 'nothing'}; the public pay ${Number(newSession.publicFee) ? `UGX ${Number(newSession.publicFee).toLocaleString('en-UG')}` : 'nothing'}.`}
+                    </p>
+                  )}
+                </div>
                 {createError && <FormAlert className="training-create-error" title={createError.title} items={createError.items} onDismiss={() => setCreateError('')} />}
               </div>
 
               <div className="training-create-footer">
-                <span><Clock3 size={14} aria-hidden="true" />The session will be published when created.</span>
+                <span><Clock3 size={14} aria-hidden="true" />{sessionCheck.missing.length > 0
+                    ? `Still needed: ${sessionCheck.missing.join(', ')}.`
+                    : sessionCheck.valid ? 'The session will be published when created.' : 'Fix the highlighted problem to continue.'}</span>
                 <div className="training-create-actions">
                   <button type="button" className="btn btn-outline" onClick={() => setShowCreateForm(false)}>Cancel</button>
-                  <button type="submit" className="btn btn-primary" disabled={createSessionMutation.isPending}>
+                  <button type="submit" className="btn btn-primary" disabled={createSessionMutation.isPending || !sessionCheck.valid}>
                     {createSessionMutation.isPending ? 'Creating…' : 'Create session'}
                     {!createSessionMutation.isPending && <ChevronRight size={15} aria-hidden="true" />}
                   </button>

@@ -144,6 +144,9 @@ function DashboardSkeleton() {
   );
 }
 
+const formatWeek = (weekStart) => new Date(`${weekStart}T00:00:00`)
+  .toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
 export function LiveDashboard({
   token,
   subject,
@@ -326,7 +329,7 @@ export function LiveDashboard({
                 </Link>
               </div>
             </div>
-            <div className="overview-panel-card">
+            <div className="overview-panel-card overview-attention-card">
               <div style={{ marginBottom: '14px' }}>
                 <h2 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--dashboard-ink)', margin: '0 0 3px' }}>Needs attention</h2>
                 <p style={{ fontSize: '12px', color: 'var(--dashboard-muted)', margin: 0 }}>
@@ -346,7 +349,7 @@ export function LiveDashboard({
                     <ChevronRight size={15} style={{ color: 'var(--dashboard-muted)', flexShrink: 0 }} />
                   </Link>
                 )) : (
-                  <p style={{ fontSize: '12px', color: 'var(--dashboard-muted)', margin: 0 }}>
+                  <p className="overview-attention-empty" style={{ fontSize: '12px', color: 'var(--dashboard-muted)' }}>
                     Cases left untouched for more than 14 days will appear here.
                   </p>
                 )}
@@ -378,6 +381,13 @@ export function LiveDashboard({
                   />
                 ))}
               </div>
+              {incomeSeries.length > 1 && (
+                <div className="overview-income-axis" aria-hidden="true">
+                  {[0, Math.floor((incomeSeries.length - 1) / 2), incomeSeries.length - 1].map((index) => (
+                    <span key={index}>{formatWeek(incomeSeries[index].weekStart)}</span>
+                  ))}
+                </div>
+              )}
               <p className="overview-income-caption">
                 {income ? `${income.weeks} weeks of verified payments` : 'Income trend is unavailable.'}
               </p>

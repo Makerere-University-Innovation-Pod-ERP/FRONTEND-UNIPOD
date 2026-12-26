@@ -1099,3 +1099,6 @@
   .mv-btn { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .mv-window { animation: none; } }
+
+/* the mentee list opens in the flow: keep the neighbouring field from stretching with it */
+.mentorship-create-grid > .tx-field { align-self: start; align-content: start; }

@@ -1524,3 +1524,19 @@
 .roster-rules .rules-acceptance-item .management-checkbox input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--training-accent);cursor:pointer}
 .roster-rules .rules-acceptance-item .management-checkbox:focus-within{outline:2px solid var(--training-accent);outline-offset:2px}
 @media(max-width:640px){.roster-rules .rules-acceptance-item{padding:54px 14px 14px}.roster-rules .rules-acceptance-item::before{top:14px}}
+
+/* live guidance in the instructor availability form */
+.training-availability-form .training-form-field { align-content: start; align-self: start; }
+.availability-hint { margin: 2px 0 0; min-height: 1.4em; color: var(--muted); font-size: 11.5px; line-height: 1.4; }
+.availability-hint.is-error { color: var(--rose); font-weight: 700; }
+.availability-hint button { margin-left: 6px; padding: 1px 8px; border: 1px solid var(--forest); border-radius: 999px; background: transparent; color: var(--forest); font: 700 11px var(--font-sans); }
+.training-availability-modal .training-form-field input[aria-invalid] { border-color: var(--rose); }
+.availability-summary { margin: 0; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--green) 35%, var(--border)); border-radius: 12px; background: var(--green-bg); color: var(--ink); font-size: 12.5px; line-height: 1.6; }
+.availability-summary.is-error { border-color: var(--rose); background: var(--rose-bg); color: var(--rose); font-weight: 700; }
+.training-availability-submit .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+/* the same live guidance in the create-session form */
+.training-create-form .training-form-field { align-content: start; align-self: start; }
+.training-create-form input[aria-invalid], .training-create-form select[aria-invalid] { border-color: var(--rose); }
+.training-create-actions .btn:disabled { opacity: .45; cursor: not-allowed; }
+.availability-warning { color: var(--amber); }
