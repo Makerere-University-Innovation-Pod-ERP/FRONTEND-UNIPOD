@@ -708,7 +708,9 @@
 .media-services-page .ops-modal.media-request-dialog .media-dialog-fact dd { font-size: 14px; }
 .media-services-page .ops-modal.media-request-dialog .media-dialog-brief p { border: 1.5px solid var(--field-line); border-left: 4px solid var(--forest); border-radius: 12px; background: var(--surface); }
 
-.media-services-page .ops-modal.media-request-dialog .media-dialog-assign-open { justify-self: stretch; justify-content: center; border: 1.5px dashed var(--forest); color: var(--forest); background: color-mix(in srgb, var(--forest) 5%, var(--surface)); }
+.media-services-page .ops-modal.media-request-dialog .media-dialog-assign-open { justify-self: start; justify-content: center; gap: 8px; padding: 0 22px; border: 1.5px solid var(--forest); border-radius: 999px; color: #fff; background: var(--forest); box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--forest) 70%, transparent); cursor: pointer; }
+.media-services-page .ops-modal.media-request-dialog .media-dialog-assign-open:hover { border-color: var(--forest); background: color-mix(in srgb, var(--forest) 85%, #000); }
+@media (max-width: 560px) { .media-services-page .ops-modal.media-request-dialog .media-dialog-assign-open { justify-self: stretch; } }
 .media-services-page .ops-modal.media-request-dialog .media-dialog-assign, .media-services-page .ops-modal.media-request-dialog .media-dialog-quote { border: 1.5px solid var(--field-line); }
 .media-services-page .ops-modal.media-request-dialog :is(.media-dialog-assign, .media-dialog-quote) :is(input, select, textarea) { width: 100%; min-height: 44px; padding: 9px 12px; border: 2px solid var(--field-line); border-radius: 12px; background: var(--surface); color: var(--ink); font: 500 13px var(--font-sans); }
 .media-services-page .ops-modal.media-request-dialog :is(.media-dialog-assign, .media-dialog-quote) :is(input, select, textarea):focus { border-color: var(--forest); outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--forest) 20%, transparent); }
@@ -725,3 +727,317 @@
   .media-services-page .ops-modal.media-request-dialog .media-dialog-actions { gap: 8px; padding: 12px 16px; }
   .media-services-page .ops-modal.media-request-dialog .media-dialog-actions .btn { flex: 1 1 calc(50% - 8px); margin: 0; padding: 0 10px; }
 }
+
+/* ---- 15. Students followed up: below the hero -------------------------- */
+.live-shell .students-followed-up-page { --line: color-mix(in srgb, var(--ink) 20%, var(--surface)); }
+
+.live-shell .students-followed-up-page .mentorship-metrics { gap: 18px; margin-bottom: 26px; }
+.live-shell .students-followed-up-page .mentorship-metric { position: relative; isolation: isolate; overflow: hidden; min-height: 148px; align-items: flex-start; padding: 22px 24px; border: 0; border-radius: 22px; color: #fff; box-shadow: 0 18px 34px -22px rgb(0 0 0 / .55); }
+.live-shell .students-followed-up-page .mentorship-metric--attention { background: radial-gradient(130% 150% at 100% 0, rgb(253 181 21 / .45), transparent 52%), linear-gradient(135deg, #8d0f12, #c81b1d); }
+.live-shell .students-followed-up-page .mentorship-metric--complete { background: radial-gradient(130% 150% at 100% 0, rgb(253 181 21 / .3), transparent 52%), linear-gradient(135deg, #00512e, #007a44); }
+.live-shell .students-followed-up-page .mentorship-metric--total { background: linear-gradient(135deg, #ffd666, #fdb515); color: #2b1a00; }
+.live-shell .students-followed-up-page .mentorship-metric > div { gap: 7px; }
+.live-shell .students-followed-up-page .mentorship-metric :is(p, strong, small) { color: inherit; }
+.live-shell .students-followed-up-page .mentorship-metric p { font-size: 10.5px; opacity: .92; }
+.live-shell .students-followed-up-page .mentorship-metric strong { font-size: 52px; line-height: .95; }
+.live-shell .students-followed-up-page .mentorship-metric small { font-size: 12px; font-weight: 600; opacity: .92; }
+.live-shell .students-followed-up-page .mentorship-metric .mentorship-metric-icon { position: absolute; z-index: -1; right: -18px; bottom: -22px; width: 124px; height: 124px; border: 14px solid currentColor; border-radius: 50%; background: none; color: inherit; opacity: .18; }
+.live-shell .students-followed-up-page .mentorship-metric-icon svg { width: 52px; height: 52px; }
+
+.live-shell .students-followed-up-page .mentorship-register { position: relative; border: 1.5px solid var(--line); border-radius: 24px; }
+.live-shell .students-followed-up-page .mentorship-register::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; background: var(--ribbon); }
+.live-shell .students-followed-up-page .mentorship-register-heading { padding: 30px 28px 20px; background: radial-gradient(90% 180% at 100% 0, color-mix(in srgb, #fdb515 16%, transparent), transparent 60%); }
+.live-shell .students-followed-up-page .mentorship-section-eyebrow { color: #c81b1d; font-size: 10.5px; }
+.live-shell .students-followed-up-page .mentorship-register-heading h2 { font-size: 30px; }
+.live-shell .students-followed-up-page .mentorship-register-heading p:not(.mentorship-section-eyebrow) { font-size: 13px; }
+.live-shell .students-followed-up-page .mentorship-record-count { min-height: 40px; padding: 0 16px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font-size: 12px; }
+
+.live-shell .students-followed-up-page .mentorship-toolbar { padding: 18px 28px; border-block: 1px solid var(--line); background: color-mix(in srgb, var(--ink) 3%, var(--surface)); }
+.live-shell .students-followed-up-page .mentorship-search { min-height: 52px; border: 2px solid var(--line); border-radius: 999px; padding-inline: 20px; }
+.live-shell .students-followed-up-page .mentorship-search:focus-within { border-color: #c81b1d; }
+.live-shell .students-followed-up-page .mentorship-chip { --dot: var(--ink); min-height: 40px; border-color: var(--line); }
+.live-shell .students-followed-up-page .mentorship-chip::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--dot); }
+.live-shell .students-followed-up-page .mentorship-chip[data-status="PENDING_FOLLOW_UP"] { --dot: #e09b00; }
+.live-shell .students-followed-up-page .mentorship-chip[data-status="ACTION_REQUIRED"] { --dot: #c81b1d; }
+.live-shell .students-followed-up-page .mentorship-chip[data-status="SCHEDULED"] { --dot: #2563c9; }
+.live-shell .students-followed-up-page .mentorship-chip[data-status="COMPLETED"] { --dot: #00874a; }
+.live-shell .students-followed-up-page .mentorship-chip.is-active { border-color: #16080a; background: #16080a; color: #fff; }
+.live-shell .students-followed-up-page .mentorship-chip.is-active::before { background: #fdb515; }
+
+.live-shell .students-followed-up-page .mentorship-avatar { width: 44px; height: 44px; flex-basis: 44px; border-radius: 50%; border: 2px solid var(--surface); box-shadow: 0 0 0 2px var(--tone); font-size: 12px; }
+.live-shell .students-followed-up-page .mentorship-progress__track { height: 10px; }
+.live-shell .students-followed-up-page .mentorship-empty-state { margin: 8px; border: 2px dashed var(--line); border-radius: 18px; }
+.live-shell .students-followed-up-page .mentorship-empty-icon { width: 68px; height: 68px; border: 0; border-radius: 50%; background: #c81b1d; color: #fff; box-shadow: 0 0 0 8px color-mix(in srgb, #fdb515 35%, transparent); margin-bottom: 14px; }
+
+@media (min-width: 821px) {
+  .live-shell .students-followed-up-page .mentorship-register .live-table-wrap { padding: 4px 18px 14px; }
+  .live-shell .students-followed-up-page .mentorship-table { border-spacing: 0 10px; }
+  .live-shell .students-followed-up-page .mentorship-table th { padding-block: 8px 2px; border: 0; color: var(--ink-soft); }
+  .live-shell .students-followed-up-page .mentorship-table tbody tr:not(:has(td[colspan])) td { border-block: 1.5px solid var(--line); background: var(--surface); transition: background .16s ease, border-color .16s ease; }
+  .live-shell .students-followed-up-page .mentorship-table tbody tr:not(:has(td[colspan])) td:first-child { border-left: 1.5px solid var(--line); border-radius: 16px 0 0 16px; box-shadow: inset 6px 0 0 var(--row-tone); }
+  .live-shell .students-followed-up-page .mentorship-table tbody tr:not(:has(td[colspan])) td:last-child { border-right: 1.5px solid var(--line); border-radius: 0 16px 16px 0; }
+  .live-shell .students-followed-up-page .mentorship-table tbody tr:not(:has(td[colspan])):hover td { border-color: var(--row-tone); background: color-mix(in srgb, var(--row-tone) 7%, var(--surface)); }
+  .live-shell .students-followed-up-page .mentorship-table tbody td[colspan] { border: 0; padding: 0; }
+}
+@media (max-width: 820px) {
+  .live-shell .students-followed-up-page .mentorship-register-heading { padding: 26px 18px 16px; }
+  .live-shell .students-followed-up-page .mentorship-toolbar { padding: 14px; }
+  .live-shell .students-followed-up-page .mentorship-table tbody tr:not(:has(td[colspan])) { border: 1.5px solid var(--line); border-left: 6px solid var(--row-tone); }
+}
+@media (max-width: 600px) {
+  .live-shell .students-followed-up-page .mentorship-metrics { gap: 12px; }
+  .live-shell .students-followed-up-page .mentorship-metric { min-height: 112px; }
+  .live-shell .students-followed-up-page .mentorship-metric strong { font-size: 40px; }
+  .live-shell .students-followed-up-page .mentorship-register-heading h2 { font-size: 24px; }
+}
+
+.live-shell .students-followed-up-page { --line: color-mix(in srgb, var(--ink) 28%, var(--surface)); }
+.live-shell .students-followed-up-page .mentorship-chip { border: 1.5px solid var(--line); }
+.live-shell .students-followed-up-page .mentorship-chip.is-active { border-color: #16080a; }
+.live-shell .students-followed-up-page .mentorship-table tbody tr[data-status="scheduled"] { --row-tone: #2563c9; }
+.live-shell .students-followed-up-page .mentorship-table tbody tr[data-status="pending-follow-up"] { --row-tone: #e09b00; }
+.live-shell .students-followed-up-page .mentorship-table tbody tr[data-status="action-required"] { --row-tone: #c81b1d; }
+.live-shell .students-followed-up-page .mentorship-table tbody tr[data-status="completed"] { --row-tone: #00874a; }
+@media (min-width: 821px) {
+  .live-shell .students-followed-up-page .mentorship-register .live-table-wrap { padding-inline: 14px; }
+  .live-shell .students-followed-up-page .mentorship-table { width: 100%; min-width: 0; }
+  .live-shell .students-followed-up-page .mentorship-table :is(th, td) { min-width: 0; padding-inline: 8px; }
+  .live-shell .students-followed-up-page .mentorship-table :is(th, td):first-child { padding-left: 16px; }
+  .live-shell .students-followed-up-page .mentorship-table th { white-space: nowrap; letter-spacing: .08em; }
+  .live-shell .students-followed-up-page .mentorship-date { white-space: nowrap; }
+  .live-shell .students-followed-up-page .mentorship-date svg { display: none; }
+  .live-shell .students-followed-up-page .mentorship-hint { white-space: nowrap; }
+  .live-shell .students-followed-up-page .mentorship-avatar { width: 40px; height: 40px; flex-basis: 40px; }
+  .live-shell .students-followed-up-page .mentorship-person-copy small { white-space: normal; }
+  .live-shell .students-followed-up-page .mentorship-prio { padding: 5px 10px; }
+  .live-shell .students-followed-up-page .mentorship-progress { min-width: 92px; gap: 6px; }
+}
+@media (max-width: 1360px) and (min-width: 821px) {
+  .live-shell .students-followed-up-page .mentorship-table th:nth-child(3), .live-shell .students-followed-up-page .mentorship-table td:nth-child(3):not([colspan]) { display: none; }
+}
+
+/* ---- 16. Add follow-up window ----------------------------------------- */
+.live-shell .students-followed-up-page .mentorship-create-dialog { --field-line: color-mix(in srgb, var(--ink) 34%, var(--surface)); border: 0; border-radius: 24px; }
+.live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-head { position: relative; align-items: center; margin: 0; padding: 24px 68px 28px 26px; border: 0;
+  background: radial-gradient(120% 160% at 100% 0, color-mix(in srgb, #fdb515 30%, transparent), transparent 46%), linear-gradient(120deg, #7c0d10, #b81a1c); color: #fff; }
+.live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-head::after { content: ""; position: absolute; inset: auto 0 0; height: 5px; background: var(--ribbon); }
+.live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-head :is(h3, .mentorship-dialog-intro) { color: #fff; }
+.live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-head .ops-modal-eyebrow { color: #ffd873; }
+.live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-head h3 { font-size: 27px; }
+.live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-icon { width: 52px; height: 52px; border-color: rgb(255 255 255 / .28); background: rgb(255 255 255 / .13); color: #fff; }
+.live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-head .ops-modal-close { position: absolute; top: 14px; right: 14px; border-color: rgb(255 255 255 / .3); background: rgb(255 255 255 / .14); color: #fff; }
+
+.live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-section { gap: 16px; padding: 18px; border: 1.5px solid var(--field-line); border-radius: 18px; background: var(--surface); }
+.live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-section h4 { gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--border-soft, var(--border)); font-size: 12px; }
+.live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-section h4 span { width: 30px; height: 30px; border-radius: 50%; background: #c81b1d; color: #fff; box-shadow: 0 0 0 4px color-mix(in srgb, #fdb515 40%, transparent); }
+.live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-grid > .tx-field:has(.submitter-picker), .live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-grid > .tx-field:has(#new-followup-mentor) { grid-column: 1 / -1; }
+
+.live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-form .form-field :is(input:not([type="radio"]), textarea, .submission-date-picker__trigger),
+.live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-form .submitter-picker__field,
+.live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-priority { border: 2px solid var(--field-line); border-radius: 12px; background: var(--surface); box-shadow: none; }
+.live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-form .submitter-picker__field { min-height: 48px; }
+.live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-form .form-field .submitter-picker__field input { min-height: 0; padding-block: 12px; border: 0; box-shadow: none; }
+.live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-form .form-field :is(input:not([type="radio"]), textarea, .submission-date-picker__trigger):focus,
+.live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-form .submitter-picker__field:focus-within { border-color: #c81b1d; box-shadow: 0 0 0 3px color-mix(in srgb, #c81b1d 18%, transparent); }
+.live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-form .form-field .submitter-picker__field input:focus { border: 0; box-shadow: none; }
+.live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-form .form-field input[aria-invalid="true"], .live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-form .is-invalid .submission-date-picker__trigger, .live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-form .submitter-picker.is-invalid .submitter-picker__field { border-color: #c81b1d; }
+.live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-form .ops-modal-actions { border-top: 1.5px solid var(--field-line); }
+.live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-form .ops-modal-actions .btn { border-radius: 999px; }
+.live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-form .ops-modal-actions .btn-outline { border: 1.5px solid var(--field-line); }
+
+@media (max-width: 640px) {
+  .live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-head { padding: 18px 56px 22px 16px; }
+  .live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-icon { display: none; }
+  .live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-head h3 { font-size: 22px; }
+  .live-shell .students-followed-up-page .mentorship-create-dialog .mentorship-create-section { padding: 14px; }
+}
+
+/* the sections already space their fields */
+.live-shell .students-followed-up-page .mentorship-create-dialog .tx-field { margin-top: 0; }
+
+/* ---- 17. Podcast slot booking ----------------------------------------- */
+.live-shell .podcast-booking-page { --line: color-mix(in srgb, var(--ink) 28%, var(--surface)); }
+
+/* hero: the line wraps instead of being cut, and help is a quiet round button */
+.live-shell .podcast-booking-page .podcast-booking-hero .inbox-hero-meta { flex-wrap: wrap; row-gap: 8px; }
+.live-shell .podcast-booking-page .podcast-booking-hero .inbox-hero-meta span { white-space: normal; }
+.live-shell .podcast-booking-page .podcast-booking-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.live-shell .podcast-booking-page .podcast-booking-hero-actions .btn { min-height: 46px; padding: 0 22px; border: 0; border-radius: 999px; background: linear-gradient(135deg, #d92326, #a81214); color: #fff; font-size: 12.5px; box-shadow: 0 12px 24px -12px #000a; }
+.live-shell .podcast-booking-page .podcast-booking-hero-actions .btn:hover { background: #c81b1d; }
+
+.live-shell .podcast-booking-page .live-panel { position: relative; overflow: hidden; padding: 30px 28px 24px; border: 1.5px solid var(--line); border-radius: 24px; }
+.live-shell .podcast-booking-page .live-panel::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; background: var(--ribbon); }
+.live-shell .podcast-booking-page .tx-panel-title { gap: 14px; font-size: 27px; }
+.live-shell .podcast-booking-page .tx-panel-title svg { box-sizing: content-box; padding: 11px; border-radius: 50%; background: #c81b1d; color: #fff; box-shadow: 0 0 0 5px color-mix(in srgb, #fdb515 40%, transparent); margin-left: 5px; }
+.live-shell .podcast-booking-page .podcast-panel-note { margin: 12px 0 18px; font-size: 13px; }
+.live-shell .podcast-booking-page .pod-toolbar { margin: 0 0 16px; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--ink) 3%, var(--surface)); }
+.live-shell .podcast-booking-page .pod-chip { min-height: 40px; border: 1.5px solid var(--line); }
+.live-shell .podcast-booking-page .pod-chip::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--ink); }
+.live-shell .podcast-booking-page .pod-chip[data-filter="PENDING"]::before { background: #e09b00; }
+.live-shell .podcast-booking-page .pod-chip[data-filter="APPROVED"]::before { background: #00874a; }
+.live-shell .podcast-booking-page .pod-chip.is-active { border-color: #16080a; background: #16080a; color: #fff; }
+.live-shell .podcast-booking-page .pod-chip.is-active::before { background: #fdb515; }
+.live-shell .podcast-booking-page .live-table-wrap { border: 0; }
+.live-shell .podcast-booking-page .pod-table tbody tr[data-tone] { --row-tone: #00874a; }
+.live-shell .podcast-booking-page .pod-table tbody tr[data-tone="amber"] { --row-tone: #e09b00; }
+.live-shell .podcast-booking-page .pod-table tbody td { border-color: var(--line); border-width: 1.5px; }
+.live-shell .podcast-booking-page .pod-table tbody td:first-child { box-shadow: inset 6px 0 0 var(--row-tone); }
+.live-shell .podcast-booking-page .pod-table .live-empty { border: 2px dashed var(--line); padding: 44px 20px; font-size: 13px; box-shadow: none; }
+
+/* the "Reserve the studio" window */
+.live-shell .podcast-booking-page .podcast-booking-modal { --field-line: color-mix(in srgb, var(--ink) 34%, var(--surface)); border: 0; border-radius: 24px; }
+.live-shell .podcast-booking-page .podcast-booking-modal-heading { position: relative; padding: 24px 26px 28px; border: 0; background: radial-gradient(120% 160% at 100% 0, color-mix(in srgb, #fdb515 30%, transparent), transparent 46%), linear-gradient(120deg, #7c0d10, #b81a1c); }
+.live-shell .podcast-booking-page .podcast-booking-modal-heading::after { content: ""; position: absolute; inset: auto 0 0; height: 5px; background: var(--ribbon); }
+.live-shell .podcast-booking-page .podcast-booking-modal-heading :is(h2, p) { color: #fff; }
+.live-shell .podcast-booking-page .podcast-booking-modal-heading h2 { font-size: 27px; }
+.live-shell .podcast-booking-page .podcast-booking-modal-heading .eyebrow { color: #ffd873; }
+.live-shell .podcast-booking-page .podcast-booking-modal-heading p:last-child { font-size: 12px; }
+.live-shell .podcast-booking-page .podcast-booking-modal-close { border-color: #ffffff4d; border-radius: 50%; background: #ffffff24; color: #fff; }
+.live-shell .podcast-booking-page .podcast-booking-modal-form { padding: 22px 26px; }
+.live-shell .podcast-booking-page .tx-form .form-field label { font-size: 12px; }
+.live-shell .podcast-booking-page .tx-form .form-field :is(input, select, textarea), .live-shell .podcast-booking-page .tx-form .submitter-picker__field, .live-shell .podcast-booking-page .tx-form .submitter-picker.is-selected { border: 2px solid var(--field-line); border-radius: 12px; }
+.live-shell .podcast-booking-page .tx-form .form-field .submitter-picker__field input { border: 0; }
+.live-shell .podcast-booking-page .tx-form .form-field :is(input, select, textarea):focus, .live-shell .podcast-booking-page .tx-form .submitter-picker__field:focus-within { border-color: #c81b1d; box-shadow: 0 0 0 3px color-mix(in srgb, #c81b1d 18%, transparent); }
+.live-shell .podcast-booking-page .tx-form .form-field .submitter-picker__field input:focus { border: 0; box-shadow: none; }
+.live-shell .podcast-booking-page .tx-actions .btn { min-height: 46px; padding-inline: 22px; border-radius: 999px; }
+.live-shell .podcast-booking-page .tx-actions .btn-outline { border: 1.5px solid var(--field-line); }
+
+@media (max-width: 860px) {
+  .live-shell .podcast-booking-page .pod-table tbody tr { border: 1.5px solid var(--line); border-left: 6px solid var(--row-tone); }
+  .live-shell .podcast-booking-page .pod-table tbody td:first-child { box-shadow: none; }
+}
+@media (max-width: 600px) {
+  .live-shell .podcast-booking-page .live-panel { padding: 26px 14px 16px; }
+  .live-shell .podcast-booking-page .tx-panel-title { font-size: 20px; }
+  .live-shell .podcast-booking-page .podcast-booking-modal-heading { padding: 18px 16px 22px; }
+  .live-shell .podcast-booking-page .podcast-booking-modal-form { padding: 16px; }
+}
+
+/* the page guide button, as on the other page banners: white outline, labelled until the guide has been seen */
+.live-shell .podcast-booking-page .podcast-booking-hero-actions .btn.inbox-hero-guide-trigger { gap: 8px; min-width: 46px; padding: 0 18px; border: 1.5px solid #ffffffb3; border-radius: 12px; background: #ffffff14; color: #fff; box-shadow: none; }
+.live-shell .podcast-booking-page .podcast-booking-hero-actions .btn.inbox-hero-guide-trigger svg { flex: none; width: 19px; height: 19px; }
+.live-shell .podcast-booking-page .podcast-booking-hero-actions .btn.inbox-hero-guide-trigger.is-compact { width: 46px; padding: 0; }
+.live-shell .podcast-booking-page .podcast-booking-hero-actions .btn.inbox-hero-guide-trigger.is-compact .guide-trigger-label { display: none; }
+.live-shell .podcast-booking-page .podcast-booking-hero-actions .btn.inbox-hero-guide-trigger:hover { border-color: #fff; background: #ffffff2e; }
+@media (max-width: 560px) { .live-shell .podcast-booking-page .podcast-booking-hero-actions .btn.inbox-hero-guide-trigger { width: 46px; padding: 0; } .live-shell .podcast-booking-page .podcast-booking-hero-actions .btn.inbox-hero-guide-trigger .guide-trigger-label { display: none; } }
+
+/* the empty message is not a booking: no status stripe, and it stays inside the panel */
+.live-shell .podcast-booking-page .pod-table tbody tr td.live-empty:first-child { box-sizing: border-box; border: 2px dashed var(--line); border-radius: 16px; box-shadow: none; }
+@media (max-width: 860px) { .live-shell .podcast-booking-page .pod-table tbody tr:has(td.live-empty) { border: 0; } }
+@media (max-width: 860px) { .live-shell .podcast-booking-page .pod-table { min-width: 0; border-spacing: 0; } }
+
+/* ---- 18. Equipment register ------------------------------------------- */
+.live-shell .equipment-register-page { --line: color-mix(in srgb, var(--ink) 28%, var(--surface)); --field-line: color-mix(in srgb, var(--ink) 34%, var(--surface)); }
+
+.live-shell .equipment-register-page .equipment-register-hero .inbox-hero-meta { flex-wrap: wrap; row-gap: 8px; }
+.live-shell .equipment-register-page .equipment-register-hero .inbox-hero-meta span { white-space: normal; }
+.live-shell .equipment-register-page .equipment-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.live-shell .equipment-register-page .equipment-hero-actions .btn { min-height: 46px; padding: 0 22px; border: 0; border-radius: 999px; background: linear-gradient(135deg, #d92326, #a81214); color: #fff; font-size: 12.5px; box-shadow: 0 12px 24px -12px #000a; }
+.live-shell .equipment-register-page .equipment-hero-actions .btn:hover { background: #c81b1d; }
+.live-shell .equipment-register-page .equipment-hero-actions .btn.inbox-hero-guide-trigger { gap: 8px; min-width: 46px; padding: 0 18px; border: 1.5px solid #ffffffb3; border-radius: 12px; background: #ffffff14; box-shadow: none; }
+.live-shell .equipment-register-page .equipment-hero-actions .btn.inbox-hero-guide-trigger svg { flex: none; width: 19px; height: 19px; }
+.live-shell .equipment-register-page .equipment-hero-actions .btn.inbox-hero-guide-trigger.is-compact { width: 46px; padding: 0; }
+.live-shell .equipment-register-page .equipment-hero-actions .btn.inbox-hero-guide-trigger.is-compact .guide-trigger-label { display: none; }
+.live-shell .equipment-register-page .equipment-hero-actions .btn.inbox-hero-guide-trigger:hover { border-color: #fff; background: #ffffff2e; }
+
+.live-shell .equipment-register-page .equipment-inventory { position: relative; border: 1.5px solid var(--line); border-radius: 24px; }
+.live-shell .equipment-register-page .equipment-inventory::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; background: var(--ribbon); }
+.live-shell .equipment-register-page .equipment-inventory-heading { padding: 30px 28px 20px; background: radial-gradient(90% 180% at 100% 0, color-mix(in srgb, #fdb515 16%, transparent), transparent 60%); }
+.live-shell .equipment-register-page .equipment-inventory-heading .eyebrow { color: #c81b1d; }
+.live-shell .equipment-register-page .equipment-inventory-heading h2 { font-size: 30px; }
+.live-shell .equipment-register-page .equipment-inventory-heading > div > p:last-child { font-size: 13px; }
+.live-shell .equipment-register-page .equipment-result-count { padding: 11px 16px; border: 1.5px solid var(--line); color: var(--ink); font-size: 12px; }
+.live-shell .equipment-register-page .equipment-table-toolbar { flex-wrap: wrap; padding: 18px 28px; border-block: 1px solid var(--line); }
+.live-shell .equipment-register-page .equipment-state-filters { flex-wrap: wrap; gap: 8px; }
+.live-shell .equipment-register-page .equipment-state-filter { --dot: var(--ink); min-height: 40px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-soft); font-size: 12px; }
+.live-shell .equipment-register-page .equipment-state-filter::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--dot); }
+.live-shell .equipment-register-page .equipment-state-filter--available { --dot: #00874a; }
+.live-shell .equipment-register-page .equipment-state-filter--in-use { --dot: #2563c9; }
+.live-shell .equipment-register-page .equipment-state-filter--loaned { --dot: #e09b00; }
+.live-shell .equipment-register-page .equipment-state-filter--under-maintenance { --dot: #7c3aed; }
+.live-shell .equipment-register-page .equipment-state-filter--faulty { --dot: #c81b1d; }
+.live-shell .equipment-register-page .equipment-state-filter b { font-size: 10.5px; }
+.live-shell .equipment-register-page .equipment-state-filter.is-active { border-color: #16080a; background: #16080a; color: #fff; }
+.live-shell .equipment-register-page .equipment-state-filter.is-active::before { background: #fdb515; }
+.live-shell .equipment-register-page .equipment-state-filter.is-active b { background: #ffffff33; color: #fff; }
+.live-shell .equipment-register-page .equipment-search { width: auto; flex: 1 1 260px; height: 48px; padding: 0 18px; border: 2px solid var(--line); border-radius: 999px; }
+.live-shell .equipment-register-page .equipment-search:focus-within { border-color: #c81b1d; box-shadow: 0 0 0 3px #c81b1d26; }
+.live-shell .equipment-register-page .equipment-search input { font-size: 13px; }
+
+.live-shell .equipment-register-page .equipment-table th { font-size: 10px; color: var(--ink-soft); }
+.live-shell .equipment-register-page .equipment-table td { font-size: 12px; }
+.live-shell .equipment-register-page .equipment-name-cell b { font-size: 13.5px; }
+.live-shell .equipment-register-page .equipment-name-cell small, .live-shell .equipment-register-page .equipment-quantity span { font-size: 11px; }
+.live-shell .equipment-register-page .equipment-quantity strong { font-size: 22px; }
+.live-shell .equipment-register-page .equipment-item-icon { width: 42px; height: 42px; border: 0; border-radius: 50%; background: #c81b1d; color: #fff; box-shadow: 0 0 0 4px color-mix(in srgb, #fdb515 40%, transparent); }
+.live-shell .equipment-register-page .equipment-asset-tag { border: 1.5px solid var(--line); font-size: 11px; }
+.live-shell .equipment-register-page .equipment-availability-track { width: 90px; height: 7px; }
+.live-shell .equipment-register-page .equipment-availability-track span { background: #00874a; }
+.live-shell .equipment-register-page .equipment-availability-track[data-level="low"] span { background: #e09b00; }
+.live-shell .equipment-register-page .equipment-icon-action { border: 1.5px solid var(--line); border-radius: 50%; }
+.live-shell .equipment-register-page .equipment-table-empty { padding: 44px 20px; font-size: 13px; }
+
+/* the three windows */
+.live-shell .equipment-register-page :is(.equipment-details-modal, .equipment-fault-modal, .equipment-form-modal) { border: 0; border-radius: 24px; overflow-x: hidden; }
+.live-shell .equipment-register-page :is(.equipment-details-header, .equipment-fault-modal-heading, .equipment-form-modal__head) { position: relative; padding-bottom: 28px; border: 0; background: radial-gradient(120% 160% at 100% 0, color-mix(in srgb, #fdb515 30%, transparent), transparent 46%), linear-gradient(120deg, #7c0d10, #b81a1c); color: #fff; }
+.live-shell .equipment-register-page :is(.equipment-details-header, .equipment-fault-modal-heading, .equipment-form-modal__head)::after { content: ""; position: absolute; inset: auto 0 0; height: 5px; background: var(--ribbon); }
+.live-shell .equipment-register-page :is(.equipment-details-header, .equipment-fault-modal-heading, .equipment-form-modal__head) :is(h2, p) { color: #fff; }
+.live-shell .equipment-register-page :is(.equipment-details-header, .equipment-fault-modal-heading, .equipment-form-modal__head) :is(.eyebrow, .equipment-form-modal__eyebrow) { color: #ffd873; }
+.live-shell .equipment-register-page :is(.equipment-details-icon, .equipment-form-modal__icon) { border: 1px solid #ffffff47; background: #ffffff21; color: #fff; }
+.live-shell .equipment-register-page :is(.equipment-fault-modal-close, .equipment-form-modal__close) { border: 1px solid #ffffff4d; border-radius: 50%; background: #ffffff24; color: #fff; }
+.live-shell .equipment-register-page :is(.equipment-details-stat, .equipment-details-note, .equipment-form-section) { border: 1.5px solid var(--field-line); border-radius: 16px; }
+.live-shell .equipment-register-page .equipment-details-empty { border: 1.5px dashed var(--field-line); }
+.live-shell .equipment-register-page .equipment-field :is(input, textarea, select), .live-shell .equipment-register-page .equipment-fault-modal-form .form-field :is(select, textarea), .live-shell .equipment-register-page .equipment-repair-card :is(input, textarea, select) { border: 2px solid var(--field-line); border-radius: 12px; background: var(--surface); }
+.live-shell .equipment-register-page .equipment-field :is(input, textarea, select):focus, .live-shell .equipment-register-page .equipment-fault-modal-form .form-field :is(select, textarea):focus, .live-shell .equipment-register-page .equipment-repair-card :is(input, textarea, select):focus { border-color: #c81b1d; outline: 0; box-shadow: 0 0 0 3px #c81b1d2e; }
+.live-shell .equipment-register-page .equipment-field input[aria-invalid="true"] { border-color: #c81b1d; }
+.live-shell .equipment-register-page :is(.equipment-details-footer, .equipment-form-modal__footer, .equipment-fault-modal-form .tx-actions) .btn { min-height: 44px; border-radius: 999px; }
+.live-shell .equipment-register-page :is(.equipment-details-footer, .equipment-form-modal__footer, .equipment-fault-modal-form .tx-actions) .btn-outline { border: 1.5px solid var(--field-line); }
+
+@media (min-width: 821px) {
+  .live-shell .equipment-register-page .equipment-table { min-width: 0; }
+  .live-shell .equipment-register-page .equipment-table :is(th, td) { padding-inline: 9px; }
+  .live-shell .equipment-register-page .equipment-name-cell { min-width: 0; }
+  .live-shell .equipment-register-page .equipment-actions { min-width: 0; }
+  .live-shell .equipment-register-page .equipment-row-actions { flex-wrap: wrap; }
+}
+@media (min-width: 821px) and (max-width: 1400px) {
+  .live-shell .equipment-register-page .equipment-table :is(th:nth-child(6), td:nth-child(6):not([colspan])) { display: none; }
+}
+/* phones: each asset is a card */
+@media (max-width: 820px) {
+  .live-shell .equipment-register-page .equipment-inventory-heading { flex-direction: column; align-items: flex-start; padding: 26px 16px 16px; }
+  .live-shell .equipment-register-page .equipment-inventory-heading h2 { font-size: 24px; }
+  .live-shell .equipment-register-page .equipment-table-toolbar { padding: 14px; }
+  .live-shell .equipment-register-page .equipment-search { flex-basis: 100%; }
+  .live-shell .equipment-register-page .equipment-table { display: block; min-width: 0; }
+  .live-shell .equipment-register-page .equipment-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .live-shell .equipment-register-page .equipment-table tbody { display: grid; gap: 12px; padding: 12px; }
+  .live-shell .equipment-register-page .equipment-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: 0; border: 1.5px solid var(--line); border-radius: 16px; }
+  .live-shell .equipment-register-page .equipment-table tbody td { min-width: 0; max-width: none; padding: 10px 14px; border: 0; white-space: normal; }
+  .live-shell .equipment-register-page .equipment-table tbody td:nth-child(2) { grid-column: 1 / -1; grid-row: 1; padding-top: 14px; }
+  .live-shell .equipment-register-page .equipment-table tbody td:nth-child(5) .equipment-location { white-space: normal; }
+  .live-shell .equipment-register-page .equipment-table tbody td:is(:nth-child(6), :nth-child(7), [colspan]) { grid-column: 1 / -1; }
+}
+
+.live-shell .equipment-register-page .equipment-row-actions { justify-content: flex-start; }
+.live-shell .equipment-register-page .equipment-icon-action { flex: none; width: 34px; height: 34px; }
+@media (min-width: 821px) {
+  .live-shell .equipment-register-page .equipment-table .equipment-row-actions { flex-wrap: nowrap; gap: 5px; margin: 0; }
+  .live-shell .equipment-register-page .equipment-table td.equipment-actions { width: 1%; white-space: nowrap; }
+  .live-shell .equipment-register-page .equipment-name-cell b { white-space: normal; }
+}
+@media (max-width: 820px) {
+  .live-shell .equipment-register-page .equipment-search { flex: none; width: 100%; min-width: 0; height: 48px; }
+  .live-shell .equipment-register-page .equipment-table tbody tr td { box-shadow: none !important; }
+  .live-shell .equipment-register-page .equipment-table td.equipment-actions { overflow: visible; text-align: left; }
+  .live-shell .equipment-register-page .equipment-table .equipment-row-actions { position: static; display: flex; flex-wrap: wrap; width: 100%; gap: 8px; margin: 0; }
+  .live-shell .equipment-register-page .equipment-icon-action { width: 42px; height: 42px; }
+}
+@media (max-width: 820px) { .live-shell .equipment-register-page .equipment-table td.equipment-actions > .equipment-row-actions { flex-direction: row; } }
+@media (max-width: 820px) { .live-shell .equipment-register-page .equipment-table tbody tr td.equipment-actions { width: auto; } }
+
+/* the toolbar always wraps as a row: stacked as a column, the search "grow" became 260px of height */
+.live-shell .equipment-register-page .equipment-table-toolbar { flex-direction: row; flex-wrap: wrap; align-items: center; }
+.live-shell .equipment-register-page .equipment-table-toolbar .equipment-search { flex: 1 1 260px; height: 48px; min-width: 0; max-width: 100%; }
+/* narrow desktop windows: the five actions sit three over two so none is cut off */
+@media (min-width: 821px) and (max-width: 1040px) { .live-shell .equipment-register-page .equipment-table .equipment-row-actions { flex-wrap: wrap; width: 112px; } }
