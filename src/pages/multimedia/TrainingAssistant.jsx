@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeftRight, Bot, CalendarCheck, Keyboard, Mic, MicOff, Minimize2, Minus, SendHorizontal, SlidersHorizontal, Volume2, X } from 'lucide-react';
 import { afterEffect, INTRO, initialState, respond } from '@/lib/assistantDialog';
+import { forgetMemory, learnAlias, learnName, loadMemory, storeMemory } from '@/lib/assistantMemory';
 import { looksLikeEcho, matchWake, voiceCommand } from '@/lib/assistantVoice';
 import { speechRecognitionSupported, useEar, useSpeechOutput } from '@/hooks/useSpeech';
 import './TrainingAssistant.css';
@@ -59,6 +60,11 @@ export function TrainingAssistant({ windows, api }) {
   const [settings, setSettings] = useState(false);
 
   const dialog = useRef(initialState());
+  const memory = useRef(null);
+  if (memory.current === null) memory.current = loadMemory();
+  const [learnedCount, setLearnedCount] = useState(() => memory.current.names.length + Object.keys(memory.current.aliases).length);
+  const remember = (next) => { memory.current = next; storeMemory(next); setLearnedCount(next.names.length + Object.keys(next.aliases).length); };
+  const dialogContext = () => ({ windows: windowsRef.current, today: todayIso(), memory: memory.current });
   const windowsRef = useRef(windows);
   const apiRef = useRef(api);
   const idRef = useRef(0);
@@ -117,6 +123,7 @@ export function TrainingAssistant({ windows, api }) {
         for (const { id, body } of effect.bodies) {
           const result = await apiRef.current.save(body, id);
           if (!result.ok) return { type: 'failed', error: result.error };
+          remember(learnName(memory.current, body.facilitator)); // heard correctly enough to save: remember the spelling
         }
         return { type: 'saved' };
       } else if (effect.type === 'remove') {
@@ -132,6 +139,7 @@ export function TrainingAssistant({ windows, api }) {
 
   const present = useCallback(async (result, { heard = '' } = {}) => {
     dialog.current = result.state;
+    if (result.learn) remember(learnAlias(memory.current, ...result.learn.alias)); // a correction: hear it right next time
     // Heard something it could not use (noise, a stray remark): stay quiet, just show what it heard — no nagging.
     if (heard && result.effects.length === 0 && result.say.some((line) => /didn't catch|Still nothing/.test(line))) {
       setLatest((current) => ({ ...current, hint: `Didn’t get “${heard}” — just say it again.` }));
@@ -159,7 +167,7 @@ export function TrainingAssistant({ windows, api }) {
     try {
       const outcome = await runEffects(result.effects);
       if (outcome) {
-        await present(afterEffect(dialog.current, outcome, { windows: windowsRef.current, today: todayIso() }));
+        await present(afterEffect(dialog.current, outcome, dialogContext()));
         return;
       }
       finish();
@@ -184,7 +192,7 @@ export function TrainingAssistant({ windows, api }) {
       await runCommand(command, spoken);
       return;
     }
-    await present(respond(dialog.current, text, { windows: windowsRef.current, today: todayIso() }), { heard: spoken ? text : '' });
+    await present(respond(dialog.current, text, dialogContext()), { heard: spoken ? text : '' });
   }
 
   async function runCommand(command, spoken) {
@@ -436,6 +444,10 @@ export function TrainingAssistant({ windows, api }) {
               <label><input type="checkbox" role="switch" checked={wakeOn} onChange={() => toggleSetting('navi-wake', setWakeOn, wakeOn)} /><span><Mic size={14} aria-hidden="true" /> Wake with “Hey Navi”<small>Keeps the microphone on while this page is open</small></span></label>
             )}
             <label><input type="checkbox" role="switch" checked={side === 'left'} onChange={() => { const next = side === 'right' ? 'left' : 'right'; setSide(next); stored.set('navi-side', next); }} /><span><ArrowLeftRight size={14} aria-hidden="true" /> Dock on the left<small>Keeps the form clear</small></span></label>
+            <div className="navi__learned">
+              <span>Learned on this computer<small>{learnedCount ? `${learnedCount} names and corrections. Nothing leaves your browser.` : 'Nothing yet. It remembers names you save and fixes you make.'}</small></span>
+              {learnedCount > 0 && <button type="button" onClick={() => remember(forgetMemory())}>Forget</button>}
+            </div>
             {speech.supported && speech.voices.length > 1 && (
               <label className="navi__voice-pick">
                 <span>Voice<small>One calm voice, used for every reply</small></span>

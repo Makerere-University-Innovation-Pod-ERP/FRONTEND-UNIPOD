@@ -14,6 +14,7 @@
  * straight away. `say` is shown first; `sayAfter` (and the review `card`) once the effects have finished,
  * so the next question appears next to the freshly filled field.
  */
+import { resolveName } from './assistantMemory';
 import { checkAvailability, dayName, formatDay, similarNames } from './availability';
 import {
   DAYS, detectIntent, isAbort, isNo, isYes, matchSavedName, parseUtterance, wantsAll,
@@ -79,6 +80,21 @@ const INTRO_CHIPS = ['Add availability', 'Reschedule availability', 'Remove avai
 const DONE_CHIPS = ['Add availability', 'Reschedule availability', 'Remove availability'];
 
 const savedNames = (ctx) => [...new Set(ctx.windows.map((w) => w.facilitator))];
+/** Saved instructors plus the names Navi has learned in use: what it listens for. */
+const knownNames = (ctx) => [...new Set([...savedNames(ctx), ...(ctx.memory?.names ?? [])])];
+const NAME_FIX = /^\s*(?:no[,.\s]+)?(?:i\s+said|i\s+meant|it'?s|it\s+is|that'?s|the\s+name\s+is|(?:his|her)\s+name\s+is|(?:it\s+)?should\s+be)\s+([a-z][a-z.'-]*(?:\s+[a-z][a-z.'-]*){0,3}?)(?:[,\s]+not\b.*)?\s*[.!]*\s*$/i;
+const NOT_A_NAME = /^(?:mon|tues?|wednes|thurs?|fri|satur|sun)day|^(?:today|tomorrow|yes|no|noon|midnight|none|nothing)$/i;
+/** "No, it's Peter" / "I said Peter, not Peta" while Navi is asking about something else: the name being fixed. */
+function spokenNameFix(text) {
+  const match = NAME_FIX.exec(text);
+  const name = match?.[1]?.trim();
+  if (!name || NOT_A_NAME.test(name) || name.split(/\s+/).some((word) => NOT_A_NAME.test(word))) return '';
+  return name.replace(/\b([a-z])/g, (letter) => letter.toUpperCase());
+}
+/** Applies what Navi has learned (corrections, known spellings) to a heard name. */
+const snapName = (ctx, fields) => (fields.facilitator && ctx.memory
+  ? { ...fields, facilitator: resolveName(fields.facilitator, ctx.memory, savedNames(ctx)) }
+  : fields);
 const nameChips = (ctx) => savedNames(ctx).slice(0, NAME_CHIPS);
 
 /* ---------------------------------------------------------------- slots */
@@ -447,9 +463,10 @@ function startFromIdle(state, ctx, text) {
   const intent = detectIntent(text);
   if (intent === 'help' || HELP_CMD.test(text.toLowerCase())) return turn(initialState(), INTRO, INTRO_CHIPS);
 
-  const names = savedNames(ctx);
+  const names = knownNames(ctx);
   const editing = intent === 'edit' || intent === 'remove';
   const parsed = parseUtterance(text, { today: ctx.today, names, intent: editing ? 'edit' : null, partialNames: editing });
+  parsed.fields = editing ? parsed.fields : snapName(ctx, parsed.fields);
   const fields = { ...parsed.fields, raw: text };
 
   if (intent === 'list') return turn(initialState(), listWindows(ctx, fields), DONE_CHIPS);
@@ -513,12 +530,13 @@ function handleCollect(state, ctx, text) {
   const expect = state.expect && state.expect !== 'change' && state.expect !== 'conflict' ? state.expect : null;
   const parsed = parseUtterance(text, {
     today: ctx.today,
-    names: savedNames(ctx),
+    names: knownNames(ctx),
     expect: state.expect === 'change' ? 'change' : expect,
     intent: edit ? 'edit' : null,
     partialNames: edit,
   });
-  const fields = { ...parsed.fields };
+  const fix = !edit && state.slots.facilitator ? spokenNameFix(text) : '';
+  const fields = edit ? { ...parsed.fields } : snapName(ctx, fix ? { ...parsed.fields, facilitator: fix } : parsed.fields);
   if (edit && expect !== 'facilitator') delete fields.facilitator;
   if (!hasFields(fields)) {
     const again = question(state.expect === 'conflict' ? 'change' : state.expect ?? 'change', state, ctx);
@@ -528,7 +546,9 @@ function handleCollect(state, ctx, text) {
   }
   const slots = merge(state.slots, fields, { edit, today: ctx.today });
   const changedIdentity = fields.facilitator && fields.facilitator !== state.slots.facilitator && !edit;
-  return advance({ ...state, slots, dirty: true, suggested: changedIdentity ? '' : state.suggested, dayIndex: clampDay(state, slots) }, ctx, acknowledge(fields));
+  const result = advance({ ...state, slots, dirty: true, suggested: changedIdentity ? '' : state.suggested, dayIndex: clampDay(state, slots) }, ctx, acknowledge(fields));
+  // a name replaced by a very similar one is a correction: tell the page so it can remember it
+  return changedIdentity && state.slots.facilitator ? { ...result, learn: { alias: [state.slots.facilitator, fields.facilitator] } } : result;
 }
 
 function handleConfirm(state, ctx, text) {
