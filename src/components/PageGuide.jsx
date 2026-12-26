@@ -62,7 +62,17 @@ export function usePageGuide({ storageKey, steps, ready = true }) {
     updateSpotlight();
     window.addEventListener('resize', updateSpotlight);
     document.addEventListener('scroll', updateSpotlight, true);
+    // Late-loading buttons, data or styles move or resize the target after the
+    // first measurement, without any resize or scroll event.
+    document.addEventListener('transitionend', updateSpotlight, true);
+    document.addEventListener('animationend', updateSpotlight, true);
+    const observer = window.ResizeObserver ? new ResizeObserver(updateSpotlight) : null;
+    observer?.observe(target);
+    observer?.observe(document.body);
     return () => {
+      observer?.disconnect();
+      document.removeEventListener('transitionend', updateSpotlight, true);
+      document.removeEventListener('animationend', updateSpotlight, true);
       window.removeEventListener('resize', updateSpotlight);
       document.removeEventListener('scroll', updateSpotlight, true);
     };

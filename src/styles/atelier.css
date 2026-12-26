@@ -1041,3 +1041,231 @@
 .live-shell .equipment-register-page .equipment-table-toolbar .equipment-search { flex: 1 1 260px; height: 48px; min-width: 0; max-width: 100%; }
 /* narrow desktop windows: the five actions sit three over two so none is cut off */
 @media (min-width: 821px) and (max-width: 1040px) { .live-shell .equipment-register-page .equipment-table .equipment-row-actions { flex-wrap: wrap; width: 112px; } }
+
+/* ---- 19. Equipment lending -------------------------------------------- */
+.live-shell .equipment-lending-page { --line: color-mix(in srgb, var(--ink) 28%, var(--surface)); --field-line: color-mix(in srgb, var(--ink) 34%, var(--surface)); }
+
+.live-shell .equipment-lending-page .equipment-lending-hero .inbox-hero-meta { flex-wrap: wrap; row-gap: 8px; }
+.live-shell .equipment-lending-page .equipment-lending-hero .inbox-hero-meta span { white-space: normal; }
+.live-shell .equipment-lending-page .equipment-lending-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.live-shell .equipment-lending-page .equipment-lending-hero-actions .btn { min-height: 46px; padding: 0 22px; border-radius: 999px; font-size: 12.5px; }
+.live-shell .equipment-lending-page .equipment-lending-hero-actions .btn-primary { border: 0; background: linear-gradient(135deg, #d92326, #a81214); color: #fff; box-shadow: 0 12px 24px -12px #000a; }
+.live-shell .equipment-lending-page .equipment-lending-hero-actions .btn-primary:hover { background: #c81b1d; }
+.live-shell .equipment-lending-page .equipment-lending-hero-actions .btn-outline { border: 1.5px solid #ffffffb3; background: #ffffff14; color: #fff; }
+.live-shell .equipment-lending-page .equipment-lending-hero-actions .btn-outline:hover { border-color: #fff; background: #ffffff2e; color: #fff; }
+.live-shell .equipment-lending-page .equipment-lending-hero-actions .btn.inbox-hero-guide-trigger { gap: 8px; min-width: 46px; padding: 0 18px; border-radius: 12px; }
+.live-shell .equipment-lending-page .equipment-lending-hero-actions .btn.inbox-hero-guide-trigger svg { flex: none; width: 19px; height: 19px; }
+.live-shell .equipment-lending-page .equipment-lending-hero-actions .btn.inbox-hero-guide-trigger.is-compact { width: 46px; padding: 0; }
+.live-shell .equipment-lending-page .equipment-lending-hero-actions .btn.inbox-hero-guide-trigger.is-compact .guide-trigger-label { display: none; }
+
+/* four figures, each in its own colour */
+.live-shell .equipment-lending-page .equipment-loan-metrics { gap: 16px; }
+.live-shell .equipment-lending-page .equipment-loan-metric { position: relative; isolation: isolate; overflow: hidden; min-height: 134px; align-items: flex-start; padding: 20px 22px; border: 0; border-radius: 22px; color: #fff; box-shadow: 0 18px 34px -22px rgb(0 0 0 / .55); }
+.live-shell .equipment-lending-page .equipment-loan-metric--out { background: linear-gradient(135deg, #00512e, #007a44); }
+.live-shell .equipment-lending-page .equipment-loan-metric--pending { background: linear-gradient(135deg, #ffd666, #fdb515); color: #2b1a00; }
+.live-shell .equipment-lending-page .equipment-loan-metric--overdue { background: radial-gradient(130% 150% at 100% 0, rgb(253 181 21 / .4), transparent 52%), linear-gradient(135deg, #8d0f12, #c81b1d); }
+.live-shell .equipment-lending-page .equipment-loan-metric--returned { background: linear-gradient(135deg, #16080a, #3a2326); }
+.live-shell .equipment-lending-page .equipment-loan-metric :is(p, strong, small) { color: inherit; }
+.live-shell .equipment-lending-page .equipment-loan-metric p { font-size: 10.5px; }
+.live-shell .equipment-lending-page .equipment-loan-metric strong { font-size: 46px; line-height: 1; }
+.live-shell .equipment-lending-page .equipment-loan-metric small { font-size: 11.5px; font-weight: 600; opacity: .92; }
+.live-shell .equipment-lending-page .equipment-loan-metric .equipment-loan-metric-icon { position: absolute; z-index: -1; right: -18px; bottom: -22px; display: grid; place-items: center; width: 108px; height: 108px; border: 12px solid currentColor; border-radius: 50%; background: none; color: inherit; opacity: .18; }
+.live-shell .equipment-lending-page .equipment-loan-metric-icon svg { width: 44px; height: 44px; }
+
+/* loan register */
+.live-shell .equipment-lending-page .tx-table-panel { position: relative; overflow: hidden; padding: 0; border: 1.5px solid var(--line); border-radius: 24px; }
+.live-shell .equipment-lending-page .tx-table-panel::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; background: var(--ribbon); }
+.live-shell .equipment-lending-page .equipment-loans-heading { padding: 30px 28px 20px; background: radial-gradient(90% 180% at 100% 0, color-mix(in srgb, #fdb515 16%, transparent), transparent 60%); }
+.live-shell .equipment-lending-page .equipment-loans-heading .eyebrow { color: #c81b1d; }
+.live-shell .equipment-lending-page .equipment-loans-heading h2 { font-size: 30px; }
+.live-shell .equipment-lending-page .equipment-loans-description { font-size: 13px; }
+.live-shell .equipment-lending-page .equipment-loans-count { padding: 11px 16px; border: 1.5px solid var(--line); border-radius: 999px; color: var(--ink); font-size: 12px; white-space: nowrap; }
+.live-shell .equipment-lending-page .equipment-loans-toolbar { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; padding: 18px 28px; border-block: 1px solid var(--line); }
+.live-shell .equipment-lending-page .equipment-loan-filters { display: flex; flex-wrap: wrap; gap: 8px; overflow: visible; }
+.live-shell .equipment-lending-page .equipment-loan-filter { --dot: var(--ink); min-height: 40px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-soft); font-size: 12px; }
+.live-shell .equipment-lending-page .equipment-loan-filter::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--dot); }
+.live-shell .equipment-lending-page .equipment-loan-filter--pending_approval { --dot: #e09b00; }
+.live-shell .equipment-lending-page .equipment-loan-filter--active { --dot: #00874a; }
+.live-shell .equipment-lending-page .equipment-loan-filter--overdue { --dot: #c81b1d; }
+.live-shell .equipment-lending-page .equipment-loan-filter--returned { --dot: #2563c9; }
+.live-shell .equipment-lending-page .equipment-loan-filter--declined { --dot: #7c3aed; }
+.live-shell .equipment-lending-page .equipment-loan-filter b { font-size: 10.5px; }
+.live-shell .equipment-lending-page .equipment-loan-filter.is-active { border-color: #16080a; background: #16080a; color: #fff; }
+.live-shell .equipment-lending-page .equipment-loan-filter.is-active::before { background: #fdb515; }
+.live-shell .equipment-lending-page .equipment-loan-filter.is-active b { background: #ffffff33; color: #fff; }
+.live-shell .equipment-lending-page .equipment-loan-search { flex: 1 1 260px; width: auto; min-width: 0; max-width: 100%; height: 48px; padding: 0 18px; border: 2px solid var(--line); border-radius: 999px; }
+.live-shell .equipment-lending-page .equipment-loan-search:focus-within { border-color: #c81b1d; box-shadow: 0 0 0 3px #c81b1d26; }
+.live-shell .equipment-lending-page .equipment-loan-search input { font-size: 13px; }
+.live-shell .equipment-lending-page .equipment-loans-table th { font-size: 10px; color: var(--ink-soft); }
+.live-shell .equipment-lending-page .equipment-loans-table td { font-size: 12px; }
+.live-shell .equipment-lending-page .equipment-loans-table td .tx-strong { font-size: 13.5px; }
+.live-shell .equipment-lending-page .equipment-loans-table td small { font-size: 11px; }
+.live-shell .equipment-lending-page .equipment-loans-table .tx-mono { display: table-cell; font-size: 11px; }
+.live-shell .equipment-lending-page .equipment-loans-table .btn { min-height: 36px; border-radius: 999px; font-size: 11.5px; }
+.live-shell .equipment-lending-page .equipment-loans-table .btn-outline { border: 1.5px solid var(--line); }
+.live-shell .equipment-lending-page .equipment-loans-empty { padding: 44px 20px; font-size: 13px; text-align: center; }
+
+/* request window, and the return / decline panels */
+.live-shell .equipment-lending-page .equipment-loan-form-panel { padding: 22px 24px; border: 2px solid var(--field-line); border-left: 6px solid #c81b1d; border-radius: 18px; }
+.live-shell .equipment-lending-page .equipment-loan-modal { border: 0; border-radius: 24px; overflow-x: hidden; }
+.live-shell .equipment-lending-page .equipment-loan-modal-heading { position: relative; padding-bottom: 28px; border: 0; background: radial-gradient(120% 160% at 100% 0, color-mix(in srgb, #fdb515 30%, transparent), transparent 46%), linear-gradient(120deg, #7c0d10, #b81a1c); color: #fff; }
+.live-shell .equipment-lending-page .equipment-loan-modal-heading::after { content: ""; position: absolute; inset: auto 0 0; height: 5px; background: var(--ribbon); }
+.live-shell .equipment-lending-page .equipment-loan-modal-heading :is(h2, p) { color: #fff; }
+.live-shell .equipment-lending-page .equipment-loan-modal-heading .eyebrow { color: #ffd873; }
+.live-shell .equipment-lending-page .equipment-loan-modal-close { border: 1px solid #ffffff4d; border-radius: 50%; background: #ffffff24; color: #fff; }
+.live-shell .equipment-lending-page .tx-form .form-field { font-size: 12px; font-weight: 700; }
+.live-shell .equipment-lending-page .tx-form .form-field :is(input, select, textarea) { width: 100%; min-height: 46px; padding: 9px 12px; border: 2px solid var(--field-line); border-radius: 12px; background: var(--surface); color: var(--ink); font: 500 13px var(--font-sans); }
+.live-shell .equipment-lending-page .tx-form .form-field :is(input, select, textarea):focus { border-color: #c81b1d; outline: 0; box-shadow: 0 0 0 3px #c81b1d2e; }
+.live-shell .equipment-lending-page .tx-form .tx-actions .btn { min-height: 46px; padding-inline: 22px; border-radius: 999px; }
+.live-shell .equipment-lending-page .tx-form .tx-actions .btn-outline { border: 1.5px solid var(--field-line); }
+
+/* seven columns need room: below this width each loan is a card */
+@media (max-width: 1280px) {
+  .live-shell .equipment-lending-page .equipment-loans-table { display: block; min-width: 0; width: 100%; }
+  .live-shell .equipment-lending-page .equipment-loans-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .live-shell .equipment-lending-page .equipment-loans-table tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 14px; padding: 16px; }
+  .live-shell .equipment-lending-page .equipment-loans-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; border: 1.5px solid var(--line); border-radius: 16px; }
+  .live-shell .equipment-lending-page .equipment-loans-table tbody tr.tx-attention { border-color: #c81b1d; }
+  .live-shell .equipment-lending-page .equipment-loans-table tbody td { display: block; min-width: 0; max-width: none; padding: 10px 14px; border: 0; white-space: normal; overflow-wrap: anywhere; }
+  .live-shell .equipment-lending-page .equipment-loans-table tbody td::before { display: block; margin-bottom: 4px; color: var(--muted); font: 800 10px var(--font-sans); letter-spacing: .08em; text-transform: uppercase; }
+  .live-shell .equipment-lending-page .equipment-loans-table tbody td:nth-child(1)::before { content: "Loan ref"; }
+  .live-shell .equipment-lending-page .equipment-loans-table tbody td:nth-child(2)::before { content: "Equipment"; }
+  .live-shell .equipment-lending-page .equipment-loans-table tbody td:nth-child(3)::before { content: "Borrower"; }
+  .live-shell .equipment-lending-page .equipment-loans-table tbody td:nth-child(4)::before { content: "Loan period"; }
+  .live-shell .equipment-lending-page .equipment-loans-table tbody td:nth-child(5)::before { content: "Condition"; }
+  .live-shell .equipment-lending-page .equipment-loans-table tbody td:nth-child(6)::before { content: "Status"; }
+  .live-shell .equipment-lending-page .equipment-loans-table tbody td:nth-child(7) { grid-column: 1 / -1; }
+  .live-shell .equipment-lending-page .equipment-loans-table tbody tr:has(.equipment-loans-empty) { display: block; grid-column: 1 / -1; border-style: dashed; }
+  .live-shell .equipment-lending-page .equipment-loans-table tbody td.equipment-loans-empty::before { content: none; }
+}
+@media (max-width: 640px) {
+  .live-shell .equipment-lending-page .equipment-loans-heading { flex-direction: column; align-items: flex-start; padding: 26px 16px 16px; }
+  .live-shell .equipment-lending-page .equipment-loans-heading h2 { font-size: 24px; }
+  .live-shell .equipment-lending-page .equipment-loans-toolbar { padding: 14px; }
+  .live-shell .equipment-lending-page .equipment-loans-table tbody { padding: 12px; }
+  .live-shell .equipment-lending-page .equipment-loan-metric { min-height: 112px; padding: 14px 16px; }
+  .live-shell .equipment-lending-page .equipment-loan-metric strong { font-size: 34px; }
+}
+.live-shell .equipment-lending-page .equipment-loans-toolbar { margin: 0; border-inline: 0; border-radius: 0; }
+.live-shell .equipment-lending-page .equipment-loans-table-wrap { margin: 0; border: 0; border-radius: 0; }
+
+/* compact loan request: two columns, buttons always in reach */
+.live-shell .equipment-lending-page .equipment-loan-modal .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.live-shell .equipment-lending-page .equipment-loan-modal .form-grid .form-field { align-content: start; gap: 5px; margin: 0; }
+.live-shell .equipment-lending-page .equipment-loan-modal-form { padding: 16px 22px 0; }
+.live-shell .equipment-lending-page .equipment-loan-modal-form .tx-actions { position: sticky; z-index: 1; bottom: 0; justify-content: flex-end; margin: 16px -22px 0; padding: 12px 22px; border-top: 1px solid var(--line); background: var(--surface); }
+@media (max-width: 560px) {
+  .live-shell .equipment-lending-page .equipment-loan-modal .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .live-shell .equipment-lending-page .equipment-loan-modal-form { padding: 14px 15px 0; }
+  .live-shell .equipment-lending-page .equipment-loan-modal-form .tx-actions { margin-inline: -15px; padding-inline: 15px; }
+  .live-shell .equipment-lending-page .equipment-loan-modal-form .tx-actions .btn { flex: 1 1 auto; justify-content: center; }
+}
+
+/* ---- 20. Event contracts ---------------------------------------------- */
+.live-shell .contracts-page { --line: color-mix(in srgb, var(--ink) 28%, var(--surface)); --field-line: color-mix(in srgb, var(--ink) 34%, var(--surface)); }
+
+.live-shell .contracts-page .contracts-hero .inbox-hero-meta { flex-wrap: wrap; row-gap: 8px; }
+.live-shell .contracts-page .contracts-hero .inbox-hero-meta span { white-space: normal; }
+.live-shell .contracts-page .contracts-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.live-shell .contracts-page .contracts-hero-actions .btn { min-height: 46px; padding: 0 22px; border: 0; border-radius: 999px; background: linear-gradient(135deg, #d92326, #a81214); color: #fff; font-size: 12.5px; box-shadow: 0 12px 24px -12px #000a; }
+.live-shell .contracts-page .contracts-hero-actions .btn:hover { background: #c81b1d; }
+.live-shell .contracts-page .contracts-hero-actions .btn.inbox-hero-guide-trigger { gap: 8px; min-width: 46px; padding: 0 18px; border: 1.5px solid #ffffffb3; border-radius: 12px; background: #ffffff14; box-shadow: none; }
+.live-shell .contracts-page .contracts-hero-actions .btn.inbox-hero-guide-trigger:hover { border-color: #fff; background: #ffffff2e; }
+.live-shell .contracts-page .contracts-hero-actions .btn.inbox-hero-guide-trigger svg { flex: none; width: 19px; height: 19px; }
+.live-shell .contracts-page .contracts-hero-actions .btn.inbox-hero-guide-trigger.is-compact { width: 46px; padding: 0; }
+.live-shell .contracts-page .contracts-hero-actions .btn.inbox-hero-guide-trigger.is-compact .guide-trigger-label { display: none; }
+
+/* register */
+.live-shell .contracts-page .contracts-register { position: relative; border: 1.5px solid var(--line); border-radius: 24px; }
+.live-shell .contracts-page .contracts-register::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; background: var(--ribbon); }
+.live-shell .contracts-page .contracts-register-heading { padding: 30px 28px 20px; background: radial-gradient(90% 180% at 100% 0, color-mix(in srgb, #fdb515 16%, transparent), transparent 60%); }
+.live-shell .contracts-page .contracts-register-heading .eyebrow { color: #c81b1d; }
+.live-shell .contracts-page .contracts-register-heading h2 { font-size: 30px; }
+.live-shell .contracts-page .contracts-register-heading > div > p:last-child { font-size: 13px; }
+.live-shell .contracts-page .contracts-result-count { padding: 11px 16px; border: 1.5px solid var(--line); color: var(--ink); font-size: 12px; white-space: nowrap; }
+.live-shell .contracts-page .contracts-table-toolbar { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; padding: 18px 28px; border-block: 1px solid var(--line); }
+.live-shell .contracts-page .contracts-status-filters { display: flex; flex-wrap: wrap; gap: 8px; overflow: visible; }
+.live-shell .contracts-page .contracts-status-filter { --dot: var(--ink); min-height: 40px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-soft); font-size: 12px; }
+.live-shell .contracts-page .contracts-status-filter::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--dot); }
+.live-shell .contracts-page .contracts-status-filter--draft { --dot: #8a8f8c; }
+.live-shell .contracts-page .contracts-status-filter--signed { --dot: #2563c9; }
+.live-shell .contracts-page .contracts-status-filter--in-progress { --dot: #e09b00; }
+.live-shell .contracts-page .contracts-status-filter--completed { --dot: #00874a; }
+.live-shell .contracts-page .contracts-status-filter--cancelled { --dot: #7c3aed; }
+.live-shell .contracts-page .contracts-status-filter--unsigned-late, .live-shell .contracts-page .contracts-status-filter--milestone-due { --dot: #c81b1d; }
+.live-shell .contracts-page .contracts-status-filter b { font-size: 10.5px; }
+.live-shell .contracts-page .contracts-status-filter.is-active { border-color: #16080a; background: #16080a; color: #fff; }
+.live-shell .contracts-page .contracts-status-filter.is-active::before { background: #fdb515; }
+.live-shell .contracts-page .contracts-status-filter.is-active b { background: #ffffff33; color: #fff; }
+.live-shell .contracts-page .contracts-search { flex: 1 1 260px; width: auto; min-width: 0; max-width: 100%; height: 48px; padding: 0 18px; border: 2px solid var(--line); border-radius: 999px; }
+.live-shell .contracts-page .contracts-search:focus-within { border-color: #c81b1d; box-shadow: 0 0 0 3px #c81b1d26; }
+.live-shell .contracts-page .contracts-search input { font-size: 13px; }
+.live-shell .contracts-page .contracts-table-wrap { padding: 4px 16px 8px; }
+.live-shell .contracts-page .contracts-table .contract-code { font-size: 11px; }
+.live-shell .contracts-page .contracts-table .contract-code small { font-size: 10px; }
+.live-shell .contracts-page .contracts-table .contract-client { min-width: 0; font-size: 13px; }
+.live-shell .contracts-page .contracts-table .contract-event { min-width: 0; font-size: 12.5px; }
+.live-shell .contracts-page .contracts-table .contract-event small { font-size: 11px; }
+.live-shell .contracts-page .contracts-table .contract-price { font-size: 12.5px; }
+.live-shell .contracts-page .contracts-table .contracts-table-empty { font-size: 13px !important; }
+
+/* windows: detail and new / edit */
+.live-shell .contracts-page .contracts-create-dialog, .live-shell .contracts-page .contracts-details { border: 0; border-radius: 24px; }
+.live-shell .contracts-page .contracts-form-heading, .live-shell .contracts-page .contracts-details__head { position: relative; padding-bottom: 26px; border: 0; background: radial-gradient(120% 160% at 100% 0, color-mix(in srgb, #fdb515 30%, transparent), transparent 46%), linear-gradient(120deg, #7c0d10, #b81a1c); color: #fff; }
+.live-shell .contracts-page .contracts-form-heading::after, .live-shell .contracts-page .contracts-details__head::after { content: ""; position: absolute; inset: auto 0 0; height: 5px; background: var(--ribbon); }
+.live-shell .contracts-page .contracts-form-heading h2, .live-shell .contracts-page .contracts-form-heading > div > p:last-child, .live-shell .contracts-page .contracts-details__head h3 { color: #fff; }
+.live-shell .contracts-page .contracts-form-heading > div > p:last-child { font-size: 12px; }
+.live-shell .contracts-page .contracts-form-heading .eyebrow, .live-shell .contracts-page .contracts-details__eyebrow { color: #ffd873; }
+.live-shell .contracts-page .contracts-create-close, .live-shell .contracts-page .contracts-details__close { border: 1px solid #ffffff4d; border-radius: 50%; background: #ffffff24; color: #fff; }
+.live-shell .contracts-page .contracts-create-close:hover, .live-shell .contracts-page .contracts-details__close:hover { border-color: #fff; background: #ffffff3d; color: #fff; }
+.live-shell .contracts-page .contracts-details__icon { background: #ffffff24; box-shadow: none; }
+.live-shell .contracts-page .contracts-details__head > div > :last-child { background: #fff; }
+.live-shell .contracts-page .contracts-details__facts > div, .live-shell .contracts-page .contracts-details__block, .live-shell .contracts-page .contracts-form-block { border: 1.5px solid var(--line); }
+.live-shell .contracts-page .contracts-form-block__title b { background: #c81b1d; }
+.live-shell .contracts-page .contracts-create-dialog .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.live-shell .contracts-page .contracts-create-dialog .form-field { align-content: start; gap: 5px; margin: 0; font-size: 12px; font-weight: 700; }
+.live-shell .contracts-page .contracts-create-dialog .tx-form .form-field input { width: 100%; min-height: 46px; padding: 9px 12px; border: 2px solid var(--field-line); border-radius: 12px; font-size: 13px; }
+.live-shell .contracts-page .contracts-create-dialog .tx-form .form-field input:focus { border-color: #c81b1d; outline: 0; box-shadow: 0 0 0 3px #c81b1d2e; }
+.live-shell .contracts-page .contracts-create-dialog .contracts-create-form { padding-bottom: 0; }
+.live-shell .contracts-page .contracts-create-form .tx-actions { position: sticky; z-index: 2; bottom: 0; justify-content: flex-end; margin: 0 -23px; padding: 12px 23px; border-top: 1px solid var(--line); background: var(--surface); }
+.live-shell .contracts-page .contracts-create-form .tx-actions .btn, .live-shell .contracts-page .contracts-details__foot .btn { min-height: 46px; padding-inline: 22px; border-radius: 999px; font-size: 12px; }
+.live-shell .contracts-page .contracts-create-form .tx-actions .btn-outline, .live-shell .contracts-page .contracts-details__foot .btn-outline { border: 1.5px solid var(--field-line); }
+.live-shell .contracts-page .contracts-details__foot .contracts-danger { border-color: #c81b1d; color: #c81b1d; }
+.live-shell .contracts-page .contracts-details__doc input[type="file"] { width: 100%; padding: 10px; border: 2px dashed var(--field-line); border-radius: 12px; }
+
+/* seven columns need room: below this width each contract is a card */
+@media (max-width: 1280px) {
+  .live-shell .contracts-page .contracts-table-wrap { padding: 16px; }
+  .live-shell .contracts-page .contracts-table { display: block; width: 100%; min-width: 0; }
+  .live-shell .contracts-page .contracts-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .live-shell .contracts-page .contracts-table tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 14px; }
+  .live-shell .contracts-page .contracts-table .contract-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: auto; margin: 0; overflow: hidden; border: 1.5px solid var(--line); border-left: 5px solid var(--row-tone); border-radius: 16px; background: var(--surface); }
+  .live-shell .contracts-page .contracts-table .contract-row td { display: block; width: auto; min-width: 0; padding: 10px 14px; border: 0; border-radius: 0; box-shadow: none; white-space: normal; overflow-wrap: anywhere; }
+  .live-shell .contracts-page .contracts-table .contract-row td::before { content: attr(data-label); display: block; margin-bottom: 5px; font: 800 10px var(--font-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .live-shell .contracts-page .contracts-table tbody tr:has(.contracts-table-empty) { display: block; grid-column: 1 / -1; }
+  .live-shell .contracts-page .contracts-table .contracts-table-empty { display: block; }
+}
+@media (max-width: 640px) {
+  .live-shell .contracts-page .contracts-register-heading { padding: 26px 16px 16px; }
+  .live-shell .contracts-page .contracts-register-heading h2 { font-size: 24px; }
+  .live-shell .contracts-page .contracts-table-toolbar { padding: 14px; }
+  .live-shell .contracts-page .contracts-table-wrap { padding: 12px; }
+  .live-shell .contracts-page .contracts-create-dialog .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .live-shell .contracts-page .contracts-create-form .tx-actions { margin-inline: -15px; padding-inline: 15px; }
+  .live-shell .contracts-page .contracts-create-form .tx-actions .btn { flex: 1 1 auto; justify-content: center; }
+}
+
+/* status colours and progress circles, spelled out so they always show */
+.live-shell .contracts-page .contract-row[data-tone="neutral"], .live-shell .contracts-page .contracts-details[data-tone="neutral"] { --row-tone: #6f7672; --tone: #6f7672; }
+.live-shell .contracts-page .contract-row[data-tone="blue"], .live-shell .contracts-page .contracts-details[data-tone="blue"] { --row-tone: #2563c9; --tone: #2563c9; }
+.live-shell .contracts-page .contract-row[data-tone="amber"], .live-shell .contracts-page .contracts-details[data-tone="amber"] { --row-tone: #b97c00; --tone: #b97c00; }
+.live-shell .contracts-page .contract-row[data-tone="green"], .live-shell .contracts-page .contracts-details[data-tone="green"] { --row-tone: #00874a; --tone: #00874a; }
+.live-shell .contracts-page .contract-row[data-tone="rose"], .live-shell .contracts-page .contracts-details[data-tone="rose"] { --row-tone: #7c3aed; --tone: #7c3aed; }
+.live-shell .contracts-page .contracts-stepper li i { border: 2px solid var(--field-line); background: var(--surface); color: var(--ink); }
+.live-shell .contracts-page .contracts-stepper li::before { background: var(--line); }
+.live-shell .contracts-page .contracts-stepper li.is-done i { border-color: #00874a; background: #00874a; color: #fff; }
+.live-shell .contracts-page .contracts-stepper li.is-current i { border-color: #c81b1d; background: #c81b1d; color: #fff; box-shadow: 0 0 0 4px #c81b1d33; }
+.live-shell .contracts-page .contracts-stepper li.is-done::before, .live-shell .contracts-page .contracts-stepper li.is-current::before { background: #00874a; }
+.live-shell .contracts-page .contracts-details__facts > div:nth-child(4) { grid-column: 1 / -1; }
+.live-shell .contracts-page .contracts-details__foot { gap: 8px; padding-block: 12px; }
+.live-shell .contracts-page .contracts-details__foot .btn { min-height: 40px; padding-inline: 16px; }
