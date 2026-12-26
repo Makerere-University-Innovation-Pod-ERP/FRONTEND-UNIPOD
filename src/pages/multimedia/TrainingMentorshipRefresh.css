@@ -132,6 +132,31 @@
   outline-offset: 3px;
 }
 
+.training-page:not(.training-page--safety) .heading-actions .page-guide-trigger.is-compact {
+  flex: 0 0 44px;
+  width: 44px;
+  min-width: 44px;
+  max-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / .3);
+  border-radius: 14px;
+  background: rgb(255 255 255 / .96);
+  color: var(--tr-hero-a);
+  box-shadow: 0 14px 30px -12px rgb(0 0 0 / .45);
+}
+
+.training-page:not(.training-page--safety) .heading-actions .page-guide-trigger.is-compact:hover:not(:disabled) {
+  border-color: #fff;
+  background: #fff;
+  color: var(--tr-accent);
+}
+
+.training-page:not(.training-page--safety) .heading-actions .page-guide-trigger.is-compact:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--tr-gold) 70%, #fff);
+  outline-offset: 3px;
+}
+
 /* ── Stat cards ── */
 .training-page:not(.training-page--safety) .training-kpi-grid {
   gap: 18px;
@@ -479,6 +504,12 @@
 }
 
 /* ── Responsive / motion ── */
+@media (max-width: 980px) {
+  .training-page:not(.training-page--safety) > .live-page-heading {
+    align-items: flex-start;
+  }
+}
+
 @media (max-width: 760px) {
   .training-page:not(.training-page--safety) > .live-page-heading {
     padding: 28px 22px;

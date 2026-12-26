@@ -155,6 +155,28 @@ describe('TrainingMentorshipPage', () => {
     expect(submit).toBeDisabled();
   });
 
+  it('lets Navi open the availability dialog, fill it in and save only after a yes', async () => {
+    window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+    const user = userEvent.setup();
+    renderPage(['ROLE_MULTIMEDIA_OFFICER']);
+    await user.click(await screen.findByRole('button', { name: /open navi/i }));
+    await user.click(screen.getByLabelText('Message for Navi'));
+    await user.paste('Add Zed Testperson on Wednesdays from 10am to 1pm from today, no end date');
+    await user.keyboard('{Enter}');
+
+    const dialog = await screen.findByRole('dialog', { name: /instructor availability/i });
+    expect(await screen.findByText('Is everything correct? Shall I add it?')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/instructor/i)).toHaveValue('Zed Testperson');
+    expect(within(dialog).getByLabelText(/day of week/i)).toHaveValue('WEDNESDAY');
+    expect(within(dialog).getByLabelText(/available from/i)).toHaveValue('10:00');
+    expect(within(dialog).getByLabelText(/available until/i)).toHaveValue('13:00');
+    expect(dialog).toHaveTextContent(/Zed Testperson is available every Wednesday, 10:00.13:00 \(3 hours\)/);
+
+    await user.click(screen.getByRole('button', { name: 'Yes, add it' }));
+    expect(await screen.findByText('Anything else?')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/instructor/i)).toHaveValue(''); // form reset after the save
+  });
+
   it('only links to machine booking for CNC owners or administrators', async () => {
     const { unmount } = renderPage(['ROLE_MULTIMEDIA_OFFICER'], 'safety');
     expect(await screen.findByRole('heading', { name: 'Safety Course' })).toBeInTheDocument();

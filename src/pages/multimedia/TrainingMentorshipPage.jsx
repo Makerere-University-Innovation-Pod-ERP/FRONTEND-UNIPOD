@@ -25,6 +25,7 @@ import { SubmitterPicker } from '@/components/SubmitterPicker';
 import { submitterLabel } from '@/services/submitters';
 import { ErrorBanner, Loading } from './shared';
 import { checkAvailability, dayName, formatDay, similarNames } from '@/lib/availability';
+import { TrainingAssistant } from './TrainingAssistant';
 import { checkSession, formatWhen, instructorHours } from '@/lib/session';
 import './TrainingMentorshipPage.css';
 import './TrainingMentorshipRefresh.css';
@@ -372,26 +373,30 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
     setAvailabilityForm((current) => ({ ...AVAILABILITY_DEFAULTS, effectiveFrom: current.effectiveFrom }));
   }
 
-  async function submitAvailability(event) {
-    event.preventDefault();
-    if (!availabilityCheck.valid) return;
+  /** Saves one window (create, or update when `id` is given). Used by the form and by Navi. */
+  async function persistAvailability(body, id) {
     setAvailabilityError('');
     setEndDateCleared(false);
-    const body = {
-      ...availabilityForm,
-      effectiveTo: availabilityForm.effectiveTo || null,
-    };
     try {
-      if (editingAvailabilityId) {
-        await updateInstructorAvailabilityMutation.mutateAsync({ id: editingAvailabilityId, body });
+      if (id) {
+        await updateInstructorAvailabilityMutation.mutateAsync({ id, body });
         setEditingAvailabilityId(null);
       } else {
         await createInstructorAvailabilityMutation.mutateAsync(body);
       }
       setAvailabilityForm((current) => ({ ...AVAILABILITY_DEFAULTS, effectiveFrom: current.effectiveFrom }));
+      return { ok: true };
     } catch (reason) {
-      setAvailabilityError(errorMessage(reason, 'Could not save instructor availability.'));
+      const error = errorMessage(reason, 'Could not save instructor availability.');
+      setAvailabilityError(error);
+      return { ok: false, error };
     }
+  }
+
+  async function submitAvailability(event) {
+    event.preventDefault();
+    if (!availabilityCheck.valid) return;
+    await persistAvailability({ ...availabilityForm, effectiveTo: availabilityForm.effectiveTo || null }, editingAvailabilityId);
   }
 
   async function removeAvailability(id) {
@@ -402,10 +407,38 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
         setEditingAvailabilityId(null);
         setAvailabilityForm((current) => ({ ...AVAILABILITY_DEFAULTS, effectiveFrom: current.effectiveFrom }));
       }
+      return { ok: true };
     } catch (reason) {
-      setAvailabilityError(errorMessage(reason, 'Could not remove instructor availability.'));
+      const error = errorMessage(reason, 'Could not remove instructor availability.');
+      setAvailabilityError(error);
+      return { ok: false, error };
     }
   }
+
+  // What Navi (the assistant) can do to the availability dialog.
+  const freshAvailabilityForm = () => ({ ...AVAILABILITY_DEFAULTS, effectiveFrom: new Date().toLocaleDateString('en-CA') });
+  const assistantApi = {
+    openForm(editId) {
+      setAvailabilityError('');
+      setEndDateCleared(false);
+      const saved = editId ? instructorAvailability.find((window) => window.id === editId) : null;
+      if (saved) {
+        editAvailability(saved);
+      } else {
+        setEditingAvailabilityId(null);
+        setAvailabilityForm(freshAvailabilityForm());
+      }
+      setShowAvailabilityModal(true);
+    },
+    fill: (patch) => setAvailabilityForm((current) => ({ ...current, ...patch })),
+    save: persistAvailability,
+    remove: removeAvailability,
+    close() {
+      setShowAvailabilityModal(false);
+      setEditingAvailabilityId(null);
+      setAvailabilityForm(freshAvailabilityForm());
+    },
+  };
 
   async function submitParticipant(event) {
     event.preventDefault();
@@ -1551,6 +1584,9 @@ export function TrainingMentorshipPage({ token, roles = [], variant = 'training'
             </form>
           </div>
         </div>
+      )}
+      {canManage && !safety && !instructorAvailabilityQuery.isPending && (
+        <TrainingAssistant windows={instructorAvailability} api={assistantApi} />
       )}
     </div>
   );
