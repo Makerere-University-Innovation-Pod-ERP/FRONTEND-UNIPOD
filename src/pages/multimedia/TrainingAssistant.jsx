@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeftRight, Bot, CalendarCheck, Keyboard, Mic, MicOff, Minimize2, Minus, SendHorizontal, SlidersHorizontal, Volume2, X } from 'lucide-react';
-import { afterEffect, INTRO, initialState, respond } from '@/lib/assistantDialog';
+import { afterEffect, bestHeard, INTRO, initialState, respond } from '@/lib/assistantDialog';
 import { forgetMemory, learnAlias, learnName, loadMemory, storeMemory } from '@/lib/assistantMemory';
-import { looksLikeEcho, matchWake, voiceCommand } from '@/lib/assistantVoice';
-import { speechRecognitionSupported, useEar, useSpeechOutput } from '@/hooks/useSpeech';
+import { looksLikeEcho, matchWake, voiceCommand, briefly } from '@/lib/assistantVoice';
+import { speechRecognitionSupported, useEar, useSpeechOutput, useVoiceFocus } from '@/hooks/useSpeech';
 import './TrainingAssistant.css';
 
 const INTRO_CHIPS = ['Add availability', 'Reschedule availability', 'Remove availability', 'Who is available?'];
@@ -58,6 +58,7 @@ export function TrainingAssistant({ windows, api }) {
   const [wakeOn, setWakeOn] = useState(() => stored.get('navi-wake', '1') === '1');
   const [wakeSession, setWakeSession] = useState(false); // keep listening for "Hey Navi" after a spoken "hide"
   const [settings, setSettings] = useState(false);
+  const [focusOn, setFocusOn] = useState(() => stored.get('navi-focus', '1') === '1'); // follow only the officer's voice
   const [share, setShare] = useState(() => stored.get('navi-share', '')); // '' = not asked yet, '1' = yes, '0' = no
 
   const dialog = useRef(initialState());
@@ -175,7 +176,10 @@ export function TrainingAssistant({ windows, api }) {
       return;
     }
     // Speak the whole reply at once, in one voice, while the form fills in — no waiting for the animation.
-    const spokenText = [...result.say, result.card ? result.spoken : '', ...result.sayAfter].filter(Boolean).join(' ');
+    // aloud it is the short version: the full wording stays on screen
+    const spokenText = result.card
+      ? [briefly(result.say.join(' ')), result.spoken, ...result.sayAfter].filter(Boolean).join(' ')
+      : briefly([...result.say, ...result.sayAfter].join(' '));
     lastSpoken.current = spokenText;
     setLatest({ text: [...result.say, ...result.sayAfter].join(' '), card: result.card, chips: result.chips, hint: '' });
     if (talking() && spokenText) speech.speak(spokenText);
@@ -290,12 +294,16 @@ export function TrainingAssistant({ windows, api }) {
 
   const isOwnVoice = (text) => speech.recentlySpoke() && looksLikeEcho(text, speech.spoken());
 
+  const listening = micSupported && (voice || wakeOn || wakeSession);
+  const focus = useVoiceFocus({ enabled: listening && focusOn, isBusy: speech.recentlySpoke });
+
   const ear = useEar({
-    enabled: micSupported && (voice || wakeOn || wakeSession),
+    enabled: listening,
     endpointMs: 330,
+    hints: ['Navi', 'Hey Navi', ...new Set(windowsRef.current.map((w) => w.facilitator))],
     onInterim: (text) => {
       if (!voiceRef.current) {
-        if (text && matchWake(text).woke && !isOwnVoice(text)) enterVoice(); // open the moment "Hey Navi" is heard
+        if (text && matchWake(text).woke && !isOwnVoice(text) && focus.peek().ok) enterVoice(); // open the moment "Hey Navi" is heard
         return;
       }
       const { woke, rest } = matchWake(text);
@@ -303,16 +311,21 @@ export function TrainingAssistant({ windows, api }) {
       if (!text) return;
       bumpIdle();
       // the officer speaks over Navi: go quiet straight away (unless it is only Navi's own voice coming back)
-      if (speech.isSpeaking() && !isOwnVoice(text)) speech.cancel();
+      if (speech.isSpeaking() && !isOwnVoice(text) && focus.peek().ok) speech.cancel();
     },
-    onUtterance: (text) => {
+    onUtterance: (said, alternatives = []) => {
+      // the browser offers a few readings of what it heard: use the one that makes sense for the question asked
+      const text = voiceRef.current && alternatives.length
+        ? bestHeard(dialog.current, [said, ...alternatives], dialogContext())
+        : said;
       let heard = text;
       if (!voiceRef.current) {
         const { woke, rest } = matchWake(text);
-        if (!woke || isOwnVoice(text)) return;
+        if (!woke || isOwnVoice(text) || !focus.screen().ok) return; // somebody else, or far away
         enterVoice();
         heard = rest;
       } else {
+        if (!isOwnVoice(text) && !focus.screen().ok) { setLive(''); return; } // another voice in the room: not for Navi
         const { woke, rest } = matchWake(text);
         if (woke) heard = rest;
       }
@@ -471,6 +484,12 @@ export function TrainingAssistant({ windows, api }) {
             )}
             {micSupported && (
               <label><input type="checkbox" role="switch" checked={wakeOn} onChange={() => toggleSetting('navi-wake', setWakeOn, wakeOn)} /><span><Mic size={14} aria-hidden="true" /> Wake with “Hey Navi”<small>Keeps the microphone on while this page is open</small></span></label>
+            )}
+            {micSupported && (
+              <div className="navi__learned">
+                <label><input type="checkbox" role="switch" checked={focusOn} onChange={() => toggleSetting('navi-focus', setFocusOn, focusOn)} /><span><Mic size={14} aria-hidden="true" /> Follow only my voice<small>{focus.known ? 'Ignores people talking nearby. Only its loudness and pitch are kept, on this computer.' : 'Learns your voice from your first few phrases, then ignores other people.'}</small></span></label>
+                {focus.known && <button type="button" onClick={focus.forget}>Retrain</button>}
+              </div>
             )}
             <label><input type="checkbox" role="switch" checked={side === 'left'} onChange={() => { const next = side === 'right' ? 'left' : 'right'; setSide(next); stored.set('navi-side', next); }} /><span><ArrowLeftRight size={14} aria-hidden="true" /> Dock on the left<small>Keeps the form clear</small></span></label>
             {apiRef.current.report && (

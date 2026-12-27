@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { forSpeech, looksLikeEcho, matchWake, voiceCommand } from './assistantVoice';
+import { briefly, forSpeech, looksLikeEcho, matchWake, voiceCommand } from './assistantVoice';
 
 describe('matchWake', () => {
   it('hears the wake phrase and keeps whatever follows it', () => {
@@ -69,5 +69,22 @@ describe('looksLikeEcho', () => {
     expect(voiceCommand('okay thanks, you can go now')).toBe('hide');
     expect(voiceCommand('add Mary on Monday')).toBe(null);
     expect(voiceCommand('thanks, set it to start at 9')).toBe(null);
+  });
+});
+
+describe('briefly', () => {
+  it('keeps just the question and drops coaching', () => {
+    expect(briefly('Which day of the week is Sarah available? You can name several, like Monday and Wednesday.')).toBe('Which day of the week is Sarah available?');
+    expect(briefly('From which date? Say “today”, “next Monday” or a date.')).toBe('From which date? Say “today”, “next Monday” or a date.'.split('? ')[0] + '?');
+  });
+  it('turns the acknowledgement into "Got it."', () => {
+    expect(briefly('Got it: Sarah Nakato, Mondays, 09:00–13:00. What time does Sarah become available?')).toBe('Got it. What time does Sarah become available?');
+  });
+  it('never speaks more than two sentences and keeps the question', () => {
+    expect(briefly('Got it: Sarah. Mondays noted. That clashes with something. Which day instead?')).toBe('Got it. Which day instead?');
+    expect(briefly('Sorry, I didn’t catch that. Until what time?')).toBe('Sorry, I didn’t catch that. Until what time?');
+  });
+  it('drops parentheses', () => {
+    expect(briefly('And until what time? (starting 09:00)')).toBe('And until what time?');
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afterEffect, initialState, respond } from './assistantDialog';
+import { afterEffect, bestHeard, initialState, respond } from './assistantDialog';
 
 const today = '2027-01-01'; // a Friday
 
@@ -410,5 +410,25 @@ describe('direct commands while the form is open', () => {
     const c = chat();
     c.say('Add Mary Namutebi on Monday 9am to 11am starting January the fifth no end date');
     expect(c.form.effectiveFrom).toBe('2027-01-05');
+  });
+});
+
+describe('choosing between what the browser might have heard', () => {
+  const ctx = { windows: [window('w1', 'Sarah Nakato', 'MONDAY', '09:00:00', '13:00:00')], today };
+
+  it('prefers the reading that answers the question asked', () => {
+    const state = respond(initialState(), 'add Peter Okello', ctx).state; // now waiting for the day
+    expect(bestHeard(state, ['Monday', 'Monde a'], ctx)).toBe('Monday');
+    expect(bestHeard(state, ['blue chair', 'Tuesday'], ctx)).toBe('Tuesday');
+  });
+
+  it('keeps the browser’s first choice when every reading is equally good', () => {
+    const state = respond(initialState(), 'add Peter Okello', ctx).state;
+    expect(bestHeard(state, ['Monday', 'Tuesday'], ctx)).toBe('Monday');
+  });
+
+  it('copes with a single reading or none', () => {
+    expect(bestHeard(initialState(), ['hello'], ctx)).toBe('hello');
+    expect(bestHeard(initialState(), [], ctx)).toBe('');
   });
 });

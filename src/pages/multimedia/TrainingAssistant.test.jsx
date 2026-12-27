@@ -52,7 +52,7 @@ describe('TrainingAssistant', () => {
     await user.click(screen.getByRole('button', { name: /open navi/i }));
     await say(user, 'Add Dr Mukasa on Tuesdays from 10am to 1pm from today, no end date');
 
-    await screen.findByText('Is everything correct? Shall I add it?');
+    await screen.findByText('Shall I add it?');
     expect(api.openForm).toHaveBeenCalledWith(null);
     const filled = Object.assign({}, ...api.fill.mock.calls.map(([patch]) => patch));
     expect(filled).toMatchObject({ facilitator: 'Dr. Mukasa', dayOfWeek: 'TUESDAY', startsAt: '10:00', endsAt: '13:00' });
@@ -240,7 +240,7 @@ describe('TrainingAssistant', () => {
       await screen.findByLabelText('Navi voice mode');
       await hearing('Add Mary Namutebi Friday 9am to 11am from today no end date', true);
       await waitFor(() => expect(speechLog.length).toBeGreaterThan(0), { timeout: 3000 });
-      await waitFor(() => expect(speechLog.some((line) => /Mary Namutebi/.test(line) && /correct/i.test(line))).toBe(true));
+      await waitFor(() => expect(speechLog.some((line) => /Mary Namutebi/.test(line) && /shall i add/i.test(line))).toBe(true));
     });
 
     it('goes quiet the moment the officer talks over it, but ignores its own echo', async () => {

@@ -75,7 +75,7 @@ function acknowledge(fields) {
   return parts.length ? [`Got it: ${parts.join(', ')}.`] : [];
 }
 
-export const INTRO = "Hi, I'm Navi. I can add, reschedule or remove instructor availability — just tell me what you need, typing or speaking. For example: “Add Dr Mukasa on Mondays, 9am to 1pm, starting next Monday.”";
+export const INTRO = "Hi, I'm Navi. I add, reschedule or remove instructor availability. Type or speak, e.g. “Add Dr Mukasa on Mondays, 9am to 1pm.”";
 const INTRO_CHIPS = ['Add availability', 'Reschedule availability', 'Remove availability', 'Who is available?'];
 const DONE_CHIPS = ['Add availability', 'Reschedule availability', 'Remove availability'];
 
@@ -155,15 +155,15 @@ function question(field, state, ctx) {
     case 'facilitator':
       return turn(state, 'Who is the instructor?', nameChips(ctx));
     case 'days':
-      return turn(state, `Which day of the week is ${name} available? You can name several, like “Monday and Wednesday”, or say “weekdays”.`, ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Weekdays']);
+      return turn(state, `Which day of the week is ${name} available?`, ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Weekdays']);
     case 'startsAt':
       return turn(state, `What time does ${name} become available${day ? ` on ${dayName(day)}s` : ''}?`, ['08:00', '09:00', '10:00', '14:00']);
     case 'endsAt':
-      return turn(state, `And until what time? (starting ${clock(state.slots.startsAt)})`, ['12:00', '13:00', '16:00', '17:00']);
+      return turn(state, 'And until what time?', ['12:00', '13:00', '16:00', '17:00']);
     case 'effectiveFrom':
-      return turn(state, 'From which date should this start? Say “today”, “next Monday” or a date.', ['Today', 'Next Monday']);
+      return turn(state, 'From which date?', ['Today', 'Next Monday']);
     case 'effectiveTo':
-      return turn(state, 'Does it have an end date? Say a date, or “no end date”.', ['No end date']);
+      return turn(state, 'Any end date?', ['No end date']);
     default:
       return turn(state, 'What should change?', ['Change the day', 'Change the times', 'Change the dates', 'Change the instructor']);
   }
@@ -218,7 +218,7 @@ function advance(state, ctx, lead = []) {
   return turn({ ...state, phase: 'confirm', expect: null }, lead, chips, {
     card: reviewCard(state, form, check),
     spoken: describe(form),
-    sayAfter: [state.intent === 'edit' ? 'Shall I save these changes?' : 'Is everything correct? Shall I add it?'],
+    sayAfter: [state.intent === 'edit' ? 'Shall I save these changes?' : 'Shall I add it?'],
   });
 }
 
@@ -581,7 +581,7 @@ function handleConfirm(state, ctx, text) {
   if (isNo(text) || /\bchange something\b/i.test(text)) {
     return turn({ ...state, phase: 'collect', expect: 'change' }, 'Sure — what should I change?', ['Change the day', 'Change the times', 'Change the dates', 'Change the instructor']);
   }
-  return turn(state, 'Please say “yes” to confirm, or tell me what to change.', [`Yes, ${state.intent === 'edit' ? 'save changes' : 'add it'}`, 'Change something', 'Cancel']);
+  return turn(state, 'Say “yes” to confirm, or tell me what to change.', [`Yes, ${state.intent === 'edit' ? 'save changes' : 'add it'}`, 'Change something', 'Cancel']);
 }
 
 function handlePick(state, ctx, text) {
@@ -642,6 +642,28 @@ export function respond(state, text, ctx) {
   const result = withSync(route(state, input, ctx), ctx);
   if (!result.state.missed || result.say.some((line) => /didn't catch|Still nothing/.test(line))) return result;
   return { ...result, state: { ...result.state, missed: false } };
+}
+
+/** How well the dialog makes sense of a phrase right now: 0 = not at all, higher = more of it understood. */
+export function understanding(state, text, ctx) {
+  const result = respond(state, text, ctx);
+  if (result.say.some((line) => /didn't catch|Still nothing/.test(line))) return 0;
+  return 1
+    + (result.state.phase !== state.phase ? 1 : 0)
+    + (result.state.expect !== state.expect ? 1 : 0);
+}
+
+/** Of the browser's readings of one phrase, the one the dialog understands best (the browser's own first choice wins a tie). */
+export function bestHeard(state, readings, ctx) {
+  const list = [...new Set(readings.filter(Boolean))];
+  if (list.length < 2) return list[0] ?? '';
+  let best = list[0];
+  let bestScore = understanding(state, best, ctx);
+  for (const reading of list.slice(1)) {
+    const score = understanding(state, reading, ctx);
+    if (score > bestScore) { best = reading; bestScore = score; }
+  }
+  return best;
 }
 
 function outcome(state, event, ctx) {

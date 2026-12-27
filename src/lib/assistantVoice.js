@@ -70,6 +70,28 @@ export function forSpeech(text) {
     .trim();
 }
 
+/** Sentences that only coach ("You can say…", "For example…") are for the eye, not the ear. */
+const COACHING = /^(?:you can|you could|you may|say |for example|for instance|e\.g\.|try saying|just say|or say|tip:)/i;
+
+/**
+ * What Navi says aloud: the short version. "Got it: Sarah, Mondays, 9–1." becomes "Got it.", coaching and
+ * asides are dropped, and at most two sentences are spoken, always keeping the question being asked. The full
+ * text stays on screen.
+ */
+export function briefly(text) {
+  const sentences = String(text ?? '')
+    .replace(/\b(Dr|Mr|Mrs|Prof)\./g, '$1')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\bGot it:[^.?!]*[.?!]/gi, 'Got it.')
+    .split(/(?<=[.?!])\s+/)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence && !COACHING.test(sentence));
+  if (sentences.length <= 2) return sentences.join(' ');
+  const question = [...sentences].reverse().find((sentence) => sentence.endsWith('?')) ?? sentences[sentences.length - 1];
+  const lead = sentences[0] === question ? '' : sentences[0];
+  return [/^(?:got it|okay|done|added|saved)\b/i.test(lead) ? lead : '', question].filter(Boolean).join(' ');
+}
+
 const wordsOf = (text) => String(text ?? '').toLowerCase().match(/[a-z0-9']+/g) ?? [];
 
 /**

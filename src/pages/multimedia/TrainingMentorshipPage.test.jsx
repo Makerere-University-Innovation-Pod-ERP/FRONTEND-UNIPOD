@@ -165,7 +165,7 @@ describe('TrainingMentorshipPage', () => {
     await user.keyboard('{Enter}');
 
     const dialog = await screen.findByRole('dialog', { name: /instructor availability/i });
-    expect(await screen.findByText('Is everything correct? Shall I add it?')).toBeInTheDocument();
+    expect(await screen.findByText('Shall I add it?')).toBeInTheDocument();
     expect(within(dialog).getByLabelText(/instructor/i)).toHaveValue('Zed Testperson');
     expect(within(dialog).getByLabelText(/day of week/i)).toHaveValue('WEDNESDAY');
     expect(within(dialog).getByLabelText(/available from/i)).toHaveValue('10:00');
