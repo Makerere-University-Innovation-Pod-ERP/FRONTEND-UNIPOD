@@ -46,6 +46,7 @@ describe('passkey browser flow', () => {
       publicKey: {
         challenge: Uint8Array.from([1, 2, 3]),
         allowCredentials: [{ type: 'public-key', id: Uint8Array.from([4, 5, 6]) }],
+        hints: ['client-device'], // this computer's own passkey only
       },
     });
     expect(assertion).toMatchObject({

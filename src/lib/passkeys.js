@@ -16,7 +16,9 @@ function encodeBase64Url(value) {
 
 function prepareOptions(options) {
   if (!options?.publicKey) throw new Error('The backend returned invalid passkey options.');
-  const publicKey = { ...options.publicKey, challenge: decodeBase64Url(options.publicKey.challenge) };
+  // "client-device": offer only this computer's own passkey (Windows Hello, Touch ID), not a phone, a security
+  // key or Google Password Manager. Browsers that do not know the hint ignore it.
+  const publicKey = { ...options.publicKey, challenge: decodeBase64Url(options.publicKey.challenge), hints: ['client-device'] };
   if (publicKey.user) {
     publicKey.user = { ...publicKey.user, id: decodeBase64Url(publicKey.user.id) };
   }
