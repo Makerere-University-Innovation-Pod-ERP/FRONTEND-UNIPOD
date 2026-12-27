@@ -67,6 +67,8 @@ export const backendApi = {
     request('/auth/passkeys/registration/verify', { token, body }),
   forgotPassword: (email) =>
     request('/auth/forgot-password', { body: { email } }),
+  resetPassword: (body) =>
+    request('/auth/reset-password', { body }),
   signup: (body) =>
     request('/auth/signup', { body }),
   createUser: (token, body) =>

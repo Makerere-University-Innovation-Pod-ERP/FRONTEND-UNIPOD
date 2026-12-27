@@ -544,7 +544,18 @@ export const handlers = [
     });
   }),
 
-  http.post(`${API_BASE_URL}/auth/forgot-password`, () => new HttpResponse(null, { status: 202 })),
+  http.post(`${API_BASE_URL}/auth/forgot-password`, async ({ request }) => {
+    const { email } = await request.json();
+    return /^nobody@/i.test(email)
+      ? HttpResponse.json({ message: 'No account uses that email address.' }, { status: 404 })
+      : new HttpResponse(null, { status: 202 });
+  }),
+  http.post(`${API_BASE_URL}/auth/reset-password`, async ({ request }) => {
+    const body = await request.json();
+    return body.code?.trim() === '123456'
+      ? new HttpResponse(null, { status: 204 })
+      : HttpResponse.json({ message: 'The code is invalid or has expired.' }, { status: 400 });
+  }),
 
   http.get(`${API_BASE_URL}/dashboard/overview`, () => {
     const byStage = {};

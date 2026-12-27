@@ -12,6 +12,13 @@ afterEach(() => {
 });
 
 describe('LoginPage password visibility', () => {
+  it('shows hint placeholders in both sign-in fields', () => {
+    render(<LoginPage onLogin={vi.fn()} onCreateAccount={vi.fn()} />);
+
+    expect(screen.getByLabelText('Email address')).toHaveAttribute('placeholder', 'Enter your email address');
+    expect(screen.getByLabelText('Password')).toHaveAttribute('placeholder', 'Enter your password');
+  });
+
   it('toggles the password between hidden and visible', async () => {
     const user = userEvent.setup();
     render(<LoginPage onLogin={vi.fn()} onCreateAccount={vi.fn()} />);
@@ -134,6 +141,35 @@ describe('LoginPage password visibility', () => {
     expect(onLogin.mock.calls[0][0].roles).toEqual(['ROLE_DEPARTMENT_COORDINATOR']);
   });
 
+  it('emails a code, then sets a new password with it', async () => {
+    const user = userEvent.setup();
+    render(<LoginPage onLogin={vi.fn()} onCreateAccount={vi.fn()} />);
+    await user.type(screen.getByLabelText('Email address'), 'reset@example.test');
+    await user.click(screen.getByRole('button', { name: 'Forgot password?' }));
+    await user.click(screen.getByRole('button', { name: 'Email me a code' }));
+
+    await user.type(await screen.findByLabelText('6-digit code'), '999999');
+    await user.type(screen.getByLabelText('New password'), 'A-brand-new-password-2');
+    await user.click(screen.getByRole('button', { name: 'Set new password' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The code is invalid or has expired.');
+
+    await user.clear(screen.getByLabelText('6-digit code'));
+    await user.type(screen.getByLabelText('6-digit code'), '123456');
+    await user.click(screen.getByRole('button', { name: 'Set new password' }));
+    expect(await screen.findByText('Password changed')).toBeInTheDocument();
+  });
+
+  it('says so when no account uses the email', async () => {
+    const user = userEvent.setup();
+    render(<LoginPage onLogin={vi.fn()} onCreateAccount={vi.fn()} />);
+    await user.type(screen.getByLabelText('Email address'), 'nobody@example.test');
+    await user.click(screen.getByRole('button', { name: 'Forgot password?' }));
+    await user.click(screen.getByRole('button', { name: 'Email me a code' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No account uses that email address.');
+    expect(screen.queryByLabelText('6-digit code')).not.toBeInTheDocument();
+  });
+
   it('requests a password reset and shows the same confirmation message', async () => {
     const user = userEvent.setup();
     render(<LoginPage onLogin={vi.fn()} onCreateAccount={vi.fn()} />);
@@ -141,8 +177,8 @@ describe('LoginPage password visibility', () => {
     await user.click(screen.getByRole('button', { name: 'Forgot password?' }));
 
     expect(screen.getByLabelText('Email address')).toHaveValue('reset@example.test');
-    await user.click(screen.getByRole('button', { name: 'Send reset link' }));
-    expect(await screen.findByText('If an account exists for that email, a password reset link is on its way.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Email me a code' }));
+    expect(await screen.findByText(/If an account exists for that email, a 6-digit code is on its way/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Back to sign in' }));
     expect(screen.getByLabelText('Email address')).toHaveValue('reset@example.test');

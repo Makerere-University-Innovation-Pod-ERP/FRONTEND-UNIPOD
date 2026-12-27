@@ -29,6 +29,9 @@ export function LoginPage({ onLogin, onCreateAccount }) {
   const [resetSent, setResetSent] = useState(false);
   const [resetError, setResetError] = useState('');
   const [resetBusy, setResetBusy] = useState(false);
+  const [resetCode, setResetCode] = useState('');
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetDone, setResetDone] = useState(false);
   const passwordInput = useRef(null);
 
   function handleEmailKeyDown(event) {
@@ -88,9 +91,29 @@ export function LoginPage({ onLogin, onCreateAccount }) {
     }
   }
 
+  async function finishPasswordReset(event) {
+    event.preventDefault();
+    setResetError('');
+    setResetBusy(true);
+    try {
+      await backendApi.resetPassword({ email: email.trim(), code: resetCode.trim(), newPassword: resetPassword });
+      setResetDone(true);
+      setResetCode('');
+      setResetPassword('');
+      setPassword('');
+    } catch (reason) {
+      setResetError(reason instanceof Error ? reason.message : 'Could not reset the password.');
+    } finally {
+      setResetBusy(false);
+    }
+  }
+
   function returnToSignIn() {
     setShowForgotPassword(false);
     setResetSent(false);
+    setResetDone(false);
+    setResetCode('');
+    setResetPassword('');
     setResetError('');
   }
 
@@ -107,12 +130,52 @@ export function LoginPage({ onLogin, onCreateAccount }) {
               <>
                 <p className="eyebrow">ACCOUNT RECOVERY</p>
                 <h1>Forgot password?</h1>
-                <p className="login-intro">Enter your email address and we’ll send a reset link if an account exists.</p>
-                {resetSent ? (
+                <p className="login-intro">Enter your email address and we’ll email you a 6-digit code if an account exists.</p>
+                {resetDone ? (
                   <div className="login-reset-notice" role="status">
-                    <b>Check your inbox</b>
-                    <p>If an account exists for that email, a password reset link is on its way.</p>
+                    <b>Password changed</b>
+                    <p>Sign in with your new password.</p>
                   </div>
+                ) : resetSent ? (
+                  <form className="api-form" onSubmit={finishPasswordReset}>
+                    <div className="login-reset-notice" role="status">
+                      <b>Check your inbox</b>
+                      <p>If an account exists for that email, a 6-digit code is on its way. It works once and expires in 10 minutes.</p>
+                    </div>
+                    <label htmlFor="reset-code">6-digit code</label>
+                    <input
+                      id="reset-code"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      required
+                      pattern="\d{6}"
+                      maxLength={6}
+                      value={resetCode}
+                      autoFocus
+                      onChange={(event) => setResetCode(event.target.value.replace(/\D/g, ''))}
+                    />
+                    <label htmlFor="reset-new-password">New password</label>
+                    <input
+                      id="reset-new-password"
+                      type="password"
+                      autoComplete="new-password"
+                      required
+                      minLength={12}
+                      maxLength={72}
+                      value={resetPassword}
+                      onChange={(event) => setResetPassword(event.target.value)}
+                    />
+                    <small className="login-hint">At least 12 characters.</small>
+                    {resetError && <div className="api-error" role="alert">{resetError}</div>}
+                    <button className="btn btn-primary login-submit" type="submit" disabled={resetBusy}>
+                      {resetBusy ? <LoaderCircle className="spin" size={16} /> : <LockKeyhole size={15} />}
+                      {resetBusy ? 'Saving…' : 'Set new password'}
+                      {!resetBusy && <ArrowRight size={15} />}
+                    </button>
+                    <button type="button" className="btn btn-outline" onClick={() => { setResetSent(false); setResetError(''); }}>
+                      Send a new code
+                    </button>
+                  </form>
                 ) : (
                   <form className="api-form" onSubmit={requestPasswordReset}>
                     <label htmlFor="reset-email">Email address</label>
@@ -129,7 +192,7 @@ export function LoginPage({ onLogin, onCreateAccount }) {
                     {resetError && <div className="api-error" role="alert">{resetError}</div>}
                     <button className="btn btn-primary login-submit" type="submit" disabled={resetBusy}>
                       {resetBusy ? <LoaderCircle className="spin" size={16} /> : <Mail size={15} />}
-                      {resetBusy ? 'Sending link…' : 'Send reset link'}
+                      {resetBusy ? 'Sending code…' : 'Email me a code'}
                       {!resetBusy && <ArrowRight size={15} />}
                     </button>
                   </form>
@@ -149,6 +212,7 @@ export function LoginPage({ onLogin, onCreateAccount }) {
                     autoComplete="username"
                     type="email"
                     required
+                    placeholder="Enter your email address"
                     value={email}
                     onKeyDown={handleEmailKeyDown}
                     onChange={(event) => setEmail(event.target.value)}
@@ -161,6 +225,7 @@ export function LoginPage({ onLogin, onCreateAccount }) {
                       autoComplete="current-password"
                       type={showPassword ? 'text' : 'password'}
                       required
+                      placeholder="Enter your password"
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
                     />
