@@ -1,0 +1,199 @@
+/* Telecoms Operations: one visual language for every screen.
+   Signature: an oxblood header with radio rings, the Makerere ribbon, and framed panels. */
+
+.live-shell.telecoms-theme { --line: color-mix(in srgb, var(--ink) 24%, var(--surface)); --field-line: color-mix(in srgb, var(--ink) 34%, var(--surface)); }
+
+/* ---- header ---- */
+.live-shell.telecoms-theme .live-page > .live-page-heading,
+.live-shell.telecoms-theme .telecoms-equipment-hero,
+.live-shell.telecoms-theme .live-page .telecoms-lending-page__header {
+  position: relative; isolation: isolate; overflow: hidden;
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px 28px;
+  min-height: 210px; margin: 0 0 22px; padding: 38px 42px 40px; border: 0; border-radius: 28px;
+  background: radial-gradient(90% 140% at 100% 0, rgb(253 181 21 / .34), transparent 52%), linear-gradient(115deg, #24080a 0%, #6d0e11 46%, #b4191b 100%) !important;
+  box-shadow: 0 26px 48px -30px rgb(80 8 10 / .75); color: #fff;
+}
+.live-shell.telecoms-theme .live-page > .live-page-heading::before,
+.live-shell.telecoms-theme .telecoms-equipment-hero::before, .live-shell.telecoms-theme .telecoms-lending-page__header::before {
+  content: ""; position: absolute; z-index: -1; inset: -240px -190px auto auto; width: 620px; height: 620px; border: 0; border-radius: 50%; opacity: 1; transform: none;
+  background: repeating-radial-gradient(circle, transparent 0 46px, rgb(255 216 115 / .2) 46px 48px);
+  -webkit-mask-image: radial-gradient(circle, #000 20%, transparent 70%); mask-image: radial-gradient(circle, #000 20%, transparent 70%);
+}
+.live-shell.telecoms-theme .live-page > .live-page-heading::after,
+.live-shell.telecoms-theme .telecoms-equipment-hero::after, .live-shell.telecoms-theme .telecoms-lending-page__header::after { content: ""; position: absolute; inset: auto 0 0; width: auto; height: 7px; border: 0; border-radius: 0; opacity: 1; transform: none; background: var(--ribbon); }
+.live-shell.telecoms-theme .live-page > .live-page-heading > div:first-child,
+.live-shell.telecoms-theme .telecoms-equipment-hero > div:first-child { min-width: 0; max-width: 660px; }
+.live-shell.telecoms-theme .live-page > .live-page-heading .eyebrow,
+.live-shell.telecoms-theme .telecoms-equipment-hero :is(.eyebrow, div:first-child > p:first-child) { display: flex; align-items: center; gap: 9px; margin: 0; color: #ffd873 !important; font-size: 11px; font-weight: 800; letter-spacing: .16em; }
+.live-shell.telecoms-theme .live-page > .live-page-heading h1,
+.live-shell.telecoms-theme .telecoms-equipment-hero h1 { margin: 10px 0 12px; color: #fff !important; font: 650 clamp(30px, 3.4vw, 48px)/1.08 var(--font-serif); letter-spacing: -.04em; text-wrap: balance; }
+.live-shell.telecoms-theme .live-page > .live-page-heading h1::after { display: none; }
+.live-shell.telecoms-theme .live-page > .live-page-heading p:not(.eyebrow),
+.live-shell.telecoms-theme .telecoms-equipment-hero p:not(.eyebrow) { max-width: 600px; margin: 0; color: rgb(255 255 255 / .88) !important; font-size: 13.5px; line-height: 1.7; }
+.live-shell.telecoms-theme .live-page > .live-page-heading .heading-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0; }
+.live-shell.telecoms-theme .live-page > .live-page-heading .btn,
+.live-shell.telecoms-theme .telecoms-equipment-hero .btn, .live-shell.telecoms-theme .telecoms-lending-page__header .btn { min-height: 46px; padding: 0 22px; border: 1.5px solid rgb(255 255 255 / .65) !important; border-radius: 999px; background: rgb(255 255 255 / .1) !important; color: #fff !important; font-size: 12.5px; box-shadow: none; }
+.live-shell.telecoms-theme .live-page > .live-page-heading .btn:hover,
+.live-shell.telecoms-theme .telecoms-equipment-hero .btn:hover, .live-shell.telecoms-theme .telecoms-lending-page__header .btn:hover { border-color: #fff !important; background: rgb(255 255 255 / .22) !important; }
+.live-shell.telecoms-theme .live-page > .live-page-heading .btn-primary,
+.live-shell.telecoms-theme .telecoms-equipment-hero .btn-primary, .live-shell.telecoms-theme .telecoms-lending-page__header .btn-primary { border-color: #fdb515 !important; background: #fdb515 !important; color: #2b1400 !important; box-shadow: 0 14px 26px -14px #000; }
+.live-shell.telecoms-theme .live-page > .live-page-heading .btn-primary:hover,
+.live-shell.telecoms-theme .telecoms-equipment-hero .btn-primary:hover, .live-shell.telecoms-theme .telecoms-lending-page__header .btn-primary:hover { border-color: #ffd05c !important; background: #ffd05c !important; }
+.live-shell.telecoms-theme .telecoms-review-page__stats { display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* ---- summary cards ---- */
+.live-shell.telecoms-theme :is(.telecoms-equipment-metrics, .telecoms-lending-page__metrics, .telecoms-stock-page__metrics) { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)) !important; gap: 16px !important; margin-bottom: 22px; }
+.live-shell.telecoms-theme :is(.telecoms-equipment-metrics, .telecoms-lending-page__metrics, .telecoms-stock-page__metrics) > * {
+  --card: linear-gradient(135deg, #00512e, #008049);
+  position: relative; isolation: isolate; overflow: hidden; min-height: 132px; padding: 20px 22px; border: 0; border-radius: 22px; background: var(--card) !important; color: #fff; box-shadow: 0 18px 34px -24px rgb(0 0 0 / .6);
+}
+.live-shell.telecoms-theme :is(.telecoms-equipment-metrics, .telecoms-lending-page__metrics, .telecoms-stock-page__metrics) > :nth-child(2) { --card: linear-gradient(135deg, #ffd666, #fdb515); color: #2b1a00; }
+.live-shell.telecoms-theme :is(.telecoms-equipment-metrics, .telecoms-lending-page__metrics, .telecoms-stock-page__metrics) > :nth-child(3) { --card: radial-gradient(130% 150% at 100% 0, rgb(253 181 21 / .38), transparent 52%), linear-gradient(135deg, #8d0f12, #c81b1d); }
+.live-shell.telecoms-theme :is(.telecoms-equipment-metrics, .telecoms-lending-page__metrics, .telecoms-stock-page__metrics) > :nth-child(4) { --card: linear-gradient(135deg, #16080a, #3a2326); }
+.live-shell.telecoms-theme :is(.telecoms-equipment-metrics, .telecoms-lending-page__metrics, .telecoms-stock-page__metrics) > *::before { display: none; }
+.live-shell.telecoms-theme :is(.telecoms-equipment-metrics, .telecoms-lending-page__metrics, .telecoms-stock-page__metrics) > *::after { content: ""; position: absolute; z-index: -1; inset: auto -34px -46px auto; width: 130px; height: 130px; border: 0; border-radius: 50%; background: repeating-radial-gradient(circle, transparent 0 12px, currentColor 12px 15px); opacity: .16; }
+.live-shell.telecoms-theme :is(.telecoms-equipment-metrics, .telecoms-lending-page__metrics, .telecoms-stock-page__metrics) > * * { color: inherit !important; }
+.live-shell.telecoms-theme :is(.telecoms-equipment-metrics, .telecoms-lending-page__metrics, .telecoms-stock-page__metrics) > * :is(p, span) { opacity: .95; }
+.live-shell.telecoms-theme :is(.telecoms-equipment-metrics, .telecoms-lending-page__metrics, .telecoms-stock-page__metrics) > * strong { display: block; margin: 6px 0; padding: 0; border: 0; background: none; font: 700 44px/1 var(--font-serif); }
+.live-shell.telecoms-theme :is(.telecoms-equipment-metrics, .telecoms-lending-page__metrics, .telecoms-stock-page__metrics) > * svg { opacity: .9; }
+.live-shell.telecoms-theme .telecoms-equipment-metrics > * [class*="icon"] { border: 0; background: rgb(127 127 127 / .22); }
+
+/* ---- panels ---- */
+.live-shell.telecoms-theme .live-page :is(.live-panel, .telecoms-equipment-inventory, .tx-table-panel) { border: 1.5px solid var(--line) !important; border-radius: 22px !important; }
+.live-shell.telecoms-theme .live-page :is(.telecoms-equipment-inventory, .tx-table-panel, .telecoms-forwarded-briefs, .telecoms-lending-page__table-panel, form.live-panel) { position: relative; overflow: hidden; }
+.live-shell.telecoms-theme .live-page :is(.telecoms-equipment-inventory, .tx-table-panel, .telecoms-forwarded-briefs, .telecoms-lending-page__table-panel, form.live-panel)::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 6px; background: var(--ribbon); }
+.live-shell.telecoms-theme .live-page .telecoms-forwarded-briefs { margin-bottom: 20px; padding: 30px 24px 24px; }
+.live-shell.telecoms-theme .live-page .telecoms-forwarded-briefs__heading { margin-bottom: 16px; }
+.live-shell.telecoms-theme .live-page :is(.telecoms-forwarded-briefs h2, .telecoms-equipment-inventory__heading h2, .tx-panel-title) { color: var(--ink); font-family: var(--font-serif); font-size: 22px !important; letter-spacing: -.025em; }
+.live-shell.telecoms-theme .live-page .telecoms-forwarded-briefs h2 { margin: 0 0 4px; }
+.live-shell.telecoms-theme .live-page .telecoms-forwarded-briefs__heading p { margin: 0; color: var(--muted); font-size: 13px; }
+.live-shell.telecoms-theme .live-page .telecoms-equipment-inventory__heading { padding-top: 30px; }
+.live-shell.telecoms-theme .live-page .live-empty { margin: 0; padding: 26px 18px; border: 1.5px dashed var(--field-line); border-radius: 16px; color: var(--ink-soft); font-size: 13px; text-align: center; }
+.live-shell.telecoms-theme .live-page td .live-empty { border: 0; }
+
+/* ---- tables ---- */
+.live-shell.telecoms-theme .live-page .live-table-wrap { border: 1.5px solid var(--line); border-radius: 16px; }
+.live-shell.telecoms-theme .live-page .live-table th { padding: 14px 16px; border-bottom: 2px solid var(--line); background: color-mix(in srgb, #c81b1d 7%, var(--surface)); color: var(--ink); font-size: 10.5px; font-weight: 800; letter-spacing: .09em; }
+.live-shell.telecoms-theme .live-page .live-table td { padding: 14px 16px; font-size: 12.5px; }
+.live-shell.telecoms-theme .live-page .live-table tbody tr:hover td { background: color-mix(in srgb, #fdb515 9%, var(--surface)); }
+.live-shell.telecoms-theme .live-page .live-table td[colspan] { padding: 36px 18px; color: var(--ink-soft); font-size: 13px; text-align: center; }
+.live-shell.telecoms-theme .live-page .live-table td .btn { min-height: 34px; border-radius: 999px; font-size: 11.5px; }
+
+/* ---- fields and buttons ---- */
+.live-shell.telecoms-theme .live-page .form-field { font-size: 12px; font-weight: 700; }
+.live-shell.telecoms-theme .live-page .form-field :is(input:not([type="checkbox"], [type="radio"]), select, textarea, [role="combobox"], button[aria-haspopup]),
+.live-shell.telecoms-theme .live-page :is(.telecoms-equipment-search, .telecoms-equipment-filter select) { border: 2px solid var(--field-line) !important; border-radius: 12px !important; background-color: var(--surface) !important; font-size: 13px; }
+.live-shell.telecoms-theme .live-page .form-field :is(input:not([type="checkbox"], [type="radio"]), select, [role="combobox"], button[aria-haspopup]) { min-height: 46px; }
+.live-shell.telecoms-theme .live-page .form-field :is(input, select, textarea, [role="combobox"], button[aria-haspopup]):focus-visible { border-color: #c81b1d !important; outline: 0; box-shadow: 0 0 0 3px rgb(200 27 29 / .18); }
+.live-shell.telecoms-theme .live-page .telecoms-equipment-search { min-height: 46px; }
+.live-shell.telecoms-theme .live-page .telecoms-equipment-search input { font-size: 13px; }
+.live-shell.telecoms-theme .live-page .telecoms-equipment-filter select { height: 46px; min-height: 46px; padding-block: 0; }
+.live-shell.telecoms-theme .live-page .telecoms-requests-page__search, .live-shell.telecoms-theme .telecoms-requests-page .telecoms-requests-page__search { max-width: 560px; }
+.live-shell.telecoms-theme .live-page .live-panel .btn:not(.btn-sm), .live-shell.telecoms-theme .live-page .tx-actions .btn { border-radius: 999px; }
+.live-shell.telecoms-theme .live-page .tx-actions .btn { min-height: 46px; padding-inline: 22px; }
+.live-shell.telecoms-theme .live-page .live-panel .btn-outline { border: 1.5px solid var(--field-line); }
+
+/* ---- lab booking: week and reservation ---- */
+.live-shell.telecoms-theme .live-page .tx-slot { border: 1.5px solid var(--line); border-left: 5px solid #00874a; border-radius: 16px; }
+.live-shell.telecoms-theme .live-page .tx-slot.today, .live-shell.telecoms-theme .live-page .tx-slot.is-today, .live-shell.telecoms-theme .live-page .tx-slot.selected, .live-shell.telecoms-theme .live-page .tx-slot.is-selected { border-color: #c81b1d; }
+.live-shell.telecoms-theme .live-page .tx-week-head .btn { border-radius: 999px; }
+.live-shell.telecoms-theme .live-page .tx-time-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.live-shell.telecoms-theme .live-page .tx-time-presets button { border-radius: 999px; }
+
+/* ---- review queue and bootcamp list ---- */
+.live-shell.telecoms-theme .live-page :is(.review-queue-card, .queue-row) { border: 1.5px solid var(--line); border-left: 5px solid #c81b1d; border-radius: 18px; background: var(--surface); }
+.live-shell.telecoms-theme .live-page :is(.review-queue-card.active, .queue-row.active) { border-color: #c81b1d; box-shadow: 0 0 0 3px rgb(200 27 29 / .18); }
+.live-shell.telecoms-theme .live-page .review-queue-heading { font: 650 22px var(--font-serif); text-transform: none; letter-spacing: -.025em; }
+.live-shell.telecoms-theme .live-page .review-queue-helper { font-size: 13px; }
+.live-shell.telecoms-theme .live-page .telecoms-bootcamps-page__workspace .queue-list:empty { display: grid; align-content: center; justify-items: center; min-height: 220px; padding: 28px; border: 1.5px dashed var(--field-line); border-radius: 22px; text-align: center; }
+.live-shell.telecoms-theme .live-page .telecoms-bootcamps-page__workspace .queue-list:empty::before { content: "No training sessions yet. Use “Create New Session” to publish the first one."; max-width: 260px; color: var(--ink-soft); font-size: 13px; line-height: 1.6; }
+.live-shell.telecoms-theme .telecoms-bootcamps-page__workspace > .live-panel { align-self: stretch; display: grid; align-content: start; }
+
+/* ---- windows ---- */
+.live-shell.telecoms-theme .telecoms-rules-dialog { border-radius: 26px; }
+.live-shell.telecoms-theme .telecoms-rules-dialog__header { position: relative; background: radial-gradient(120% 160% at 100% 0, rgb(253 181 21 / .3), transparent 46%), linear-gradient(120deg, #7c0d10, #b81a1c) !important; color: #fff; }
+.live-shell.telecoms-theme .telecoms-rules-dialog__header::after { content: ""; position: absolute; inset: auto 0 0; height: 5px; background: var(--ribbon); }
+.live-shell.telecoms-theme .telecoms-rules-dialog__header :is(h1, p) { color: #fff !important; }
+.live-shell.telecoms-theme .telecoms-rules-dialog__header .eyebrow { color: #ffd873 !important; }
+.live-shell.telecoms-theme .telecoms-rules-dialog__icon { background: rgb(255 255 255 / .16); color: #ffd873; }
+.live-shell.telecoms-theme .telecoms-rules-dialog__list li { border: 1.5px solid var(--line); font-size: 12.5px; }
+.live-shell.telecoms-theme .telecoms-rules-dialog__accept { border: 2px solid var(--field-line); }
+.live-shell.telecoms-theme .telecoms-rules-dialog__footer .btn { min-height: 46px; border-radius: 999px; }
+
+body .telecoms-bootcamp-create-dialog { border: 0; border-radius: 26px; }
+body .telecoms-bootcamp-create-dialog__header { position: relative; background: radial-gradient(120% 160% at 100% 0, rgb(253 181 21 / .3), transparent 46%), linear-gradient(120deg, #7c0d10, #b81a1c); color: #fff; }
+body .telecoms-bootcamp-create-dialog__header::after { content: ""; position: absolute; inset: auto 0 0; height: 5px; background: var(--ribbon); }
+body .telecoms-bootcamp-create-dialog__header :is(.telecoms-bootcamp-create-dialog__title, .telecoms-bootcamp-create-dialog__description) { color: #fff; }
+body .telecoms-bootcamp-create-dialog__header .telecoms-bootcamp-create-dialog__eyebrow { color: #ffd873; }
+body .telecoms-bootcamp-create-dialog__header :is(.telecoms-bootcamp-create-dialog__icon, .telecoms-bootcamp-create-dialog__close) { border-color: rgb(255 255 255 / .3); background: rgb(255 255 255 / .16); color: #fff; }
+body .telecoms-bootcamp-create-dialog .form-field input { min-height: 46px; border: 2px solid color-mix(in srgb, var(--ink) 34%, var(--surface)); border-radius: 12px; }
+body .telecoms-bootcamp-create-dialog .form-field input:focus { border-color: #c81b1d; outline: 0; box-shadow: 0 0 0 3px rgb(200 27 29 / .18); }
+
+/* lending desk header */
+.live-shell.telecoms-theme .telecoms-lending-page__header { align-items: flex-end !important; margin-bottom: 22px !important; }
+.live-shell.telecoms-theme .telecoms-lending-page__header > .live-page-heading { flex: 1 1 380px; max-width: 660px; min-height: 0; margin: 0; padding: 0; overflow: visible; border-radius: 0; background: none !important; box-shadow: none; }
+.live-shell.telecoms-theme .telecoms-lending-page__header > .live-page-heading::before, .live-shell.telecoms-theme .telecoms-lending-page__header > .live-page-heading::after { display: none; }
+
+/* equipment summary cards: icon, label, figure, note, stacked */
+.live-shell.telecoms-theme .telecoms-equipment-metrics > .telecoms-equipment-metric { display: flex; flex-direction: column; align-items: flex-start; }
+.live-shell.telecoms-theme .telecoms-equipment-metric > .telecoms-equipment-metric__icon { position: static; display: grid; place-items: center; width: 34px; height: 34px; margin: 0 0 12px; border-radius: 11px; }
+.live-shell.telecoms-theme .telecoms-equipment-metric :is(p, small) { margin: 0; }
+.live-shell.telecoms-theme .telecoms-equipment-metric p { font-size: 10.5px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
+.live-shell.telecoms-theme .telecoms-equipment-metric small { font-size: 11.5px; font-weight: 600; }
+.live-shell.telecoms-theme .live-page .telecoms-equipment-filter { border: 0; padding: 0; background: none; }
+
+/* stock movement type */
+.live-shell.telecoms-theme .live-page .tx-segments { gap: 10px; }
+.live-shell.telecoms-theme .live-page .tx-form label.tx-segment { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin: 0; padding: 0 20px; border: 2px solid var(--field-line); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 12.5px; }
+.live-shell.telecoms-theme .live-page .tx-form label.tx-segment i { flex: none; width: 9px; height: 9px; margin: 0; border-radius: 50%; background: currentColor; }
+.live-shell.telecoms-theme .live-page .tx-form label.tx-segment.selected { border-color: #16080a; background: #16080a; color: #fff; }
+.live-shell.telecoms-theme .live-page .tx-form label.tx-segment.selected i { background: #fdb515; }
+
+@media (max-width: 640px) {
+  .live-shell.telecoms-theme .live-page > .live-page-heading, .live-shell.telecoms-theme .telecoms-equipment-hero { min-height: 0; padding: 26px 20px 30px; border-radius: 22px; }
+  .live-shell.telecoms-theme .live-page > .live-page-heading .heading-actions { width: 100%; }
+  .live-shell.telecoms-theme .live-page > .live-page-heading .heading-actions .btn { flex: 1 1 auto; justify-content: center; }
+  .live-shell.telecoms-theme :is(.telecoms-equipment-metrics, .telecoms-lending-page__metrics, .telecoms-stock-page__metrics) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; }
+  .live-shell.telecoms-theme :is(.telecoms-equipment-metrics, .telecoms-lending-page__metrics, .telecoms-stock-page__metrics) > * { min-height: 112px; padding: 14px 16px; }
+  .live-shell.telecoms-theme :is(.telecoms-equipment-metrics, .telecoms-lending-page__metrics, .telecoms-stock-page__metrics) > * strong { font-size: 32px; }
+  .live-shell.telecoms-theme .live-page .telecoms-forwarded-briefs { padding: 26px 14px 14px; }
+}
+
+/* older rules force these, so they are forced back */
+.live-shell.telecoms-theme .live-page .telecoms-lending-page__header .live-page-heading :is(h1, p) { color: #fff !important; }
+.live-shell.telecoms-theme .live-page .telecoms-lending-page__header .live-page-heading .eyebrow { color: #ffd873 !important; }
+.live-shell.telecoms-theme .live-page .telecoms-lending-page__header .live-page-heading h1::after { display: none !important; }
+.live-shell.telecoms-theme .live-page .telecoms-stock-movement-page__types label.tx-segment { display: inline-flex !important; flex-direction: row !important; align-items: center !important; justify-content: center !important; gap: 8px !important; color: var(--ink) !important; }
+.live-shell.telecoms-theme .live-page .telecoms-stock-movement-page__types label.tx-segment.selected { color: #fff !important; }
+.live-shell.telecoms-theme .live-page .telecoms-stock-movement-page__types label.tx-segment i { display: block !important; width: 9px !important; height: 9px !important; }
+
+/* an empty table needs no columns on a phone */
+@media (max-width: 720px) {
+  .live-shell.telecoms-theme .live-page .live-table:has(tbody td[colspan]) { display: block; width: 100%; min-width: 0 !important; }
+  .live-shell.telecoms-theme .live-page .live-table:has(tbody td[colspan]) thead { display: none; }
+  .live-shell.telecoms-theme .live-page .live-table:has(tbody td[colspan]) :is(tbody, tr, td[colspan]) { display: block; width: 100%; white-space: normal; }
+}
+
+/* request board: room for two status labels */
+.live-shell.telecoms-theme .live-page .telecoms-request-board-table :is(th, td):nth-child(6) { min-width: 184px; }
+
+/* stock card icons sit on a darker chip so they stay visible */
+.live-shell.telecoms-theme .telecoms-stock-page__metrics > .live-metric p svg { box-sizing: content-box; padding: 8px; border: 0 !important; border-radius: 11px; background: rgb(0 0 0 / .2) !important; opacity: 1; }
+
+/* attendance: Present and Absent side by side */
+.live-shell.telecoms-theme .telecoms-bootcamps-page__session-panel td > div { display: flex; flex-wrap: nowrap; gap: 8px; }
+
+/* request detail window (rendered outside the page) */
+body .telecoms-request-detail-overlay .telecoms-request-detail-dialog__header { position: relative; border: 0; background: radial-gradient(120% 160% at 100% 0, rgb(253 181 21 / .3), transparent 46%), linear-gradient(120deg, #7c0d10, #b81a1c) !important; color: #fff; }
+body .telecoms-request-detail-overlay .telecoms-request-detail-dialog__header::after { content: ""; position: absolute; inset: auto 0 0; height: 5px; background: var(--ribbon); }
+body .telecoms-request-detail-overlay .telecoms-request-detail-dialog__header :is(h2, p) { color: #fff !important; }
+body .telecoms-request-detail-overlay .telecoms-request-detail-dialog__header .eyebrow { color: #ffd873 !important; }
+body .telecoms-request-detail-overlay .telecoms-request-detail-dialog__header button { border: 1px solid rgb(255 255 255 / .35); border-radius: 50%; background: rgb(255 255 255 / .16); color: #fff; }
+body .telecoms-request-detail-overlay .live-panel { border: 1.5px solid color-mix(in srgb, var(--ink) 24%, var(--surface)) !important; border-radius: 18px; }
+body .telecoms-request-detail-overlay .live-panel h3 { font-family: var(--font-serif); }
+
+/* keep both attendance buttons and the long payment label inside their cells */
+.live-shell.telecoms-theme .live-page .telecoms-bootcamps-page__session-panel .live-table :is(th, td) { padding-inline: 10px; }
+.live-shell.telecoms-theme .live-page .telecoms-bootcamps-page__session-panel .live-table td .btn { min-height: 32px; min-width: 0; gap: 4px; padding: 0 10px; font-size: 11px; white-space: nowrap; }
+.live-shell.telecoms-theme .live-page .telecoms-bootcamps-page__session-panel td > div { flex-wrap: wrap; row-gap: 6px; }
+.live-shell.telecoms-theme .live-page .telecoms-request-board-table td:nth-child(6) * { max-width: 100%; font-size: 11px !important; white-space: normal !important; }

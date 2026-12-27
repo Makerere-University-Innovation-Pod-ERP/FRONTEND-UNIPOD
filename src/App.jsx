@@ -107,6 +107,7 @@ import { ApiError, backendApi } from '@/services/backend-api';
 import './api.css';
 import './styles/atelier.css';
 import './styles/date-picker.css';
+import './styles/telecoms.css';
 
 const queryClient = new QueryClient();
 
