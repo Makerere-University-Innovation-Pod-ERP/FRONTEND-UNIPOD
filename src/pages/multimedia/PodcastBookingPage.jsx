@@ -335,6 +335,9 @@ export function PodcastBookingPage({ token, roles = [] }) {
                           <span className="pod-status" data-tone={booking.status === 'PENDING' ? 'amber' : 'green'}>
                             {booking.status === 'PENDING' ? 'Awaiting approval' : 'Approved'}
                           </span>
+                          <span className="pod-pay" data-paid={booking.paymentStatus === 'PAID' ? 'true' : undefined}>
+                            {!booking.paymentRequired ? 'Free' : booking.paymentStatus === 'PAID' ? 'Paid' : 'Payment required'}
+                          </span>
                         </td>
                       {canDecide && (
                         <td data-label="Decision" onClick={(event) => event.stopPropagation()}>

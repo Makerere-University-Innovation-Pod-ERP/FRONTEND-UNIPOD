@@ -41,6 +41,9 @@ export const bookingSchema = z.object({
   returnNotes: z.string().nullish(),
   createdAt: z.string(),
   updatedAt: z.string().nullish(),
+  // What the requester owes before approval: the server charges by role. Older servers omit both.
+  paymentRequired: z.boolean().default(false),
+  paymentStatus: z.enum(['NOT_REQUIRED', 'AWAITING_PAYMENT', 'PAID']).default('NOT_REQUIRED'),
 });
 
 const bookingPageSchema = z.object({

@@ -7,6 +7,7 @@ import { Toaster } from 'sonner';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/mocks/server';
 import { API_BASE_URL } from '@/services/api-client';
+import { initialBookings } from '@/mocks/fixtures/bookings';
 import { PodcastBookingPage } from './PodcastBookingPage';
 
 function renderPage() {
@@ -46,6 +47,22 @@ describe('PodcastBookingPage', () => {
     renderPage();
     expect(await screen.findByRole('heading', { level: 1, name: /book a podcast slot/i })).toBeInTheDocument();
     expect(await screen.findByText(/Innovation Spotlight Ep\.13/i)).toBeInTheDocument();
+  });
+
+  it('badges each booking as free, payment required or paid', async () => {
+    const row = (id, extra) => ({ ...initialBookings[0], id, reference: `BKG-${id}`, purpose: `Show ${id}`, status: 'APPROVED', ...extra });
+    server.use(http.get(`${API_BASE_URL}/bookings`, () => HttpResponse.json({
+      items: [
+        row('a', { paymentRequired: false, paymentStatus: 'NOT_REQUIRED' }),
+        row('b', { paymentRequired: true, paymentStatus: 'AWAITING_PAYMENT' }),
+        row('c', { paymentRequired: true, paymentStatus: 'PAID' }),
+      ],
+      page: 0, size: 100, totalElements: 3, totalPages: 1,
+    })));
+    renderPage();
+    expect(await within(await screen.findByTestId('podcast-booking-a')).findByText('Free')).toBeInTheDocument();
+    expect(within(screen.getByTestId('podcast-booking-b')).getByText('Payment required')).toBeInTheDocument();
+    expect(within(screen.getByTestId('podcast-booking-c')).getByText('Paid')).toBeInTheDocument();
   });
 
   it('opens the studio booking form in a dialog and closes it with Escape', async () => {

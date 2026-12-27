@@ -36,6 +36,8 @@ export const initialBookings = [
     isEquipmentRequest: false,
     equipmentName: null,
     purposeDetail: 'Show: Innovation Spotlight Ep.13 · Taking part: Joan, Arthur',
+    paymentRequired: true,
+    paymentStatus: 'AWAITING_PAYMENT',
   },
   {
     ...base,
